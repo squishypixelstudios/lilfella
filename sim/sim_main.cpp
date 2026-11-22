@@ -512,7 +512,7 @@ struct DodgeBot {
     g.pet.d.hunger = 100; g.pet.rng = 1234567u + seed * 99991u;
     g.debugAct(5); step(g, p);
     const int gs = g.gameSprite();
-    const int w = spriteW(gs), cy = MH - 1 - spriteH(gs);
+    const int w = spriteW(gs), cy = GAME_MH - 1 - spriteH(gs);
     for (int f = 0; f < 30 * 60 && g.dg_.phase == 1; f++) {
       float bestScore = -1e9; int bestX = (int)g.dg_.x;
       for (int x = 0; x <= MW - w; x++) {
@@ -523,7 +523,7 @@ struct DodgeBot {
           if ((x >= g.dg_.x && cxp > x) || (x <= g.dg_.x && cxp < x)) cxp = (float)x;
           const int cxi = (int)cxp;
           bool hit = false;
-          for (auto& it : g.dg_.it) if (it.on) { const float y = it.y + it.v * tt; if (y + it.h - 1 >= cy + 2 && y < MH - 1 && it.x + it.w > cxi + 1 && it.x < cxi + w - 1) hit = true; }
+          for (auto& it : g.dg_.it) if (it.on) { const float y = it.y + it.v * tt; if (y + it.h - 1 >= cy + 2 && y < GAME_MH - 1 && it.x + it.w > cxi + 1 && it.x < cxi + w - 1) hit = true; }
           if (hit) { safe = tt; break; }
         }
         const float sc = safe - fabsf(x - (MW - w) / 2.0f) * 0.002f;
@@ -851,7 +851,7 @@ static int cmdNewGames() {
     // ORBIT CATCH
     g.debugAct(12); run(g, p, 0.3f);
     check(g.scr == S_ORBIT, "ORBIT opens");
-    for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) {
+    for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) {
       if (getenv("GAMES_SHOTS") && st == 3 && (i == 200 || i == 260 || i % 9 == 0)) { outDir = getenv("GAMES_SHOTS"); char nm[24]; snprintf(nm, sizeof nm, "orbit_%04d", i); shot(g, nm); }
       orbitBot(g, p);
     }
@@ -865,7 +865,7 @@ static int cmdNewGames() {
       int bad = 0;
       for (int sd = 0; sd < 20; sd++) {
         g.debugAct(-1); run(g, p, 0.2f); g.pet.rng = 7919u * (sd + 3); g.debugAct(12); run(g, p, 0.2f);
-        for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) orbitBot(g, p);
+        for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) orbitBot(g, p);
         if (g.orb_.hits) bad++;
       }
       check(bad == 0, "ORBIT: 20 skies, no unavoidable rock");
@@ -914,24 +914,23 @@ static int cmdBlorbus() {
         check(Game::lookName(big)[0] != 0, "has a name");
         check(g.pendingEvolution() == 0, "no second offer");
         seenBig[big] = true;
-        // living as a Big Blorbus: wanders without trouble, never hungry, no feeding
+        // living as a Big Blorbus: wanders without trouble
         int idle, alt, sl; g.blobSprite(big, idle, alt, sl);
         const int w = spriteW(idle);
         float lo = 999, hi = -999, hxMax = 0; bool shotA = false;
         d.hunger = 5;
         for (int i = 0; i < 90 * 30; i++) { g.idleSec = 0; g.pet.sleeping = false; step(g, p); lo = lo < g.blobX() ? lo : g.blobX(); hi = hi > g.blobX() ? hi : g.blobX(); hxMax = hxMax > fabsf(g.ballHx_) ? hxMax : fabsf(g.ballHx_); if (g.scr != S_MAIN) { g.scr = S_MAIN; } d.droppings = 0; d.floorMess = 0;
           if (getenv("BLORBUS_SHOTS")) { outDir = getenv("BLORBUS_SHOTS"); if (big == F_BB_BLOBBERT && (g.blobX() < -1 || g.blobX() > MW - w + 1) && !shotA) { shotA = true; shot(g, "blobbert_squish"); } if (big == F_BB_BALLBOI && fabsf(g.ballHx_) > 3.2f && !shotA) { shotA = true; shot(g, "ballboi_slam"); } if (big == F_BB_ALIEN && i == 900 && !shotA) { shotA = true; shot(g, "alien"); } } }
-        check(d.hunger >= 99, "never hungry");
         if (getenv("BLORBUS_SHOTS")) { outDir = getenv("BLORBUS_SHOTS"); g.debugAct(6); for (int pg = 0; pg < 4; pg++) { run(g, p, 0.3f); shot(g, "meter"); tapDot(g, p, 20, 14); } g.debugAct(-1); run(g, p, 0.3f); }
         check(lo >= -3 && hi <= MW - w + 3, "stays near the screen");
         if (big == F_BB_BLOBBERT) check(lo < 0 || hi > MW - w, "the too-big blob reaches the sides (and squishes)");
         if (big == F_BB_BALLBOI) check(hxMax > 2.5f, "the hamster slides around inside the ball");
         g.scr = S_MAIN; run(g, p, 0.3f);
-        tapIcon(g, p, IC_FEED); run(g, p, 0.3f);
-        check(g.scr == S_ORBIT, "the Feed icon is Orbit Catch for a Big Blorbus");
-        for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) orbitBot(g, p);
+        d.hunger = 50; tapIcon(g, p, IC_FEED); run(g, p, 0.3f); check(g.scr == S_ANIM, "a Big Blorbus eats a meal from the Feed icon");
+        g.scr = S_MAIN; run(g, p, 0.3f); tapIcon(g, p, IC_PLAY); run(g, p, 0.3f); tapDot(g, p, 10, 6); run(g, p, 0.3f);
+        check(g.scr == S_ORBIT, "ORBIT CATCH is in the Play menu, in place of MOVE");
+        for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) orbitBot(g, p);
         check(g.orb_.phase == 3 && g.orb_.stars >= 20, "Orbit Catch can be played well");
-        check(g.pet.d.hunger >= 99, "Orbit Catch doesn't change hunger");
         g.scr = S_MAIN; run(g, p, 0.3f);
       }
     }
@@ -1100,15 +1099,19 @@ static int cmdEndings() {
     tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); run(g, p, 0.2f);     // Back: the fall carries on
     if (g.scr != S_ANIM || g.anim() != AN_SQUEEZE) fail("Back from Settings returns to the fall");
   }
-  { // medicine stops a sickness; away never ends a life
+  { // medicine stops a sickness; away can end a life
     SimPlat p; Game g(&p); g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
     PetData& d = g.pet.d; d.pad2 = 0xE0FF; d.age = 2 * DAY; d.nextSick = 1e9f; d.sick[3] |= SF_BUG_DONE; d.pad0[0] = 1 | 1 << 2;
     g.pet.getSick(SICK_LIGHT); g.pet.getSick(SICK_HUNGER);
     for (int h = 0; h < 30 && g.sv.hasBlob; h++) { d.hunger = d.fun = 80; d.droppings = d.floorMess = 0; if (h == 3 || h == 4) g.pet.vetVisit(); g.pet.d.pad1[1] |= g.pet.sleeping ? 1 : 0; g.simulate(3600, false); }
+    // away (the game closed) is no gentler now: total neglect ends a life there too, and the ending plays
+    { SimPlat p2; Game h(&p2); h.begin();
+      tap(h, p2, 92, 195); tap(h, p2, 92, 100); tap(h, p2, 92, 182); tapDot(h, p2, 20, 14); run(h, p2, SQUEEZE_SECS + 0.5f);
+      PetData& e = h.pet.d; e.pad2 = 0xE0FF; e.age = 2 * DAY; e.nextSick = 1e9f; e.sick[3] |= SF_BUG_DONE; e.pad0[0] = 1 | 1 << 2;
+      for (int k = 0; k < 20 && h.sv.hasBlob; k++) { e.fun = 0; e.hunger = 0; h.simulate(DAY, true); }
+      if (h.sv.hasBlob || h.scr != S_ENDING) fail("total neglect while away should end a life (and show the ending)"); }
     if (!g.sv.hasBlob || g.pet.sick() || d.health < 60) fail("medicine should cure (one dose each)");
-    d.fun = 0; d.hunger = 0; g.simulate(3 * DAY, true);
-    if (!g.sv.hasBlob) fail("away (offline) ended a life");
     g.scr = S_MAIN; d.hunger = d.fun = 80; d.health = 100; d.resent = 0; d.sadness = 0;
     // the log: Settings -> New blob is remembered too, newest first, at most HALL_MAX
     for (int i = 0; i < 10; i++) {
@@ -1308,13 +1311,38 @@ struct NewTests {
     }
     return false;
   }
+  // Frames of every look's death, for previews: each look with its own melt (END_RAN_AWAY keeps the look's style), plus
+  // one look through every cause.   ./sim deathshots <dir>   (10 frames a second, named NN_<look>_<cause>.ppm)
+  static int deathShots(const char* dir) {
+    outDir = dir;
+    struct Cause { int end; const char* nm; };
+    const Cause causes[] = {{END_RAN_AWAY, "lost-trust"}, {END_DISSOLVED, "overfed"}, {END_SICK, "too-sick"}, {END_SAD, "too-sad"}, {END_RECYCLED, "recycled"}};
+    int made = 0;
+    for (int f = F_BABY; f < F_COUNT; f++) for (const Cause& c : causes) {
+      if (c.end != END_RAN_AWAY && f != F_AD_JELLY) continue;
+      SimPlat p; Game g(&p); g.begin();
+      tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
+      g.pet.d.pad2 = 0xE0FF; g.pet.d.nextSick = 1e9f;
+      // (through the Stage select developer option, which is checked here too: every look can be picked)
+      if (!g.debugSetLook((Form)f) || g.form() != (Form)f || g.pendingEvolution()) { printf("FAIL stage select: look %d\n", f); continue; }
+      g.scr = S_MAIN; run(g, p, 0.2f); g.scr = S_MAIN;
+      g.endLife(c.end);
+      char nm[64]; snprintf(nm, sizeof nm, "%02d-%s_%s", f, Game::lookName(f), c.nm);
+      for (char* q = nm; *q; q++) if (*q == ' ') *q = '-';
+      shotNo = 0;
+      for (int i = 0; i < 75; i++) { run(g, p, 0.1f); shot(g, nm); }   // 7.5 s: the melt, the puddle, the dropper down
+      made++;
+    }
+    printf("deathshots: %d animations\n", made);
+    return 0;
+  }
   // one YEET from start to stop, pulled back (px, py); returns metres (-1: never stopped)
   static int yeetOnce(Game& g, SimPlat& p, float px, float py, float* secs = nullptr, bool* sane = nullptr) {
     g.startYeet(); g.yt_.phase = 1; g.yeetLaunch(px, py);
     int f = 0;
     for (; f < 30 * 40 && g.yt_.phase == 2; f++) {
       g.yeetStep(1 / 30.0f);
-      if (sane && (g.yt_.y > 27.5f || std::isnan(g.yt_.x) || std::isnan(g.yt_.y) || g.yt_.x < 0)) *sane = false;
+      if (sane && (g.yt_.y > GAME_MH - 0.5f || std::isnan(g.yt_.x) || std::isnan(g.yt_.y) || g.yt_.x < 0)) *sane = false;
     }
     if (secs) *secs = f / 30.0f;
     return g.yt_.phase == 3 ? g.yt_.meters : -1;
@@ -1458,7 +1486,7 @@ struct NewTests {
         g.yeetLaunch(-cosf(a) * Game::YEET_PULL, sinf(a) * Game::YEET_PULL); g.yt_.gyScr = -1;
         for (int t = 0; t < 30 * 30 && g.yt_.phase < 4; t++) {
           step(g, p); frames++;
-          if (g.yt_.gyScr >= 0 && g.yt_.gyScr < MH && g.yt_.drawBot - (g.yt_.gyScr - 1) > worst) { worst = g.yt_.drawBot - (g.yt_.gyScr - 1); if (worst > 0 && getenv("DBGC")) printf("      phase %d rot %d y %.2f camY %.2f ground %d landT %.2f t %.2f\n", g.yt_.phase, g.yt_.rot, g.yt_.y, g.yt_.camY, g.yt_.onGround, g.yt_.landT, g.yt_.t); }
+          if (g.yt_.gyScr >= 0 && g.yt_.gyScr < GAME_MH && g.yt_.drawBot - (g.yt_.gyScr - 1) > worst) { worst = g.yt_.drawBot - (g.yt_.gyScr - 1); if (worst > 0 && getenv("DBGC")) printf("      phase %d rot %d y %.2f camY %.2f ground %d landT %.2f t %.2f\n", g.yt_.phase, g.yt_.rot, g.yt_.y, g.yt_.camY, g.yt_.onGround, g.yt_.landT, g.yt_.t); }
         }
       }
       if (worst > 0) { bad++; printf("    look %2d: drawn %d row(s) into the ground\n", f, worst); }
@@ -1817,6 +1845,7 @@ static int cmdTitleShots(const char* dir) {
 
 int main(int argc, char** argv) {
   if (argc >= 3 && !strcmp(argv[1], "newshots")) return cmdNewShots(argv[2]);
+  if (argc >= 3 && !strcmp(argv[1], "deathshots")) return NewTests::deathShots(argv[2]);
   if (argc >= 3 && !strcmp(argv[1], "titleshots")) return cmdTitleShots(argv[2]);
   if (argc >= 3 && !strcmp(argv[1], "babyeat")) return lf::V010::babyEat(argv[2]);
   if (argc >= 3 && !strcmp(argv[1], "popshots")) return lf::V010::popShots(argv[2]);

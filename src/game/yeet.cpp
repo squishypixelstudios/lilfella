@@ -200,7 +200,9 @@ void Game::screenScrub() {
 // (the Big Blorbus are heavy: they plough through birds and smash rocks); each look has its own way of flying.
 // ---------------------------------------------------------------------------------------------
 namespace {
-constexpr float GY = (float)FLOOR;          // the ground's surface (the bottom dot row is the ground)
+// YEET has the whole (taller) screen: GAME_MH rows, the ground the bottom one, lots of sky for high lobs.
+constexpr float GY = (float)(GAME_MH - 1);  // the ground's surface (the bottom dot row is the ground)
+constexpr int YOY = (GAME_MH - MH) / 2;      // the how-to card and the result (laid out for 28 rows) sit in the middle
 inline float seatX(int w) { return w * 0.5f + 9.5f; }   // where the fella sits in the sling (its middle): room behind to pull all the way back...
 // ...and how high: room below to pull all the way down, whatever their size
 inline float seatY(int h) { const float a = GY - 10.0f, b = GY - h * 0.5f - 9.5f; return a < b ? a : b; }
@@ -216,8 +218,8 @@ const YeetPhys PHYS[5] = {
   {7.7f, 42.0f, 0.06f, 0.44f, 24.0f, false},   // Lil Fella
   {7.3f, 48.0f, 0.03f, 0.28f, 9.0f, true},     // Big Blorbus: heavy, barely bounces, rolls a long way
 };
-enum ObKind : uint8_t { OB_TRAMP, OB_ROCK, OB_BIRD, OB_CLOUD, OB_GUST, OB_MUD, OB_SPRING, OB_BUMPER, OB_KINDS };
-const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3};
+enum ObKind : uint8_t { OB_TRAMP, OB_ROCK, OB_BIRD, OB_CLOUD, OB_GUST, OB_MUD, OB_SPRING, OB_BUMPER, OB_WALL, OB_KINDS };
+const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: a tall post, a rock to clear)
 // how each look flies, lands, and what it shouts when it goes
 enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF };
 // (TR_FEATHER is not a look's trail: it's the burst when a bird is hit)
@@ -253,8 +255,8 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_ROLL, TR_STAR, LD_SPINOUT, "WHEEE"},      // F_BB_BALLBOI: Big Blorbus Ballboi
   {FL_SPINB, TR_STAR, LD_POSE, "MEOW!"},        // F_BB_ALIEN: Big Blorbus Alien Cat
 };
-int obW(uint8_t k) { return k == OB_GUST ? 14 : k == OB_MUD ? 8 : k == OB_CLOUD ? 8 : k == OB_TRAMP ? 7 : k == OB_ROCK ? 6 : 5; }
-int obH(uint8_t k) { return k == OB_GUST ? 7 : k == OB_MUD ? 2 : k == OB_CLOUD ? 4 : k == OB_TRAMP ? 3 : k == OB_ROCK ? 4 : k == OB_BIRD ? 3 : k == OB_SPRING ? 6 : 5; }
+int obW(uint8_t k) { return k == OB_WALL ? 3 : k == OB_GUST ? 14 : k == OB_MUD ? 8 : k == OB_CLOUD ? 8 : k == OB_TRAMP ? 7 : k == OB_ROCK ? 6 : 5; }
+int obH(uint8_t k) { return k == OB_WALL ? 13 : k == OB_GUST ? 7 : k == OB_MUD ? 2 : k == OB_CLOUD ? 4 : k == OB_TRAMP ? 3 : k == OB_ROCK ? 4 : k == OB_BIRD ? 3 : k == OB_SPRING ? 6 : 5; }
 bool obInAir(uint8_t k) { return k == OB_BIRD || k == OB_CLOUD || k == OB_GUST || k == OB_BUMPER; }
 // a line of dots (the sling's band)
 void line(Matrix& m, int x0, int y0, int x1, int y1, uint8_t sh) {
@@ -294,7 +296,8 @@ void Game::yeetLaunch(float pullX, float pullY) {
 
 // the fella drawn turned (rot: quarter turns clockwise) and stretched (sx, sy), centred on (cx, cy) in screen dots
 void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode) {
-  const int id = gameSprite();
+  const int id = gameArtSprite();   // (a Big Blorbus: its own look, shrunk to its Lil Fella's size)
+  sx *= gameFit(); sy *= gameFit();
   const Sprite& sp = SPRITES[id];
   const int w = sp.w, h = sp.h;
   const int W2 = (int)lroundf(w * sx) < 1 ? 1 : (int)lroundf(w * sx), H2 = (int)lroundf(h * sy) < 1 ? 1 : (int)lroundf(h * sy);
@@ -354,7 +357,7 @@ void Game::yeetStep(float dtReal) {
     while (r >= OB_WEIGHT[kind]) { r -= OB_WEIGHT[kind]; kind++; }
     YeetOb& o = Y.ob[slot];
     o.on = true; o.kind = (uint8_t)kind; o.t = 0; o.x = Y.nextOb;
-    o.y = obInAir(o.kind) ? GY - obH(o.kind) - pet.rndRange(7.0f, 22.0f) : GY - obH(o.kind);
+    o.y = obInAir(o.kind) ? GY - obH(o.kind) - pet.rndRange(6.0f, 32.0f) : GY - obH(o.kind);
     if (o.kind == OB_MUD) o.y = GY - 1;   // (mud lies in the ground)
     Y.nextOb += pet.rndRange(22.0f, 46.0f);
   }
@@ -392,7 +395,7 @@ void Game::yeetStep(float dtReal) {
         case OB_SPRING:
           if (over && fresh) { Y.y = o.y - hy; Y.vy = -40.0f; Y.vx = (Y.vx > 18.0f ? Y.vx : 18.0f) + 6.0f; sound(SND_BOING); Y.lastHit = i; Y.hitT = 0.3f; o.t = 0.3f; }
           break;
-        case OB_ROCK: {
+        case OB_ROCK: case OB_WALL: {
           const bool hov = Y.x + hx - 0.5f > o.x && Y.x - hx + 0.5f < o.x + ow;
           const bool onTop = hov && Y.vy >= 0 && py + hy <= o.y + 1.0f && Y.y + hy >= o.y - 0.6f;   // (resting on it counts, not just landing)
           if (!over && !onTop) break;
@@ -473,7 +476,7 @@ void Game::yeetStep(float dtReal) {
   Y.camX += (tx - Y.camX) * clampFloat(dtReal * 7.0f, 0, 1);
   const bool odd = (Y.rot & 1) != 0;
   const float top = Y.y - (odd ? sw : sh) * 0.5f;
-  const float ty = top < 3.0f ? top - 3.0f : 0.0f;
+  const float ty = top < 8.0f ? top - 8.0f : 0.0f;   // (clear of the HUD at the top)
   Y.camY += (ty - Y.camY) * clampFloat(dtReal * 7.0f, 0, 1);
   // ...but never so far up that their feet leave the bottom of the screen: coming down fast, the camera used to
   // lag behind and the ground (and their bottom rows) were still off the screen when they landed
@@ -510,13 +513,13 @@ void Game::screenYeet() {
   const Form f = form();
   const Style& st = STYLE[f < F_COUNT ? f : 0];
   if (Y.phase == 0) {   // the card: how to play, and the best so far
-    m_.smallCenter(1, "PULL BACK");
-    m_.smallCenter(7, "AND RELEASE");
-    m_.smallCenter(13, "TO YEET!");
+    m_.smallCenter(YOY + 1, "PULL BACK");
+    m_.smallCenter(YOY + 7, "AND RELEASE");
+    m_.smallCenter(YOY + 13, "TO YEET!");
     if (sv.yeetBest) snprintf(b, sizeof b, "BEST %uM", (unsigned)sv.yeetBest); else snprintf(b, sizeof b, "BEST -");
-    m_.smallCenter(22, b, SH_MID);
+    m_.smallCenter(YOY + 22, b, SH_MID);
     Y.t += dt;
-    if (Y.t > 0.3f && in.tap) { Y.phase = 1; Y.t = 0; sound(SND_TAP); }
+    if (Y.t > 0.3f && in.tap && !onBack()) { Y.phase = 1; Y.t = 0; sound(SND_TAP); }
     return;
   }
   const int id = gameSprite();
@@ -524,7 +527,7 @@ void Game::screenYeet() {
   int dx, dy;
   if (Y.phase == 1) {   // aiming: press anywhere and drag back
     Y.t += dt;
-    if (in.pressed && inMatrix(in.px, in.py, dx, dy) && Y.t > 0.2f) Y.aiming = true;
+    if (in.pressed && !onBack() && inMatrix(in.px, in.py, dx, dy) && Y.t > 0.2f) Y.aiming = true;
     if (Y.aiming && in.down) {   // the band gives a little: a finger dragged ~15 mm pulls it all the way
       float pxv = (in.x - in.px) * YEET_DRAG / DOT, pyv = (in.y - in.py) * YEET_DRAG / DOT;
       if (pxv > 0) pxv = 0;
@@ -543,11 +546,11 @@ void Game::screenYeet() {
   else Y.landT += dt;
   if (Y.phase == 4) {   // the result, on a clear screen
     snprintf(b, sizeof b, "%dM", Y.meters);
-    m_.textCenter(2, b);
-    m_.hearts(11, Y.hearts);
-    if (Y.best) m_.smallCenter(21, ((int)(anim_ * 3) & 1) ? "NEW BEST!" : "", SH_INK);
-    else { snprintf(b, sizeof b, "BEST %uM", (unsigned)sv.yeetBest); m_.smallCenter(21, b, SH_MID); }
-    if (Y.landT > 0.6f && in.tap) setScreen(S_MAIN);
+    m_.textCenter(YOY + 2, b);
+    m_.hearts(YOY + 11, Y.hearts);
+    if (Y.best) m_.smallCenter(YOY + 21, ((int)(anim_ * 3) & 1) ? "NEW BEST!" : "", SH_INK);
+    else { snprintf(b, sizeof b, "BEST %uM", (unsigned)sv.yeetBest); m_.smallCenter(YOY + 21, b, SH_MID); }
+    if (Y.landT > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
     return;
   }
   if (Y.phase == 3 && Y.landT > 1.8f) { Y.phase = 4; Y.landT = 0; sound(Y.hearts >= 3 ? SND_WIN : Y.hearts ? SND_COO : SND_SAD); return; }
@@ -557,7 +560,7 @@ void Game::screenYeet() {
   auto SYo = [&](float wy) { return (int)lroundf(wy - cy0); };
   // the ground: a dotted line that scrolls by, and a marker every 20 m
   const int gy = SYo(GY);
-  if (gy >= 0 && gy < MH) for (int x = 0; x < MW; x++) if (((int)floorf(x + cx0)) % 4 != 0) m_.set(x, gy, SH_MID);
+  if (gy >= 0 && gy < GAME_MH) for (int x = 0; x < MW; x++) if (((int)floorf(x + cx0)) % 4 != 0) m_.set(x, gy, SH_MID);
   for (int mk = 20; mk < 2000; mk += 20) {
     const int x = SXo(seatX(sw) + mk * DOTS_PER_M);
     if (x < -8) continue;
@@ -582,6 +585,11 @@ void Game::screenYeet() {
       case OB_BIRD: m_.sprite(x, y, ((int)(o.t * 6) & 1) ? SPR_Y_BIRD1 : SPR_Y_BIRD2); break;
       case OB_CLOUD: m_.sprite(x, y, SPR_Y_CLOUD, false, 0, 0, SH_MID); break;
       case OB_MUD: m_.sprite(x, y, SPR_Y_MUD); break;
+      case OB_WALL:   // a tall post: solid sides and cap, grey between
+        m_.rect(x, y, 3, 13, SH_MID);
+        for (int r = 0; r < 13; r++) { m_.set(x, y + r, SH_INK); m_.set(x + 2, y + r, SH_INK); }
+        m_.rect(x, y, 3, 1, SH_INK);
+        break;
       case OB_SPRING: m_.sprite(x, y + (o.t > 0 && Y.hitT > 0 ? 1 : 0), SPR_Y_SPRING); break;
       case OB_BUMPER: m_.sprite(x, y, SPR_Y_BUMPER); if (Y.lastHit == i && Y.hitT > 0) { m_.set(x - 1, y + 2, SH_INK); m_.set(x + 5, y + 2, SH_INK); m_.set(x + 2, y - 1, SH_INK); m_.set(x + 2, y + 5, SH_INK); } break;
       case OB_GUST:   // wind: streaks blowing to the right
@@ -653,6 +661,14 @@ void Game::screenYeet() {
       default: break;
     }
   }
+  // a Big Blorbus's own touches (drawing only: the physics is its Lil Fella's). Big Blob jiggles after every bounce
+  // and landing; Big Ballboi is drawn as his ball (upright and round: the shell spins, see below)
+  static float s_jig = 0;
+  if (f == F_BB_BLOBBERT) {
+    if (Y.squash > 0 || (Y.phase == 3 && Y.landT < 0.05f)) s_jig = 1;
+    if (s_jig > 0) { const float k = 0.22f * s_jig * sinf(Y.t * 24.0f); sxs *= 1 + k; sys *= 1 - k; s_jig -= dt * 1.8f; }
+  }
+  if (f == F_BB_BALLBOI) { rot = 0; sxs = sys = 1; }   // (Y.rot, which the physics reads, stays as it was set)
   // never drawn into the ground: turned on its side, stretched or puffed up, the picture can be taller than the body
   // the physics knows about (that cut their bottom rows off). On the ground they stand on it; in the air, just above it.
   const bool odd = rot & 1;
@@ -660,7 +676,23 @@ void Game::screenYeet() {
   const float RH = (float)(odd ? W2 : H2);   // drawn height, as drawYeetFella works it out
   if (Y.phase >= 2 && (Y.onGround || Y.phase == 3) && fy + (odd ? sw : sh) * 0.5f >= GY - 0.6f) fy = GY - RH * 0.5f - bob;
   if (fy + bob + RH * 0.5f > GY) fy = GY - RH * 0.5f - bob;
-  drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode);
+  if (f == F_BB_BALLBOI) {   // the ball: spinning in flight (and in the sling as it's pulled), rolling to a stop on landing
+    const int d = sw < sh ? sw : sh;
+    const float R = d * 0.5f;
+    float roll = Y.x / (R > 1 ? R : 1);
+    if (Y.phase == 2 && !Y.onGround) roll += Y.t * 9.0f;
+    if (Y.phase == 3) roll += 4.0f * (1 - expf(-Y.landT * 2.5f));
+    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, roll, Y.phase == 3 && ((int)(Y.landT * 8) & 1) && Y.landT < 1.0f ? -1 : 0);
+  } else drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode);
+  if (f == F_BB_ALIEN) {   // the Alien Cat rides a little UFO: a saucer under its feet that tips toward the way it's flying, a light blinking under it
+    const int cxs = (int)lroundf(fx - cx0), yb = (int)lroundf(fy - cy0 + bob + RH * 0.5f) - 1, hw = (int)lroundf(sw * 0.5f * sxs) + 1;
+    const int tilt = Y.phase == 2 && !Y.onGround ? (Y.vx > 4 ? 1 : Y.vx < -4 ? -1 : 0) : 0;
+    for (int i = -hw; i <= hw; i++) m_.set(cxs + i, yb + (i > hw / 2 ? tilt : i < -hw / 2 ? -tilt : 0), SH_INK);
+    if (Y.phase <= 2 && !Y.onGround) {
+      for (int i = -hw + 2; i <= hw - 2; i++) m_.set(cxs + i, yb + 1, SH_MID);
+      if ((int)(Y.t * 5) & 1) m_.set(cxs, yb + 2, SH_INK);
+    }
+  }
   Y.drawBot = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1; Y.gyScr = gy;   // (tests: the lowest row drawn, the ground's row)
   // the band, from the prongs to their back, while aiming (and the dotted line where they'll go)
   if (Y.phase == 1) {
@@ -670,9 +702,10 @@ void Game::screenYeet() {
     if (Y.aiming && sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) >= 2.0f) {
       const YeetPhys& P = PHYS[stageOfForm(f)];
       const float vx = -Y.pullX * P.k, vy = -Y.pullY * P.k;
-      for (int k = 1; k <= 5; k++) {
-        const float t = k * 0.09f;
-        m_.set(SXo(fx + vx * t), SYo(fy + vy * t + 0.5f * P.g * t * t), SH_INK);
+      for (int k = 1; k <= 9; k++) {   // (the tall screen shows more of the arc; the far end fainter)
+        const float t = k * 0.08f, ay = fy + vy * t + 0.5f * P.g * t * t;
+        if (ay > GY - 1) break;
+        m_.set(SXo(fx + vx * t), SYo(ay), k > 6 ? SH_MID : SH_INK);
       }
     }
     if (!Y.aiming && ((int)(anim_ * 2) & 1) && Y.t < 6.0f) { m_.rect(MW - 21, 0, 21, 7, 0); m_.small(MW - 19, 1, "PULL!", SH_MID); }

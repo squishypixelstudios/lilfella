@@ -12,7 +12,7 @@ A side-scroller. Tap to jump, and tap again in the air for a double jump. A card
 
 ## YEET
 
-Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. Trampolines, springs, bumpers and gusts help. Rocks, birds, clouds and mud do not. Your score is in metres, and your best is saved.
+Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. YEET has the whole screen, so high lobs stay in view and the camera follows them up. Trampolines, springs, bumpers and gusts help. Rocks, tall walls, birds and clouds (from just off the ground to high in the sky) and mud do not. Your score is in metres, and your best is saved.
 
 ## POP
 
@@ -24,4 +24,4 @@ This is not a play game but it works like one. Rub your finger back and forth ov
 
 ## Orbit Catch (Big Blorbus)
 
-Big Blorbus does not eat. Its Feed icon opens ORBIT CATCH: eat the planets and dodge the spiky ones. Three or more hearts earns a snack.
+ORBIT CATCH is Big Blorbus's game: in the Play menu it takes the place of MOVE. Eat the planets and dodge the spiky ones. Each round starts with a how-to card (tap to hop orbits, eat the planets, avoid the spiky ones) that goes after 4 seconds or at a tap; the round's clock waits for it. Each Big Blorbus plays it its own way: Big Blob is a wobbly chomper, Big Ballboi rolls round in his hamster ball and the Alien Cat flies a little UFO. Three or more hearts earns a snack.

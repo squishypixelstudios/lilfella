@@ -33,7 +33,7 @@ Trust runs out. (This ending used to be called "ran away".) Ignoring your fella 
 ## What happens when a fella ends
 
 1. The caption appears: BYE BYE or THANK YOU (with sparkles) for a Recycled ending, otherwise OH NO and the reason.
-2. Your fella slowly melts into a puddle.
+2. Your fella slowly melts into a puddle. Their own dots turn to goo and run down to the floor, so each look melts as itself: most sag from the top, jellies slide to one side, puffs cave in, some drip, some sink into their own puddle, and an overfed fella lets go all at once.
 3. The dropper comes down over the puddle and waits. PUSH blinks on the screen.
 4. Squeeze the dropper and let go. It sucks up a part of the puddle. Do this three times to suck up all of it.
 5. The dropper rises back up. About three seconds after the last squeeze, the name screen opens on its own. You do not need to shake the device or tap anything.

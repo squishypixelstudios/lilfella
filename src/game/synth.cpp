@@ -96,8 +96,74 @@ T(B_LOSE) {{REST, 0, 0, 190, 0, 0}, {SQSH, 400, 180, 300, 0.30f, 3}};
 T(A_MELT) {{SINE, 800, 60, 1300, 0.45f, 0.03f}, {SQSH, 300, 120, 300, 0.40f, 3}};
 T(B_MELT) {{BUB, 900, 200, 1500, 0.30f, 18}};
 
-// ---- the title tune: a bouncy march in C, 8 bars of 2.5 s (96 bpm), one sound per bar (the title page plays them in turn;
-//      these are never detuned, see start()). A = the melody, B = oom-pah bass ----
+// ---- the title tune: 8 bars of 4 beats (625 ms) that loop every 20 s; A the tune, B the bass (pages.cpp plays a bar
+// at a time). Which tune: LF_TITLE_TUNE (platformio.ini build flag): 0 the original, 1 Puddle Hop, 2 Sleepy Moon,
+// 3 Goo Groove.
+#ifndef LF_TITLE_TUNE
+#define LF_TITLE_TUNE 0
+#endif
+#define M(f, ms) {DROP, (f) * 0.88f, (f), ms, 0.50f, 0}   // a tune note: a bloop that glides up onto its pitch
+#define L(f, ms, a) {DROP, (f) * 0.85f, (f), ms, a, 0}    // a bass note
+#define S(f, ms) {SINE, (f), (f), ms, 0.36f, 0.012f}      // a soft held note (with a little vibrato)
+#define R(ms) {REST, 0, 0, ms, 0, 0}
+#if LF_TITLE_TUNE == 1
+// Puddle Hop: bouncy, in C. C, Am, F, G, C, Am, F G, C. The bass bounces up and down each chord.
+T(A_TITLE1) {M(659.3, 312), M(784.0, 313), M(1046.5, 625), M(784.0, 625), M(659.3, 625)};
+T(B_TITLE1) {L(130.8, 625, 0.42f), L(164.8, 625, 0.24f), L(196.0, 625, 0.34f), L(164.8, 625, 0.24f)};
+T(A_TITLE2) {M(880.0, 625), M(659.3, 312), M(523.3, 313), M(659.3, 625), M(880.0, 625)};
+T(B_TITLE2) {L(110.0, 625, 0.42f), L(130.8, 625, 0.24f), L(164.8, 625, 0.34f), L(130.8, 625, 0.24f)};
+T(A_TITLE3) {M(698.5, 625), M(880.0, 625), M(1046.5, 312), M(880.0, 313), M(698.5, 625)};
+T(B_TITLE3) {L(87.3, 625, 0.42f), L(110.0, 625, 0.24f), L(130.8, 625, 0.34f), L(110.0, 625, 0.24f)};
+T(A_TITLE4) {M(784.0, 625), M(987.8, 625), M(587.3, 625), M(784.0, 625)};
+T(B_TITLE4) {L(98.0, 625, 0.42f), L(123.5, 625, 0.24f), L(146.8, 625, 0.34f), L(123.5, 625, 0.24f)};
+T(A_TITLE5) {M(1046.5, 625), M(987.8, 312), M(880.0, 313), M(784.0, 625), M(659.3, 625)};
+T(B_TITLE5) {L(130.8, 625, 0.42f), L(164.8, 625, 0.24f), L(196.0, 625, 0.34f), L(164.8, 625, 0.24f)};
+T(A_TITLE6) {M(880.0, 312), M(1046.5, 313), M(659.3, 625), M(880.0, 625), M(523.3, 625)};
+T(B_TITLE6) {L(110.0, 625, 0.42f), L(130.8, 625, 0.24f), L(164.8, 625, 0.34f), L(130.8, 625, 0.24f)};
+T(A_TITLE7) {M(698.5, 625), M(880.0, 625), M(784.0, 625), M(987.8, 625)};
+T(B_TITLE7) {L(87.3, 625, 0.42f), L(130.8, 625, 0.24f), L(98.0, 625, 0.40f), L(146.8, 625, 0.24f)};
+T(A_TITLE8) {M(1046.5, 625), M(784.0, 312), M(659.3, 313), M(523.3, 625), R(625)};
+T(B_TITLE8) {L(130.8, 625, 0.42f), L(196.0, 625, 0.24f), L(130.8, 625, 0.34f), R(625)};
+#elif LF_TITLE_TUNE == 2
+// Sleepy Moon: a slow lullaby in A minor, soft held notes over a gentle bass. Am, F, C, G, Am, F, E, Am.
+T(A_TITLE1) {S(659.3, 1250), S(523.3, 625), S(440.0, 625)};
+T(B_TITLE1) {L(110.0, 1250, 0.40f), L(164.8, 1250, 0.26f)};
+T(A_TITLE2) {S(698.5, 1250), S(659.3, 625), S(523.3, 625)};
+T(B_TITLE2) {L(87.3, 1250, 0.40f), L(130.8, 1250, 0.26f)};
+T(A_TITLE3) {S(784.0, 1250), S(659.3, 625), S(523.3, 625)};
+T(B_TITLE3) {L(130.8, 1250, 0.40f), L(196.0, 1250, 0.26f)};
+T(A_TITLE4) {S(587.3, 1250), S(493.9, 625), S(392.0, 625)};
+T(B_TITLE4) {L(98.0, 1250, 0.40f), L(146.8, 1250, 0.26f)};
+T(A_TITLE5) {S(440.0, 625), S(523.3, 625), S(659.3, 625), S(880.0, 625)};
+T(B_TITLE5) {L(110.0, 1250, 0.40f), L(164.8, 1250, 0.26f)};
+T(A_TITLE6) {S(880.0, 1250), S(784.0, 625), S(698.5, 625)};
+T(B_TITLE6) {L(87.3, 1250, 0.40f), L(130.8, 1250, 0.26f)};
+T(A_TITLE7) {S(659.3, 625), S(830.6, 625), S(987.8, 625), S(830.6, 625)};
+T(B_TITLE7) {L(82.4, 1250, 0.40f), L(123.5, 1250, 0.26f)};
+T(A_TITLE8) {S(880.0, 1875), R(625)};
+T(B_TITLE8) {L(110.0, 1875, 0.40f), R(625)};
+#elif LF_TITLE_TUNE == 3
+// Goo Groove: funky and syncopated, in F. F, Dm, Bb, C, F, Dm, Bb C, F. Off-beat rests, a hopping octave bass.
+#define GROOVE_BASS(r) {L(r, 312, 0.42f), R(313), L((r) * 2, 312, 0.30f), R(313), L((r) * 1.5f, 625, 0.28f), L(r, 625, 0.36f)}
+T(A_TITLE1) {M(523.3, 312), R(313), M(698.5, 312), M(880.0, 313), R(312), M(880.0, 313), M(784.0, 625)};
+T(B_TITLE1) GROOVE_BASS(87.3);
+T(A_TITLE2) {M(698.5, 312), R(313), M(587.3, 312), M(698.5, 313), M(880.0, 625), R(625)};
+T(B_TITLE2) GROOVE_BASS(73.4);
+T(A_TITLE3) {M(587.3, 312), M(698.5, 313), M(932.3, 625), M(880.0, 312), M(784.0, 313), M(698.5, 625)};
+T(B_TITLE3) GROOVE_BASS(116.5);
+T(A_TITLE4) {M(659.3, 312), R(313), M(784.0, 312), M(1046.5, 313), M(932.3, 625), M(784.0, 625)};
+T(B_TITLE4) GROOVE_BASS(130.8);
+T(A_TITLE5) {M(523.3, 312), R(313), M(698.5, 312), M(880.0, 313), R(312), M(880.0, 313), M(784.0, 625)};
+T(B_TITLE5) GROOVE_BASS(87.3);
+T(A_TITLE6) {M(880.0, 312), R(313), M(698.5, 312), M(587.3, 313), M(698.5, 625), M(880.0, 625)};
+T(B_TITLE6) GROOVE_BASS(73.4);
+T(A_TITLE7) {M(932.3, 625), M(880.0, 312), M(784.0, 313), M(1046.5, 625), M(659.3, 625)};
+T(B_TITLE7) {L(116.5, 625, 0.42f), L(174.6, 625, 0.28f), L(130.8, 625, 0.42f), L(196.0, 625, 0.28f)};
+T(A_TITLE8) {M(698.5, 312), M(880.0, 313), M(1046.5, 625), M(698.5, 625), R(625)};
+T(B_TITLE8) {L(87.3, 312, 0.42f), R(313), L(174.6, 312, 0.30f), R(313), L(87.3, 625, 0.40f), R(625)};
+#undef GROOVE_BASS
+#else
+// 0, the original: a bouncy march in C with an oom-pah bass. (Title notes are never detuned, see start().)
 T(A_TITLE1) {{DROP, 461, 523.3, 625, 0.50f, 0}, {DROP, 580, 659.3, 625, 0.50f, 0}, {DROP, 690, 784.0, 625, 0.50f, 0}, {DROP, 580, 659.3, 625, 0.50f, 0}};
 T(B_TITLE1) {{DROP, 222, 261.6, 625, 0.42f, 0}, {DROP, 329.6, 329.6, 625, 0.22f, 0}, {DROP, 392.0, 392.0, 625, 0.34f, 0}, {DROP, 329.6, 329.6, 625, 0.22f, 0}};
 T(A_TITLE2) {{DROP, 774, 880.0, 625, 0.50f, 0}, {DROP, 690, 784.0, 625, 0.50f, 0}, {DROP, 580, 659.3, 625, 0.50f, 0}, {DROP, 461, 523.3, 625, 0.50f, 0}};
@@ -114,6 +180,11 @@ T(A_TITLE7) {{DROP, 615, 698.5, 625, 0.50f, 0}, {DROP, 774, 880.0, 625, 0.50f, 0
 T(B_TITLE7) {{DROP, 167, 196.0, 625, 0.42f, 0}, {DROP, 246.9, 246.9, 625, 0.22f, 0}, {DROP, 293.7, 293.7, 625, 0.34f, 0}, {DROP, 246.9, 246.9, 625, 0.22f, 0}};
 T(A_TITLE8) {{DROP, 921, 1046.5, 625, 0.50f, 0}, {DROP, 690, 784.0, 625, 0.50f, 0}, {DROP, 580, 659.3, 625, 0.50f, 0}, {DROP, 517, 587.3, 625, 0.50f, 0}};
 T(B_TITLE8) {{DROP, 222, 261.6, 625, 0.42f, 0}, {DROP, 329.6, 329.6, 625, 0.22f, 0}, {DROP, 392.0, 392.0, 625, 0.34f, 0}, {DROP, 329.6, 329.6, 625, 0.22f, 0}};
+#endif
+#undef M
+#undef L
+#undef S
+#undef R
 #undef T
 
 struct SoundDef { const SynthNote* a; uint8_t na; const SynthNote* b; uint8_t nb; };

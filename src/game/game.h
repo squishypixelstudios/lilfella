@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.2";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.0.3";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -41,17 +41,18 @@ constexpr float SQUEEZE_SECS = 7.6f;    // the squeeze out of the dropper: the l
 constexpr float NEWBORN_AWAKE = 1800.0f;  // a fresh Lil Blob's bedtime doesn't start until this long after landing: one made during
                                           // sleep time falls asleep 30 minutes afterwards. Naps aren't held back (the test nap that
                                           // teaches the light comes at 6-9 minutes), and one still going at 30 minutes runs on into the night
-constexpr float ENDING_WAIT_AT = 4.6f;  // an ending: they melt, and the dropper is down over the puddle, waiting for your push
+constexpr float ENDING_WAIT_AT = 6.8f;  // an ending: they melt, and the dropper is down over the puddle, waiting for your push
 constexpr int ENDING_PULLS = 3;       // an ending: squeezes needed to suck the puddle up
 constexpr float ENDING_UP_AT = 3.0f;   // seconds after the last squeeze when the dropper is back up top: the name page opens
 constexpr float EAT_SECS = 2.6f;        // eating: bites (Lil Blunkus and Lil Fella)
 constexpr float ABSORB_SECS = 6.0f;     // eating: walk over, stretch round the food, it dissolves (Lil Blob, Lil Blub)
 constexpr float GAME_IDLE_SECS = 30.0f; // a game (or the scrub) left untouched this long goes back to the home screen
+constexpr float ORBIT_CARD_SECS = 4.0f;  // ORBIT CATCH: its how-to card goes on its own after this long, or at a tap
 constexpr float RUN_CARD_SECS = 4.0f;    // RUN: the how-to card (tap = jump, tap again = double jump) goes on its own after this long, or at a tap
 // ---- POP: the bubble shooter (pop.cpp) ----
 constexpr int POP_COLS = 8;             // bubbles across (the odd rows hold one fewer, half a bubble along)
-constexpr int POP_MH = 43;              // POP has the whole screen: its LCD is this many rows of dots (the icons are put away)...
-constexpr int POP_MY = 30;              // ...and starts here in the frame (logical px), under the BACK button
+constexpr int GAME_MH = 43;             // the games have the whole screen: the icons are put away and the LCD is this many rows of dots (28 on the home screen)...
+constexpr int GAME_MY = 30;             // ...and starts here in the frame (logical px), under the BACK button
 constexpr int POP_ROWS = 9;             // rows the field keeps (more than fit on screen: the ceiling's drops use them up)
 constexpr int POP_SAFE_ROWS = 7;        // rows that fit above the line; a bubble below it ends the game
 constexpr int POP_START_ROWS = 3;       // full rows to start with...
@@ -82,6 +83,8 @@ enum Screen : uint8_t {
   S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_RUN, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK, S_ENDING,
   S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_COUNT
 };
+// The games (and POP, YEET, ...) use the whole screen: no icons, a taller LCD (GAME_MH rows), and a BACK button top right.
+constexpr bool isGameScreen(Screen s) { return s == S_DODGE || s == S_RUN || s == S_ORBIT || s == S_POP || s == S_YEET; }
 enum AnimId : uint8_t {
   AN_NONE, AN_EAT_MEAL, AN_EAT_SNACK, AN_EAT_DIET, AN_REFUSE, AN_MEDS, AN_LOCK,
   AN_SQUEEZE, AN_GROW, AN_PET, AN_POTTY,
@@ -146,7 +149,8 @@ class Game {
   bool seenLook(int f) const { return f == F_BABY || (sv.journal >> f & 1u); }   // (Lil Blob: everyone starts as one)
   int journalCount(int stage, int* total) const;   // looks raised in a stage (0 Lil Blob .. 4 Big Blorbus; -1 all), total = how many there are
   void debugAct(int which);   // tests / web page: 0 feed meal, 1 snack, 2 clean, 3 meds, 5 dodge, 6 meter, 7 settings, 8 squeeze the dropper now
-  void debugJumpBig();        // developer option (Settings page 3): jump to the next of the three Big Blorbus looks
+  bool debugSetLook(Form f);  // developer option (Settings page 3, Stage select): become this look now (false: no path to it)
+  bool stageSelect_ = false;  // the Journal page is being used as the Stage select list
 
  private:
   struct In {
@@ -225,8 +229,8 @@ public:   // (the simulator tests the evolution tree)
   struct Run { int phase, hitX, air2, cause, sinceP, wallDone, nextP; float t, dist, y, vy, next, score, boost, card; struct { float x; uint8_t w, h, kind, by; bool on; uint8_t dj; } ob[6]; } rn_{};   // wallDone: double-jumped over a tall wall (needed for the 4th heart); nextP: things to come before the next power-up; card: seconds the how-to card has left (0 = playing)
   void runStep(float dtReal, bool press, bool sim);   // one tick of RUN (sim = look-ahead for tests: no spawning, sounds or rewards)
   float runBest_ = 0;
-  // ORBIT CATCH: the fella circles a sun on one of two orbits eating planets, tap to hop between them (Big Blorbus's game, in the Feed slot)
-  struct Orbit { int phase, lane, stars, hits, slot, lastAst, gk; float t, th, lanePos, flash, gulp, gx, gy; struct { float a; uint8_t lane, kind; bool on; } it[14]; } orb_{};   // (stars: planets eaten, hits: tummy aches; gulp/gx/gy/gk: the last bite)
+  // ORBIT CATCH: the fella circles a sun on one of two orbits eating planets, tap to hop between them (Big Blorbus's game: in the Play menu in place of MOVE)
+  struct Orbit { int phase, lane, stars, hits, slot, lastAst, gk; float t, th, lanePos, flash, gulp, gx, gy; struct { float a; uint8_t lane, kind; bool on; } it[14]; float card; } orb_{};   // (stars: planets eaten, hits: tummy aches; gulp/gx/gy/gk: the last bite; card: seconds the how-to card has left, 0 = playing)
   int orbitBest_ = 0;
   void orbitStep(float dtReal, bool tap, bool sim);
   void migrateLooks();                                  // saves from before the evolution tree: re-pack the picked looks
@@ -279,8 +283,9 @@ private:
   void popEnd(bool won);
   uint8_t popPick();
   void screenPop();
-  static bool popBackAt(int px, int py);   // is this spot (logical px) on POP's BACK button?
-  void drawPopBack(Frame& f);
+  static bool backAt(int px, int py);   // is this spot (logical px) on the games' BACK button?
+  bool onBack() const;                  // a game screen with the finger that went down on BACK: the game ignores that touch
+  void drawGameBack(Frame& f);          // the games' furniture, in place of the icons
   float gameIdle_ = 0;        // seconds a game screen has gone untouched (GAME_IDLE_SECS: back home)
   Screen gameScr_ = S_MAIN;
 
@@ -346,6 +351,7 @@ private:
   bool tapPending_ = false;   // a plain tap sounds only if nothing else did that frame (see sound())
   void autosave(bool force);
   void applyOfflineCatchUp();
+  int offlineEnding_ = 0;     // an ending that happened while the game was closed (Ending); shown when it next opens
   void newPet();
   void endLife(int ending);
   void logFriend(int ending);   // add the current fella to the friends log
@@ -403,8 +409,12 @@ private:
   void drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sick = 0);   // a sprite stretched to w x h dots (the body engulfing food)
   void drawBelly(int x, int y, int id, int ew, int eh, bool flip);   // a sprite with columns let into its side and rows into its belly
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
-  int gameSprite() const;     // the look used in the games (a smaller one for the young)
+  int gameSprite() const;     // the fella's size in the games (a smaller one for the young; a Big Blorbus plays at its Lil Fella's size)
+  int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)
+  float gameFit() const;      // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
   void drawGameBlob(int x, int y, bool flip, int mode, bool alt);
+  void drawRunFella(int x, int y, int mode, bool alt);   // RUN: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)
+  void drawRollBall(float cx, float cy, int d, float roll, int hamDy);   // Big Ballboi in the games: a d-dot ball whose shell turns by roll (radians), the hamster inside
 public:
   const char* lifeStageName() const;
   static const char* lookName(int form);   // "Lil Blob", "Mochi", ...
@@ -422,7 +432,7 @@ private:
   void pageJournal(Frame& f);
   void pageAbout(Frame& f);
   void eraseAll();            // Settings → Erase everything
-  bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true);
+  bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true, int reach = 0);   // reach: extra px around it that still count (a lone button; one near the bottom edge also takes everything under it)
   bool tapIn(int x, int y, int w, int h) const;
 };
 

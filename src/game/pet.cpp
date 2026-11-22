@@ -230,7 +230,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   float hungerRate, funRate;
   if (sleeping) { hungerRate = -2.5f; funRate = -1.5f; }   // a night's sleep costs little
   else { hungerRate = -14; funRate = -10; }
-  const float mul = away ? 0.35f : 0.75f;
+  const float mul = 0.75f;   // the same rate awake or away: time passes for them while the game is closed
   // awake, the young need you often; it eases off as they grow
   const float kH = sleeping ? 1.0f : drainScale(d.age, false), kF = sleeping ? 1.0f : drainScale(d.age, true);
   d.hunger += hungerRate * kH * mul * hr;
@@ -368,12 +368,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
     if (d.health < 1) d.health = 1;
     if (d.sadness > SAD_LIMIT - 1) d.sadness = SAD_LIMIT - 1;
   }
-  if (away) {   // offline catch-up is gentler and never ends a life
-    if (d.resent > 90) d.resent = 90;
-    if (d.chonk > 99) d.chonk = 99;
-    if (d.health < 5) d.health = 5;
-    if (d.sadness > SAD_LIMIT - 6) d.sadness = SAD_LIMIT - 6;
-  } else if (!ended && !cx.locked) {
+  if (!ended && !cx.locked) {   // (away too: the ending is shown when they next open the game)
     if (d.chonk >= CHONK_LIMIT) { ended = true; push(EV_ENDING, END_DISSOLVED); }
     else if (d.health <= 0) { ended = true; push(EV_ENDING, END_SICK); }
     else if (d.sadness >= SAD_LIMIT) { ended = true; push(EV_ENDING, END_SAD); }

@@ -230,7 +230,7 @@ void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
     return;
   }
   if (f == F_BABY && mode == 1) { m_.sprite(x, y, SPR_BABY_BLINK, flip, 0, 0, SH_INK, sk); return; }
-  if (alt && a2 >= 0) { m_.sprite(x, y + spriteH(idle) - spriteH(a2), a2, flip, mode, coatFill(), SH_INK, sk); return; }
+  if (alt && a2 >= 0) { m_.sprite(x + (spriteW(idle) - spriteW(a2)) / 2, y + spriteH(idle) - spriteH(a2), a2, flip, mode, coatFill(), SH_INK, sk); return; }
   m_.sprite(x, y - (alt ? 1 : 0), idle, flip, mode, coatFill(), SH_INK, sk);
 }
 
@@ -245,10 +245,97 @@ int Game::gameSprite() const {
     default: return lookSprite(form());
   }
 }
+// A Big Blorbus is too big to play (Big Blob is 36 dots across a 40-dot screen), so the games keep the size of the Lil
+// Fella it grew from (gameSprite: the hit box, the jumps, everything) and draw its own look shrunk into that box.
+int Game::gameArtSprite() const { return stageOfForm(form()) == 4 ? lookSprite(form()) : gameSprite(); }
+float Game::gameFit() const {
+  const int art = gameArtSprite(), box = gameSprite();
+  if (art == box) return 1.0f;
+  const float fx = (float)spriteW(box) / spriteW(art), fy = (float)spriteH(box) / spriteH(art);
+  return fx < fy ? fx : fy;
+}
 void Game::drawGameBlob(int x, int y, bool flip, int mode, bool alt) {
   const int sp = gameSprite();
   if (sp == lookSprite(form())) { drawBlob(x, y, flip, mode, alt); return; }
+  const int art = gameArtSprite();
+  if (art != sp) {   // a Big Blorbus: its own look, shrunk into the Lil Fella's box (standing on its floor, in the middle)
+    const float k = gameFit();
+    int w = (int)lroundf(spriteW(art) * k), h = (int)lroundf(spriteH(art) * k);
+    if (w < 3) w = 3;
+    if (h < 3) h = 3;
+    drawSquish(x + (spriteW(sp) - w) / 2, y + spriteH(sp) - h - (alt ? 1 : 0), art, w, h, flip, sickShade());
+    return;
+  }
   m_.sprite(x, y - (alt ? 1 : 0), sp, flip, mode);
+}
+
+// Big Ballboi in the games: a round shell (d dots across) with a cross of seams that turns with roll, so the ball
+// reads as rolling, and the hamster inside, upright, bobbing by hamDy
+void Game::drawRollBall(float cx, float cy, int d, float roll, int hamDy) {
+  if (d < 5) d = 5;
+  const float R = d * 0.5f, cs = cosf(roll), sn = sinf(roll);
+  int hs = (int)lroundf(d * 17.0f / 27.0f);
+  if (hs < 3) hs = 3;
+  const float hr = hs * 0.5f;
+  const int x0 = (int)lroundf(cx - R), y0 = (int)lroundf(cy - R);
+  for (int yy = 0; yy < d; yy++) for (int xx = 0; xx < d; xx++) {
+    const float px = xx + 0.5f - R, py = yy + 0.5f - R, d2 = px * px + py * py;
+    if (d2 >= R * R) continue;
+    if (d2 >= (R - 1) * (R - 1)) { m_.set(x0 + xx, y0 + yy, SH_INK); continue; }   // the shell
+    if (d2 > hr * hr && (fabsf(-sn * px + cs * py) < 0.55f || fabsf(cs * px + sn * py) < 0.55f)) m_.set(x0 + xx, y0 + yy, SH_MID);   // its seams, turning
+  }
+  drawSquish(x0 + (d - hs) / 2, y0 + d - hs - 1 + hamDy, SPR_BB_BALL_HAM, hs, hs, false, sickShade());
+}
+
+// RUN: the fella at (x, y) in gameSprite()'s box. A Big Blorbus gets its own way of moving (drawing only: the box, the
+// jumps and the hits are the Lil Fella's): Big Blob is jelly (stretched going up, squashed and wobbling after a landing),
+// Big Ballboi rolls (the shell turns with the distance, the hamster bobs), the Alien Cat hovers on a little saucer.
+static float s_runPrevY = 0, s_runJig = 0;
+void Game::drawRunFella(int x, int y, int mode, bool alt) {
+  const Form f = form();
+  if (stageOfForm(f) != 4) { drawGameBlob(x, y, false, mode, alt); return; }
+  const Run& r = rn_;
+  const int sp = gameSprite(), art = gameArtSprite(), bw = spriteW(sp), bh = spriteH(sp);
+  const float k = gameFit();
+  const int w0 = (int)lroundf(spriteW(art) * k), h0 = (int)lroundf(spriteH(art) * k);
+  if (s_runPrevY > 0 && r.y <= 0) s_runJig = 0.45f;   // just landed
+  s_runPrevY = r.y;
+  if (s_runJig > 0) s_runJig -= dt;
+  if (f == F_BB_BLOBBERT) {
+    int w = w0, h = h0;
+    if (r.y > 0 && r.vy > 0) { w -= 2; h += 2; }                 // stretched on the way up
+    else if (r.y > 0) { w -= 1; h += 1; }
+    else if (s_runJig > 0) {                                       // squashed on landing, then a wobble that dies away
+      const float a = (s_runJig / 0.45f) * cosf((0.45f - s_runJig) * 28.0f);
+      const int dd = (int)lroundf(2.5f * a);
+      w += dd; h -= dd;
+    } else if (alt) { w += 1; h -= 1; }                            // a jelly jog
+    if (w < 3) w = 3;
+    if (h < 3) h = 3;
+    drawSquish(x + (bw - w) / 2, y + bh - h, art, w, h, false, sickShade());
+    return;
+  }
+  if (f == F_BB_BALLBOI) {
+    int d = w0 < h0 ? w0 : h0;
+    if (d > bw) d = bw;
+    if (d > bh) d = bh;
+    const float R = d * 0.5f;
+    drawRollBall(x + bw * 0.5f, y + bh - R, d, -r.dist / (R > 1 ? R : 1), (r.y <= 0 && ((int)(r.t * 10) & 1)) ? -1 : 0);
+    return;
+  }
+  // the Alien Cat: drawn a little smaller to sit in its saucer, floating up and down
+  float k2 = (float)(bh - 2) / spriteH(art);
+  if ((float)bw / spriteW(art) < k2) k2 = (float)bw / spriteW(art);
+  int w = (int)lroundf(spriteW(art) * k2), h = (int)lroundf(spriteH(art) * k2);
+  if (w < 3) w = 3;
+  if (h < 3) h = 3;
+  const int bob = (int)lroundf(sinf(r.t * 5.0f) * 0.8f) - 1;   // never quite touching the ground
+  const int ax = x + (bw - w) / 2, sy = y + bh - 2 + bob;       // the saucer's top row
+  drawSquish(ax, sy - h + 1, art, w, h, false, sickShade());
+  for (int i = -1; i <= w; i++) m_.set(ax + i, sy, SH_INK);       // the saucer
+  for (int i = 1; i < w - 1; i++) m_.set(ax + i, sy + 1, SH_MID);
+  if ((int)(r.t * 4) & 1) m_.set(ax + w / 2, sy + 2, SH_INK);   // its blinking light
+  (void)mode;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -284,11 +371,12 @@ bool Game::iconTapped(int& which) const {
   return false;
 }
 
-// The LCD's touch area runs edge to edge and right up to the icon rows (no dead strips in between).
+// The LCD's touch area runs edge to edge and right up to the icon rows (no dead strips in between). In the games
+// the LCD is taller (m_.y0 / m_.h), so this is the matrix as it is drawn right now.
 bool Game::inMatrix(int x, int y, int& dx, int& dy) const {
-  if (x < 0 || x >= W || y < MY - 4 || y > MY1 + 4) return false;
+  if (x < 0 || x >= W || y < m_.y0 - 4 || y > m_.y0 + m_.h * DOT + 4) return false;
   dx = clampInt((x - MX) / DOT, 0, MW - 1);
-  dy = clampInt((y - MY) / DOT, 0, MH - 1);
+  dy = clampInt((y - m_.y0) / DOT, 0, m_.h - 1);
   return true;
 }
 
@@ -336,10 +424,6 @@ void Game::doIcon(int ic) {
   const bool asleep = pet.sleeping;
   switch (ic) {
     case IC_FEED:
-      if (stageOfForm(form()) == 4) {   // Big Blorbus has no meals: the Feed icon is the Orbit star game (a good round earns a snack)
-        if (asleep) { sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return; }
-        sound(SND_MENU); memset(&orb_, 0, sizeof orb_); selIcon_ = ic; setScreen(S_ORBIT); return;
-      }
       if (asleep && pet.d.hunger >= 40) { sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return; }   // a hungry fella wakes up for food
       feedMeal(); return;   // the Feed icon serves a meal, straight away
     case IC_PLAY:
@@ -383,10 +467,14 @@ void Game::updateBlobWalk() {
   stepT_ -= dt;
   if (stepT_ > 0) return;
   stepT_ = pet.rndRange(0.45f, 0.9f);
-  stepPhase_ ^= 1;
+  // (the hop / bob frame alternates only while a step is really taken: standing still they rest on the idle look.
+  // Toggling it every tick kept a stopped Lil Blob flicking into its squashed hop frame, which read as the
+  // landing's squash-and-wobble playing again, and could leave them stuck mid-hop when they stopped.)
+  const int wasPhase = stepPhase_;
+  stepPhase_ = 0;
   if (pet.sleeping || form() == F_DROPPER) return;
   if (pet.rndf() < 0.3f) blobTx_ = (float)(int)pet.rndRange((float)xmin, (float)xmax + 0.99f);
-  if (fabsf(blobX_ - blobTx_) >= 1) { faceLeft_ = blobTx_ < blobX_; blobX_ += blobTx_ < blobX_ ? -1 : 1; }
+  if (fabsf(blobX_ - blobTx_) >= 1) { faceLeft_ = blobTx_ < blobX_; blobX_ += blobTx_ < blobX_ ? -1 : 1; stepPhase_ = wasPhase ? 0 : 1; }
   else if (pet.rndf() < 0.15f) faceLeft_ = !faceLeft_;
 }
 
@@ -591,11 +679,12 @@ void Game::feedMeal() {
   startAnim(AN_EAT_MEAL, eatSecs());
 }
 
-// The Play menu: four games in big cells (small letters)
+// The Play menu: four games in big cells (small letters). A Big Blorbus has ORBIT (catch the planets) where MOVE is.
 //   MOVE | RUN
 //   YEET | POP
 void Game::screenMenu() {
-  static const char* play[4] = {"MOVE", "RUN", "YEET", "POP"};
+  const bool big = stageOfForm(form()) == 4;
+  const char* const play[4] = {big ? "ORBIT" : "MOVE", "RUN", "YEET", "POP"};
   static const int8_t CX[4] = {10, 30, 10, 30}, CY[4] = {4, 4, 18, 18};   // the middle of each cell, the text's top
   int dx, dy;
   auto cellAt = [&](int x, int y) { return (y < 14 ? 0 : 2) + (x < 20 ? 0 : 1); };
@@ -613,7 +702,10 @@ void Game::screenMenu() {
   if (!in.tap || !inMatrix(in.px, in.py, dx, dy)) return;
   sound(SND_TAP);
   switch (cellAt(dx, dy)) {
-    case 0: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;   // MOVE is Dodge's name on screen
+    case 0:
+      if (big) { memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); }   // Big Blorbus: ORBIT CATCH
+      else { memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); }         // MOVE is Dodge's name on screen
+      break;
     case 1: memset(&rn_, 0, sizeof rn_); setScreen(S_RUN); break;
     case 2: startYeet(); break;
     default: startPop(); break;                                      // POP: the bubble shooter (pop.cpp)
@@ -797,7 +889,7 @@ void Game::screenAnim() {
     }
     case AN_REFUSE: {
       const bool fl = ((int)(t * 4)) & 1;
-      const int cx = (MW - w) / 2;
+      const int cx = clampInt((int)blobX_, 0, MW - w);   // (where they stand: no jump to the middle and back)
       drawBlob(cx, cy, fl, 0, false);
       m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 2, 0, MH), SPR_ANGRY);
       if (t < dt * 1.5f) sound(SND_NOPE);
@@ -806,6 +898,7 @@ void Game::screenAnim() {
     case AN_MEDS: {
       const int cx = w > MW - 12 ? MW - 8 - w : 4;   // (the very widest squeeze up against the wall to leave room for it)
       drawBlob(cx, cy, false, t > 1.2f ? 1 : 0, false);
+      blobX_ = blobTx_ = (float)cx; faceLeft_ = false;   // (they stay where the dose was given: no jump back at the end)
       // The needle goes to where their side really is: the dot of them furthest right at the needle's height, or
       // at the nearest height they have any (a short fella is jabbed lower down). It comes in until it touches
       // them, then goes in by a dot.
@@ -834,6 +927,7 @@ void Game::screenAnim() {
       const int x = t < 0.5f ? home + (int)lroundf((spot - home) * t / 0.5f) : t < 2.2f ? spot : spot + (int)lroundf((back - spot) * ((t - 2.2f) / 0.5f > 1 ? 1 : (t - 2.2f) / 0.5f));
       drawLitter(pet.d.droppings - (box && !done ? 1 : 0), pet.d.floorMess - (!box && !done ? 1 : 0), box);
       drawBlob(x, cy, false, squat ? 1 : 0, (t < 0.5f || t >= 2.2f) && ((int)(t * 6) & 1));
+      if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)x; faceLeft_ = false; }   // the last frame: home is where they stepped off to
       if (squat && !done && ((int)(t * 4) & 1)) { m_.set(clampInt(x + w, 0, MW - 1), cy + 1, SH_INK); m_.set(clampInt(x + w + 1, 0, MW - 1), cy, SH_INK); }   // straining
       if (!box && ((int)(t * 3) & 1)) m_.sprite(clampInt(x + w, 0, MW - 3), clampInt(cy - 2, 0, MH), SPR_ANGRY);
       if (done && box && t < 2.4f) m_.sprite(clampInt(x + w / 2 - 1, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
@@ -843,6 +937,7 @@ void Game::screenAnim() {
     }
     case AN_LOCK: {   // the padlock snaps shut (arg 1) or springs open (arg 0) over them
       const int cx = (MW - w) / 2;
+      blobX_ = blobTx_ = (float)cx; faceLeft_ = false;   // (the lock is shown over the middle: they stay there after)
       drawBlob(cx, cy, false, anArg_ && t > 0.5f ? 1 : 0, !anArg_ && ((int)(t * 6) & 1));
       const bool shut = anArg_ ? t > 0.5f : t < 0.4f;
       const int lx = MW / 2 - 4, ly = clampInt(cy - 11, 0, MH - 9);
@@ -927,6 +1022,9 @@ void Game::screenAnim() {
         }
         if (L > 2.4f && ((int)(t * 8) & 1)) { m_.sprite(4, 6, SPR_SPARK); m_.sprite(MW - 8, 4, SPR_SPARK); }
       }
+      // it lands in the middle: home picks up from there, facing the way it was drawn, on its idle frame (newPet left
+      // blobX_ at 14, a dot or two off, so the Lil Blob hopped sideways the moment the landing ended)
+      blobX_ = blobTx_ = (float)((MW - w) / 2); faceLeft_ = false; stepPhase_ = 0;
       break;
     }
     case AN_LEVELUP: {   // small, big, small, big, small, BIG: each swell a little bigger, more stars each time
@@ -1102,15 +1200,17 @@ static const uint8_t DROP_KINDS[3][4] = {
   {SPR_DROP, SPR_SOCK, SPR_PEBBLE, SPR_BALL},    // Lil Blunkus
   {SPR_PEBBLE, SPR_DROP, SPR_PEBBLE, SPR_PEBBLE},  // Lil Fella
 };
+// The games have the whole (taller) LCD: their floor is its bottom row, and cards laid out for 28 rows sit in the middle.
+static constexpr int GFLOOR = GAME_MH - 1;
+static constexpr int GOY = (GAME_MH - MH) / 2;
 void Game::screenDodge() {
   const int sp = gameSprite();
-  const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h;
+  const int w = spriteW(sp), h = spriteH(sp), cy = GFLOOR - h;
   const int tier = stageOfForm(form()) <= 1 ? 0 : stageOfForm(form()) == 2 ? 1 : 2;
   const float roomy = 1.0f + 0.04f * (w > 10 ? w - 10 : 0);   // wider fellas get fewer drops (still harder, not hopeless)
+  // the fall is longer on the tall screen: drops fall faster by as much, so they arrive as soon as they did on 28 rows
+  const float fall = (float)(GFLOOR - h + 6) / (float)(FLOOR - h + 6);
   Dodge& g = dg_;
-  int ic;
-  // only the bottom icons work here (the top ones are hidden so the whole top can steer)
-  if (g.phase < 2 && iconTapped(ic) && iconSlot(ic) >= 4) { doIcon(ic); return; }
   char b[16];
   if (g.phase == 0) {
     memset(&g, 0, sizeof g);
@@ -1120,7 +1220,7 @@ void Game::screenDodge() {
   if (g.phase == 1) {
     for (float th : DODGE_HEART_AT) if (g.t >= th && g.t - dt < th) sound(SND_HEART);   // another heart earned
     // steer: they run toward the finger, anywhere on the screen
-    if (in.down) g.tx = (float)((in.x - MX) / DOT - w / 2);
+    if (in.down && !onBack()) g.tx = (float)((in.x - MX) / DOT - w / 2);
     if (g.tx < 0) g.tx = 0;
     if (g.tx > MW - w) g.tx = (float)(MW - w);
     const float walk = 34.0f * dt;
@@ -1139,7 +1239,7 @@ void Game::screenDodge() {
           it.w = (uint8_t)spriteW(it.kind); it.h = (uint8_t)spriteH(it.kind);
           const bool aim = k > 0.6f && pet.rndf() < 1.5f * (k - 0.6f) / roomy;   // drop it right on top of them
           it.x = aim ? (float)clampInt((int)g.x + (int)pet.rndRange(-1, (float)w - 1), 0, MW - it.w) : (float)(int)pet.rndRange(0, MW - it.w - 0.01f);
-          it.v = 8.0f + 30.0f * k * k * k + pet.rndRange(0, 2);
+          it.v = (8.0f + 30.0f * k * k * k + pet.rndRange(0, 2)) * fall;
           break;
         }
       float gap = 1.0f - 0.8f * k * k;
@@ -1150,13 +1250,13 @@ void Game::screenDodge() {
       auto& it = g.it[i];
       if (!it.on) continue;
       it.y += it.v * dt;
-      if (it.y + it.h - 1 >= cy + 2 && it.y < FLOOR && it.x + it.w > cx + 1 && it.x < cx + w - 1) {   // hit: game over
+      if (it.y + it.h - 1 >= cy + 2 && it.y < GFLOOR && it.x + it.w > cx + 1 && it.x < cx + w - 1) {   // hit: game over
         g.phase = 2; g.score = g.t; g.t = 0; g.hitX = (int)it.x; it.on = false;
         sound(SND_GRUMBLE);
         gameDone(*this, dodgeHearts(g.score), g.score, dodgeBest_);
         break;
       }
-      if (it.y > FLOOR) { it.on = false; sound(SND_PLOP); }   // a miss: it thuds on the floor
+      if (it.y > GFLOOR) { it.on = false; sound(SND_PLOP); }   // a miss: it thuds on the floor
     }
     if (g.phase == 1) {
       drawGameBlob(cx, cy, g.left, 0, ((int)(g.t * 6) & 1) && g.x != g.tx);
@@ -1168,19 +1268,19 @@ void Game::screenDodge() {
   }
   if (g.phase == 2) {   // the hit: a moment to see it, then the score
     drawGameBlob((int)g.x, cy, g.left, 1, false);
-    m_.sprite(clampInt(g.hitX, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_ANGRY);
+    m_.sprite(clampInt(g.hitX, 0, MW - 3), clampInt(cy - 3, 0, GAME_MH), SPR_ANGRY);
     if (g.t > 1.0f) { g.phase = 3; g.t = 0; sound(dodgeHearts(g.score) >= 3 ? SND_WIN : SND_LOSE); }
     return;
   }
   // score: seconds lasted, hearts for how close to the 27-30 s "perfect" run
   m_.clear();   // (the score on a clear screen: nothing of the game behind it)
   snprintf(b, sizeof b, "%.1fS", (double)g.score);
-  m_.textCenter(0, b);
-  m_.hearts(9, dodgeHearts(g.score));
-  m_.smallCenter(17, resultWord(dodgeHearts(g.score)));
+  m_.textCenter(GOY, b);
+  m_.hearts(GOY + 9, dodgeHearts(g.score));
+  m_.smallCenter(GOY + 17, resultWord(dodgeHearts(g.score)));
   snprintf(b, sizeof b, "BEST %.1f", (double)dodgeBest_);
-  m_.smallCenter(MH - 5, b, SH_MID);
-  if (g.t > 0.6f && in.tap) setScreen(S_MAIN);
+  m_.smallCenter(GOY + MH - 5, b, SH_MID);
+  if (g.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1291,23 +1391,28 @@ void Game::runStep(float dtReal, bool press, bool sim) {
 
 void Game::screenRun() {
   const int sp = gameSprite();
+  const int FLOOR = GFLOOR;   // (the tall game LCD's bottom row)
   const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h, fx = RUN_FX;
   Run& r = rn_;
-  int ic;
-  if (r.phase < 2 && iconTapped(ic) && iconSlot(ic) >= 4) { doIcon(ic); return; }
   char b[16];
   if (r.phase == 0) { memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.card = RUN_CARD_SECS; }
   if (r.card > 0) {   // the card: how to play, before anything comes at them (a tap starts the run, or it starts by itself)
-    m_.smallCenter(1, "TAP = JUMP");
-    for (int x = 2; x < MW - 2; x += 2) m_.set(x, 8, SH_MID);
-    m_.smallCenter(11, "TAP IN AIR");
-    m_.smallCenter(17, "= DOUBLE");
-    m_.smallCenter(23, "JUMP");
+    m_.smallCenter(GOY + 1, "TAP = JUMP");
+    for (int x = 2; x < MW - 2; x += 2) m_.set(x, GOY + 8, SH_MID);
+    m_.smallCenter(GOY + 11, "TAP IN AIR");
+    m_.smallCenter(GOY + 17, "= DOUBLE");
+    m_.smallCenter(GOY + 23, "JUMP");
     r.card -= dt;
-    if (in.tap && r.card < RUN_CARD_SECS - 0.3f) { r.card = 0; sound(SND_TAP); }
+    if (in.tap && !onBack() && r.card < RUN_CARD_SECS - 0.3f) { r.card = 0; sound(SND_TAP); }
     return;
   }
-  runStep(dt, in.pressed, false);
+  // a couple of clouds drifting by in the bigger sky (slower than the ground, so they read as far away)
+  for (int c = 0; c < 3; c++) {
+    const int span = MW + 12, cx0 = MW - ((int)(r.dist * 0.25f) + c * 17) % span, cy0 = 4 + c * 5;
+    for (int k = 0; k < 7; k++) m_.set(cx0 + k, cy0, SH_MID);
+    for (int k = 1; k < 5; k++) m_.set(cx0 + k, cy0 - 1, SH_MID);
+  }
+  runStep(dt, in.pressed && !onBack(), false);
   const bool boosted = r.boost > 0;
   // the ground, scrolling, with holes cut out of it
   const int off = (int)r.dist;
@@ -1318,7 +1423,7 @@ void Game::screenRun() {
   }
   if (r.phase == 1) {
     const bool blink = boosted && ((int)(r.t * 14) & 1);
-    if (!blink) drawGameBlob(fx, cy - (int)lroundf(r.y), false, 0, r.y <= 0 && ((int)(r.t * 10) & 1));
+    if (!blink) drawRunFella(fx, cy - (int)lroundf(r.y), 0, r.y <= 0 && ((int)(r.t * 10) & 1));
     if (boosted) for (int k = 0; k < 3; k++) { const int ly = cy + 2 + k * 3, lx = fx - 2 - (int)(r.dist * 2 + k * 5) % 5; m_.set(lx, ly - (int)lroundf(r.y), SH_MID); m_.set(lx - 1, ly - (int)lroundf(r.y), SH_MID); }
     for (int i = 0; i < 6; i++) {
       const auto& o = r.ob[i];
@@ -1353,32 +1458,46 @@ void Game::screenRun() {
     return;
   }
   if (r.phase == 2) {
-    drawGameBlob(fx, cy - (int)lroundf(r.y), false, 1, false);
-    if (r.cause != 1) m_.sprite(clampInt(fx + w - 2, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_ANGRY);   // (a hole has no culprit)
+    drawRunFella(fx, cy - (int)lroundf(r.y), 1, false);
+    if (r.cause != 1) m_.sprite(clampInt(fx + w - 2, 0, MW - 3), clampInt(cy - 3, 0, GAME_MH), SPR_ANGRY);   // (a hole has no culprit)
     if (r.t > 1.0f) { r.phase = 3; r.t = 0; sound(runHearts(r.score, r.wallDone) >= 3 ? SND_WIN : SND_LOSE); }
     return;
   }
   m_.clear();
   snprintf(b, sizeof b, "%dM", (int)r.score);
-  m_.textCenter(0, b);
+  m_.textCenter(GOY, b);
   const int hs = runHearts(r.score, r.wallDone);
-  m_.hearts(9, hs);
-  m_.smallCenter(17, resultWord(hs));
+  m_.hearts(GOY + 9, hs);
+  m_.smallCenter(GOY + 17, resultWord(hs));
   snprintf(b, sizeof b, "BEST %d", (int)runBest_);
-  m_.smallCenter(MH - 5, b, SH_MID);
-  if (r.t > 0.6f && in.tap) setScreen(S_MAIN);
+  m_.smallCenter(GOY + MH - 5, b, SH_MID);
+  if (r.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
 }
 
 // ---------------------------------------------------------------------------------------------
-// ORBIT CATCH (Big Blorbus's game, in the Feed slot): the fella, as a little round chomper, circles a sun on one of two
+// ORBIT CATCH (Big Blorbus's game: in the Play menu in place of MOVE): the fella, as a little round chomper, circles a sun on one of two
 // orbits; tap to hop to the other one. Eat the planets, but not the spiky ones (3 tummy aches and it's over). 30 s.
 // Spiky planets never sit in the same slot on both orbits and always leave time to hop, so nothing is unavoidable.
+// Each round opens with a how-to card (ORBIT_CARD_SECS, or a tap); the round's clock and spawns wait for it.
+// Each Big Blorbus has its own look here (eating is by angle and lane, so the look changes nothing): Big Blob is a
+// wobbly chomper, Big Ballboi rolls round in his hamster ball, the Alien Cat flies a little UFO with a tractor beam.
 // (o.stars counts the planets eaten, o.hits the tummy aches.)
 // ---------------------------------------------------------------------------------------------
 static int orbitHearts(int stars) { return heartsFor(stars, ORBIT_HEART_AT); }
 static constexpr float ORB_SLOT = 0.5236f;   // 30 degrees
-static constexpr int ORB_CX = 19, ORB_CY = 14;
-static constexpr float ORB_RX[2] = {12.0f, 17.0f}, ORB_RY[2] = {6.0f, 10.0f};   // (room for the chomper at its fattest)
+static constexpr int ORB_CX = 19, ORB_CY = GAME_MH / 2;   // (centred in the tall game LCD)
+static constexpr float ORB_RX[2] = {12.0f, 17.0f}, ORB_RY[2] = {8.0f, 13.0f};   // (room for the chomper at its fattest; eating is by angle and lane, not by distance)
+// a tasty planet (ringed, or with a little moon) and a spiky one, centred on (x, y): in the game and on its card
+static void orbPlanet(Matrix& m, int x, int y, bool ring) {
+  m.set(x, y, SH_MID); m.set(x - 1, y, SH_INK); m.set(x + 1, y, SH_INK); m.set(x, y - 1, SH_INK); m.set(x, y + 1, SH_INK);
+  if (ring) { m.set(x - 2, y, SH_INK); m.set(x + 2, y, SH_INK); }
+  else m.set(x + 2, y - 2, SH_MID);
+}
+static void orbSpiky(Matrix& m, int x, int y) {
+  static const int8_t SPK[12][2] = {{-2, -2}, {0, -2}, {2, -2}, {-1, -1}, {1, -1}, {-2, 0}, {2, 0}, {-1, 1}, {1, 1}, {-2, 2}, {0, 2}, {2, 2}};
+  for (const auto& s : SPK) m.set(x + s[0], y + s[1], SH_INK);
+  m.set(x, y - 1, SH_INK); m.set(x - 1, y, SH_INK); m.set(x + 1, y, SH_INK); m.set(x, y + 1, SH_INK);
+}
 
 void Game::orbitStep(float dtReal, bool tap, bool sim) {
   Orbit& o = orb_;
@@ -1433,18 +1552,26 @@ void Game::orbitStep(float dtReal, bool tap, bool sim) {
 
 void Game::screenOrbit() {
   Orbit& o = orb_;
-  int ic;
-  if (o.phase < 3 && iconTapped(ic) && iconSlot(ic) >= 4) { doIcon(ic); return; }
   char b[16];
-  if (o.phase == 0) { memset(&o, 0, sizeof o); o.phase = 1; o.lastAst = -9; o.slot = -1; o.th = -1.0f; }   // (th < 0: the first star is a moment away)
+  if (o.phase == 0) { memset(&o, 0, sizeof o); o.phase = 1; o.lastAst = -9; o.slot = -1; o.th = -1.0f; o.card = ORBIT_CARD_SECS; }   // (th < 0: the first star is a moment away)
+  if (o.phase == 1 && o.card > 0) {   // the card: how to play and what not to eat; the round's clock waits (a tap starts it, or it starts by itself)
+    m_.smallCenter(GOY + 1, "ORBIT CATCH");
+    for (int x = 2; x < MW - 2; x += 2) m_.set(x, GOY + 7, SH_MID);
+    m_.smallCenter(GOY + 9, "TAP = HOP");
+    m_.small(6, GOY + 16, "EAT");    orbPlanet(m_, 28, GOY + 18, true);
+    m_.small(4, GOY + 23, "AVOID");  orbSpiky(m_, 29, GOY + 25);
+    o.card -= dt;
+    if (in.tap && !onBack() && o.card < ORBIT_CARD_SECS - 0.3f) { o.card = 0; sound(SND_TAP); }
+    return;
+  }
   if (o.phase == 3) o.t += dt;   // the result screen's own clock
   // a little starfield behind
   for (int i = 0; i < 14; i++) {
-    const int x = (i * 17 + 5) % MW, y = (i * 11 + 3) % MH;
+    const int x = (i * 17 + 5) % MW, y = (i * 31 + 3) % GAME_MH;
     if (((int)(scrT_ * 1.5f) + i) % 5) continue;
     m_.set(x, y, SH_MID);
   }
-  if (o.phase == 1) orbitStep(dt, in.pressed, false);
+  if (o.phase == 1) orbitStep(dt, in.pressed && !onBack(), false);
   if (o.phase == 1 || o.phase == 3) {
     // the two orbits, dotted
     for (int l = 0; l < 2; l++) for (int k = 0; k < 30; k++) {
@@ -1468,15 +1595,8 @@ void Game::screenOrbit() {
       const auto& it = o.it[i];
       if (!it.on) continue;
       const int x = ORB_CX + (int)lroundf(cosf(it.a) * ORB_RX[it.lane]), y = ORB_CY + (int)lroundf(sinf(it.a) * ORB_RY[it.lane]);
-      if (it.kind == 0) {
-        m_.set(x, y, SH_MID); m_.set(x - 1, y, SH_INK); m_.set(x + 1, y, SH_INK); m_.set(x, y - 1, SH_INK); m_.set(x, y + 1, SH_INK);
-        if (i & 1) { m_.set(x - 2, y, SH_INK); m_.set(x + 2, y, SH_INK); }   // a ring round it
-        else m_.set(x + 2, y - 2, SH_MID);                                   // a little moon
-      } else {   // spiky: don't eat
-        static const int8_t SPK[12][2] = {{-2, -2}, {0, -2}, {2, -2}, {-1, -1}, {1, -1}, {-2, 0}, {2, 0}, {-1, 1}, {1, 1}, {-2, 2}, {0, 2}, {2, 2}};
-        for (const auto& s : SPK) m_.set(x + s[0], y + s[1], SH_INK);
-        m_.set(x, y - 1, SH_INK); m_.set(x - 1, y, SH_INK); m_.set(x + 1, y, SH_INK); m_.set(x, y + 1, SH_INK);
-      }
+      if (it.kind == 0) orbPlanet(m_, x, y, i & 1);
+      else orbSpiky(m_, x, y);   // spiky: don't eat
     }
     // crumbs where the last one was eaten
     if (o.gulp > 0) {
@@ -1494,16 +1614,44 @@ void Game::screenOrbit() {
     if (o.gulp > 0.15f) mouth = 0;                                                                         // gulp
     const float r = 2.1f + (o.stars > 24 ? 24 : o.stars) * 0.035f + (o.gulp > 0 ? 0.35f * o.gulp / 0.3f : 0);   // 2.1 to about 3
     const bool sick = o.flash > 0, show = !(sick && ((int)(o.t * 16) & 1));
-    if (show) {
-      const int R = (int)ceilf(r + 1);
+    const Form ff = form();
+    const int ix = (int)lroundf(cx), iy = (int)lroundf(cy), ri = (int)lroundf(r);
+    if (show && ff == F_BB_BALLBOI) {   // Big Ballboi: his hamster ball rolling along the orbit (the shell turns with the distance)
+      const float rr = (rx + ry) * 0.5f;
+      drawRollBall(cx, cy, 2 * ri + 2, o.th * rr / (ri + 1.0f), o.gulp > 0 ? -1 : (((int)(o.t * 8)) & 1) ? -1 : 0);
+    } else if (show && ff == F_BB_ALIEN) {   // the Alien Cat: in a little UFO that tilts toward the way it's going
+      const float vx = -sinf(o.th) * rx;   // which way it's moving across the screen
+      const float tilt = vx > 2 ? 0.34f : vx < -2 ? -0.34f : vx * 0.17f;   // (nose down toward the way it's going)
+      auto put = [&](int dx, int dy, uint8_t s) { m_.set(ix + dx, iy + dy + (int)lroundf(tilt * dx), s); };
+      for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 0; dy++) put(dx, dy, 0);   // (the dome's glass: clear behind it)
+      static const char* DOME[4] = {".MMM.", "MI.IM", "MIIIM", "IIIII"};   // the cat's ears and head under the glass, then the rim
+      for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 5; dx++) {
+        const char c = DOME[dy][dx];
+        if (c != '.') put(dx - 2, dy - 3, c == 'M' ? SH_MID : SH_INK);
+      }
+      if (sick) put(0, -1, SH_MID);   // a tummy ache: green in the face
+      for (int dx = -3; dx <= 3; dx++) put(dx, 1, SH_INK);   // the saucer
+      for (int dx = -2; dx <= 2; dx++) put(dx, 2, SH_MID);
+      if (o.gulp > 0) { for (int k = 3; k <= 5; k++) for (int dx = -(k - 2); dx <= k - 2; dx += 2) put(dx, k, SH_MID); }   // a tractor beam: in it goes
+      else if (((int)(o.t * 4)) & 1) put(0, 3, SH_INK);                                                                 // its blinking light
+    } else if (show) {
+      // the chomper; Big Blob's wobbles like jelly as it goes, and squashes wide as it gulps
+      float ax = r, ay = r;
+      if (ff == F_BB_BLOBBERT) {
+        const float wob = 0.12f * sinf(o.t * 13.0f) + (o.gulp > 0 ? 0.3f * o.gulp / 0.3f : 0);
+        ax = r * (1 + wob); ay = r * (1 - wob);
+      }
+      const int R = (int)ceilf((ax > ay ? ax : ay) + 1);
       for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
         const float fx = (float)(int)lroundf(cx) + dx - cx, fy = (float)(int)lroundf(cy) + dy - cy, d2 = fx * fx + fy * fy;
-        if (d2 >= (r + 0.5f) * (r + 0.5f)) continue;
+        const float eo = (fx * fx) / ((ax + 0.5f) * (ax + 0.5f)) + (fy * fy) / ((ay + 0.5f) * (ay + 0.5f));
+        if (eo >= 1) continue;
+        const float ei = (fx * fx) / ((ax - 0.5f) * (ax - 0.5f)) + (fy * fy) / ((ay - 0.5f) * (ay - 0.5f));
         float rel = atan2f(fy, fx) - face;
         while (rel > PI_F) rel -= TAU_F;
         while (rel < -PI_F) rel += TAU_F;
         if (mouth > 0 && fabsf(rel) < mouth && d2 > 0.6f) continue;                 // the open mouth
-        m_.set((int)lroundf(cx) + dx, (int)lroundf(cy) + dy, d2 >= (r - 0.5f) * (r - 0.5f) ? SH_INK : sick ? SH_MID : 0);   // (green-grey inside with a tummy ache)
+        m_.set((int)lroundf(cx) + dx, (int)lroundf(cy) + dy, ei >= 1 ? SH_INK : sick ? SH_MID : 0);   // (green-grey inside with a tummy ache)
       }
       // the eye: a little forward and a quarter turn back from the mouth, so the open mouth never swallows it;
       // a tummy ache screws it shut
@@ -1512,14 +1660,7 @@ void Game::screenOrbit() {
       const int ex = (int)lroundf(ex0), ey = (int)lroundf(ey0);
       m_.set(ex, ey, SH_INK);
       if (sick) { m_.set(ex - 1, ey - 1, SH_INK); m_.set(ex + 1, ey + 1, SH_INK); m_.set(ex + 1, ey - 1, SH_INK); m_.set(ex - 1, ey + 1, SH_INK); }   // x_x
-      // a hint of who they are
-      const int ix = (int)lroundf(cx), iy = (int)lroundf(cy), ri = (int)lroundf(r);
-      switch (form()) {
-        case F_BB_BALLBOI: for (int k = 0; k < 16; k += 2) { const float a = k * 0.3927f + o.t; m_.set((int)lroundf(cx + cosf(a) * (r + 1.6f)), (int)lroundf(cy + sinf(a) * (r + 1.6f)), SH_MID); } break;   // his hamster ball
-        case F_BB_ALIEN: m_.set(ix - ri + 1, iy - ri - 1, SH_INK); m_.set(ix + ri - 1, iy - ri - 1, SH_INK); break;   // ears
-        case F_BB_BLOBBERT: m_.set(ix - 1, iy + ri + 1 + (((int)(o.t * 3)) & 1), SH_MID); break;                       // a drip
-        default: break;
-      }
+      if (ff == F_BB_BLOBBERT) m_.set(ix - 1, iy + ri + 1 + (((int)(o.t * 3)) & 1), SH_MID);   // Big Blob: a drip
     }
     for (int k = 0; k < 3 - o.hits; k++) m_.rect(1 + k * 3, 1, 2, 2, SH_INK);   // lives
     snprintf(b, sizeof b, "%d", o.stars);
@@ -1528,14 +1669,14 @@ void Game::screenOrbit() {
   }
   m_.clear();
   snprintf(b, sizeof b, "%d", o.stars);
-  m_.textCenter(0, b);
+  m_.textCenter(GOY, b);
   const int hs = orbitHearts(o.stars);
-  m_.hearts(9, hs);
-  m_.smallCenter(17, resultWord(hs));
+  m_.hearts(GOY + 9, hs);
+  m_.smallCenter(GOY + 17, resultWord(hs));
   const bool snack = hs >= 3 && eatRoutine() != 0;   // a good round earns a snack
   snprintf(b, sizeof b, "BEST %d", orbitBest_);
-  m_.smallCenter(MH - 5, snack && ((int)(o.t * 1.5f) & 1) ? "SNACK!" : b, SH_MID);
-  if (o.t > 0.6f && in.tap) {
+  m_.smallCenter(GOY + MH - 5, snack && ((int)(o.t * 1.5f) & 1) ? "SNACK!" : b, SH_MID);
+  if (o.t > 0.6f && in.tap && !onBack()) {
     if (snack) startAnim(AN_EAT_SNACK, eatSecs());
     else setScreen(S_MAIN);
   }
@@ -1574,6 +1715,216 @@ void Game::screenEvolve() {
 // ---------------------------------------------------------------------------------------------
 // endings
 // ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------
+// The melt (screenEnding). The fella's own dots turn to goo, a few at a time, and the goo runs: it falls, slides off
+// whatever is still solid, and levels out on the floor. So every look melts as itself, in one unbroken motion from
+// standing there to a puddle, and the looks differ in where the melting starts and how it spreads (MeltStyle).
+// It is stepped at a fixed rate from the ending's own clock, so it plays the same on every device.
+// ---------------------------------------------------------------------------------------------
+namespace {
+enum MeltStyle : uint8_t {
+  ML_SLUMP,     // from the top down: the head sags and runs down the sides
+  ML_DRIP,      // from the top, but some columns go early: long drips
+  ML_LEAN,      // from one top corner across: it slides over to one side
+  ML_DEFLATE,   // the outside goes first and the middle last: it caves in
+  ML_SINK,      // from the feet up: it sinks into its own puddle (whatever is on its head goes last)
+  ML_BURST,     // everything lets go at once: a pop and a splash
+  ML_FIZZ,      // dots let go here and there all over: it fizzes away
+  ML_BALL       // a ball with someone in it: the face drops to the bottom and melts there, then the ball goes
+};
+constexpr int MELT_HZ = 24;                       // steps a second (goo falls and flows a dot a step)
+constexpr uint8_t MG_EMPTY = 0, MG_INK = 1, MG_MID = 2, MG_GOO = 3, MG_FALL_INK = 4, MG_FALL_MID = 5, MG_MOVED = 0x80;   // (FALL: solid, and dropping: ML_BALL)
+constexpr int MELT_BALL_END = 66;                 // ML_BALL: the step by which the ball has all let go (just before the settle)
+struct Melt {
+  uint8_t g[MH][MW];     // what is in each dot
+  uint8_t rel[MH][MW];   // the step at which a solid dot lets go
+  int steps = -1;        // steps done (-1: not set up)
+  int x0 = 0, x1 = MW;   // the goo stays between these columns (the puddle's width)
+  int sinkEvery = 0;     // ML_SINK: steps between the body going down a row (0 = not sinking)
+  bool ball = false, landed = false;   // ML_BALL: on, and the face has reached the bottom
+  int top = 0, high = 1;   // the sprite's top row and height
+} ML;
+inline uint32_t meltHash(uint32_t a) { a *= 2654435761u; a ^= a >> 15; a *= 2246822519u; a ^= a >> 13; return a; }
+inline float meltNoise(int x, int y) { return (float)(meltHash((uint32_t)(x * 73 + y * 151 + 7)) & 0xFF) / 255.0f; }
+
+MeltStyle meltStyleFor(Form f, int ending) {
+  if (ending == END_DISSOLVED) return ML_BURST;   // overfed: they pop
+  if (ending == END_SAD) return ML_SINK;          // too sad: they sink away
+  switch (f) {
+    case F_AD_JELLY: case F_TN_WOBBLES: case F_TN_SLOSH: return ML_LEAN;
+    case F_AD_PUFF: case F_AD_FUBZ: case F_AD_NIMBUS: case F_TN_CURL: case F_AD_DANGO: return ML_DEFLATE;
+    case F_AD_BALLBOI: case F_BB_BALLBOI: return ML_BALL;
+    case F_TN_MALLOW: case F_AD_MARSHY: case F_TN_SPROUT: return ML_DRIP;
+    case F_TN_BEAN: case F_TN_BUN: case F_AD_LOAF: case F_TN_TOASTY: case F_AD_BOOP: case F_S1C: return ML_SINK;   // (Dapper: the hat goes last)
+    case F_BB_BLOBBERT: return ML_BURST;
+    case F_BB_ALIEN: return ML_FIZZ;
+    default: return ML_SLUMP;
+  }
+}
+
+// Set up from the fella as drawn on the matrix (sprite box cx, cy, w, h). secs: how long the melting takes to spread.
+void meltStart(const Matrix& m, int cx, int cy, int w, int h, MeltStyle style, float secs, int x0, int x1) {
+  ML.steps = 0; ML.x0 = x0 < 0 ? 0 : x0; ML.x1 = x1 > MW ? MW : x1;
+  ML.sinkEvery = style == ML_SINK ? (int)(secs * MELT_HZ / (h > 1 ? h : 1)) : 0;
+  if (style == ML_SINK && ML.sinkEvery < 1) ML.sinkEvery = 1;
+  for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+    const uint8_t s = m.get(x, y);
+    ML.g[y][x] = s == SH_INK ? MG_INK : s ? MG_MID : MG_EMPTY;
+    const float u = w > 1 ? (float)(x - cx) / (w - 1) : 0.5f, v = h > 1 ? (float)(y - cy) / (h - 1) : 0.5f, n = meltNoise(x, y);
+    float r;
+    switch (style) {
+      case ML_DRIP: r = v * secs * 0.7f + meltNoise(x, 99) * 0.9f + n * 0.1f; break;
+      case ML_LEAN: r = (v * 0.65f + u * 0.45f) * secs + n * 0.15f; break;
+      case ML_DEFLATE: r = (v * 0.5f + (1.0f - fabsf(2 * u - 1)) * 0.6f) * secs + n * 0.15f; break;
+      case ML_SINK: r = 60.0f; break;                       // (never by the clock: a row at a time, at the floor)
+      case ML_BURST: r = 0.05f + n * 0.3f; break;
+      case ML_FIZZ: r = v * secs * 0.45f + n * secs * 0.6f; break;
+      default: r = v * secs + n * 0.25f; break;
+    }
+    const int st = (int)(r * MELT_HZ);
+    ML.rel[y][x] = (uint8_t)(st < 1 ? 1 : st > 255 ? 255 : st);
+  }
+  // ML_BALL: what is inside the ball (everything not on its rim) is marked to fall; the rim holds until that has landed
+  ML.ball = style == ML_BALL; ML.landed = false; ML.top = cy; ML.high = h;
+  if (ML.ball) {
+    int bx0 = MW, bx1 = -1, by0 = MH, by1 = -1;
+    for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (ML.g[y][x]) {
+      if (x < bx0) bx0 = x;
+      if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y;
+      if (y > by1) by1 = y;
+    }
+    const float mx = (bx0 + bx1) * 0.5f, my = (by0 + by1) * 0.5f;
+    const float R = ((bx1 - bx0) > (by1 - by0) ? (bx1 - bx0) : (by1 - by0)) * 0.5f;
+    for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+      if (!ML.g[y][x]) continue;
+      ML.rel[y][x] = 255;
+      const float ddx = x - mx, ddy = y - my;
+      if (sqrtf(ddx * ddx + ddy * ddy) < R - 2.0f) ML.g[y][x] = ML.g[y][x] == MG_INK ? MG_FALL_INK : MG_FALL_MID;
+    }
+  }
+}
+
+// One step. settle: the melting is over, so whatever is left lets go and the goo is tidied into the puddle's shape
+// (cx: its middle column, full: its half width), ready for the dropper.
+void meltStep(bool settle, int cx, int full) {
+  ML.steps++;
+  const int FL = MH - 1;
+  // ML_BALL: the face inside drops, all of a piece, to the bottom of the ball. There it melts (from its top down, the
+  // goo pooling in the ball), and only then does the ball itself go, from the top, letting it all out.
+  if (ML.ball && !ML.landed && ML.steps >= 6) {
+    auto falling = [](uint8_t c) { return c == MG_FALL_INK || c == MG_FALL_MID; };
+    bool can = false, any = false;
+    if (!settle) {
+      can = true;
+      for (int y = 0; y < MH && can; y++) for (int x = 0; x < MW; x++) {
+        if (!falling(ML.g[y][x])) continue;
+        any = true;
+        if (y + 1 >= MH || (ML.g[y + 1][x] != MG_EMPTY && !falling(ML.g[y + 1][x]))) { can = false; break; }
+      }
+    }
+    if (can && any) {
+      for (int y = MH - 2; y >= 0; y--) for (int x = 0; x < MW; x++) if (falling(ML.g[y][x])) { ML.g[y + 1][x] = ML.g[y][x]; ML.g[y][x] = MG_EMPTY; }
+    } else {
+      ML.landed = true;
+      int fy0 = MH, fy1 = 0;
+      for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (falling(ML.g[y][x])) { if (y < fy0) fy0 = y; if (y > fy1) fy1 = y; }
+      const int shell0 = ML.steps + 24;                                   // when the ball starts to go...
+      const int span = MELT_BALL_END - shell0 < 8 ? 8 : MELT_BALL_END - shell0;   // ...and how many steps it has
+      for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+        const uint8_t c = ML.g[y][x];
+        if (falling(c)) {
+          ML.g[y][x] = c == MG_FALL_INK ? MG_INK : MG_MID;
+          const float v = fy1 > fy0 ? (float)(y - fy0) / (fy1 - fy0) : 0;
+          ML.rel[y][x] = (uint8_t)(ML.steps + 4 + (int)(v * 14) + (int)(meltNoise(x, y) * 3));
+        } else if (c == MG_INK || c == MG_MID) {
+          const float v = ML.high > 1 ? (float)(y - ML.top) / (ML.high - 1) : 0;
+          ML.rel[y][x] = (uint8_t)(shell0 + (int)((v < 0 ? 0 : v > 1 ? 1 : v) * span));
+        }
+      }
+    }
+  }
+  // solid dots whose time has come turn to goo
+  for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++)
+    if ((ML.g[y][x] == MG_INK || ML.g[y][x] == MG_MID) && (settle || ML.rel[y][x] <= ML.steps)) ML.g[y][x] = MG_GOO;
+  // sinking: the body goes down a row, its bottom row dissolving at the floor (goo it lands in is pushed up and runs off)
+  if (ML.sinkEvery && !settle && ML.steps % ML.sinkEvery == 0) {
+    for (int y = MH - 1; y >= 0; y--) for (int x = 0; x < MW; x++) {
+      const uint8_t c = ML.g[y][x];
+      if (c != MG_INK && c != MG_MID) continue;
+      if (y >= FL - 1) { ML.g[y][x] = MG_GOO; continue; }
+      const uint8_t below = ML.g[y + 1][x];
+      if (below == MG_INK || below == MG_MID) continue;   // (resting on something solid)
+      ML.g[y + 1][x] = c; ML.g[y][x] = below;
+    }
+  }
+  // nothing hangs in the air: solid dots no longer joined (through other solid dots) to something standing on the
+  // floor let go too (an eye or a tuft left behind when what held it up has melted)
+  if (!settle && !ML.sinkEvery) {   // (a sinking body goes down whole: nothing of it is left behind)
+    static uint8_t held[MH][MW];
+    static int16_t stack[MH * MW];
+    memset(held, 0, sizeof held);
+    int n = 0;
+    auto solid = [](uint8_t c) { return c == MG_INK || c == MG_MID; };
+    for (int x = 0; x < MW; x++) for (int y = FL; y >= 0; y--) {   // each column: solid dots standing on the floor (they stand a row above the bottom one) or on a full column of goo
+      if (ML.g[y][x] == MG_EMPTY) { if (y == FL) continue; break; }
+      if (solid(ML.g[y][x]) && !held[y][x]) { held[y][x] = 1; stack[n++] = (int16_t)(y * MW + x); }
+    }
+    while (n > 0) {
+      const int at = stack[--n], x = at % MW, y = at / MW;
+      for (int dy2 = -1; dy2 <= 1; dy2++) for (int dx2 = -1; dx2 <= 1; dx2++) {
+        const int nx = x + dx2, ny = y + dy2;
+        if (nx < 0 || nx >= MW || ny < 0 || ny >= MH || held[ny][nx] || !solid(ML.g[ny][nx])) continue;
+        held[ny][nx] = 1; stack[n++] = (int16_t)(ny * MW + nx);
+      }
+    }
+    for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (solid(ML.g[y][x]) && !held[y][x]) ML.g[y][x] = MG_GOO;
+  }
+  // the goo runs: straight down, else down a slope, else along toward the nearest drop
+  const bool l2r = ML.steps & 1;
+  for (int y = FL - 1; y >= 0; y--) for (int i = 0; i < MW; i++) {
+    const int x = l2r ? i : MW - 1 - i;
+    if (ML.g[y][x] != MG_GOO) continue;
+    if (ML.g[y + 1][x] == MG_EMPTY) { ML.g[y + 1][x] = MG_GOO; ML.g[y][x] = MG_EMPTY; continue; }
+    const int dir = (meltHash((uint32_t)(x * 31 + y * 17 + ML.steps * 7)) & 1) ? 1 : -1;
+    bool moved = false;
+    for (int k = 0; k < 2 && !moved; k++) {
+      const int d = k ? -dir : dir, nx = x + d;
+      if (nx < ML.x0 || nx >= ML.x1) continue;
+      if (ML.g[y][nx] == MG_EMPTY && ML.g[y + 1][nx] == MG_EMPTY) { ML.g[y + 1][nx] = MG_GOO; ML.g[y][x] = MG_EMPTY; moved = true; }
+    }
+    for (int k = 0; k < 2 && !moved; k++) {
+      const int d = k ? -dir : dir;
+      for (int j = 1; j <= 8; j++) {
+        const int nx = x + d * j;
+        if (nx < ML.x0 || nx >= ML.x1 || ML.g[y][nx] != MG_EMPTY) break;
+        if (ML.g[y + 1][nx] == MG_EMPTY) { ML.g[y][x + d] = (uint8_t)(MG_GOO | MG_MOVED); ML.g[y][x] = MG_EMPTY; moved = true; break; }
+      }
+    }
+  }
+  for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) ML.g[y][x] &= (uint8_t)~MG_MOVED;
+  if (!settle) return;
+  // tidy up: a dot a step leaves from outside the puddle's shape (the top first), and a hole in it fills (the middle first)
+  auto inPuddle = [&](int x, int y) {
+    if (y == FL) return x >= cx - full && x < cx + full;
+    return y == FL - 1 && full > 2 && x >= cx - full + 2 && x < cx + full - 2;
+  };
+  for (int y = 0; y < MH; y++) {
+    bool done = false;
+    for (int x = 0; x < MW && !done; x++) if (ML.g[y][x] == MG_GOO && !inPuddle(x, y)) { ML.g[y][x] = MG_EMPTY; done = true; }
+    if (done) break;
+  }
+  for (int y = FL; y >= FL - 1; y--) {
+    bool done = false;
+    for (int j = 0; j < MW && !done; j++) {
+      const int x = cx + ((j & 1) ? -(j / 2) - 1 : j / 2);
+      if (x >= 0 && x < MW && inPuddle(x, y) && ML.g[y][x] == MG_EMPTY) { ML.g[y][x] = MG_GOO; done = true; }
+    }
+    if (done) break;
+  }
+}
+}  // namespace
+
 void Game::screenEnding() {
   // Every life ends the same way: they melt into a puddle of goo and the dropper comes down over it. Then it's up to
   // you: squeeze the bulb and let go, three times, to suck the puddle up. The dropper rises and the name page opens;
@@ -1585,7 +1936,7 @@ void Game::screenEnding() {
   const int cx = (MW - w) / 2;
   const int dw = spriteW(SPR_DROPPER), dh = spriteH(SPR_DROPPER), dx0 = (MW - dw) / 2, tipX = dx0 + dw / 2;
   const int lowY = FLOOR - 1 - dh;                                         // dropper's tip just above the puddle
-  constexpr float T_MELT = 0.8f, T_POOL = 3.2f, T_SUCK = 2.0f, T_UP = ENDING_UP_AT;   // T_SUCK / T_UP: after the last squeeze
+  constexpr float T_MELT = 0.8f, T_POOL = 5.4f, T_SUCK = 2.0f, T_UP = ENDING_UP_AT;   // T_SUCK / T_UP: after the last squeeze
   const bool waiting = t >= ENDING_WAIT_AT && suckAt_ < 0;                 // the dropper is down, waiting for you
 
   // your finger: press squeezes the bulb, letting go sucks some goo up
@@ -1605,24 +1956,36 @@ void Game::screenEnding() {
 
   int pool = 0;                                                            // puddle half-width
   const int full = w / 2 + 4;
+  // The melt: their own dots turn to goo and run down into the puddle (see the melt, above). T_SETTLE on, whatever
+  // is left lets go and the goo is tidied into the puddle the dropper will find.
+  constexpr float T_SETTLE = T_POOL - 1.7f;
   if (t < T_POOL) {
-    const float k = t < T_MELT ? 0 : (t - T_MELT) / (T_POOL - T_MELT);
-    drawBlob(cx, cy, false, 1, false);
-    m_.rect(0, 0, MW, cy + (int)(k * h), 0);                               // the top sinks away
-    for (int i = 0; i < 3 && k > 0.1f; i++) {                              // drips down the sides
-      const int dyy = cy + (int)(k * h) + (int)(fmodf(t * 6 + i * 2.3f, 6.0f));
-      m_.set(i == 1 ? cx + w : cx - 1, clampInt(dyy, 0, FLOOR), SH_MID);
+    if (t - dt <= 0.0001f) ML.steps = -1;                                  // a new ending
+    if (ML.steps < 0) {
+      drawBlob(cx, cy, false, 1, false);                                   // (eyes closed)
+      const MeltStyle st = meltStyleFor(form(), anArg_);
+      meltStart(m_, cx, cy, w, h, st, anArg_ == END_SAD ? 2.8f : 2.3f, MW / 2 - full, MW / 2 + full);
+      m_.clear();
     }
-    if (recycled && k < 0.9f) for (int i = 0; i < 2; i++) {               // a recycled fella goes out sparkling
-      const int sy = cy + (int)(k * h) - 3 - (int)(fmodf(t * 5 + i * 2.5f, 5.0f));
-      if (sy > 5) m_.sprite(i ? cx + w - 2 : cx - 2, sy, SPR_SPARK);
+    const int want = t < T_MELT ? 0 : (int)((t - T_MELT) * MELT_HZ);
+    while (ML.steps < want) meltStep((ML.steps + 1) >= (int)((T_SETTLE - T_MELT) * MELT_HZ), MW / 2, full);
+    for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+      const uint8_t c = ML.g[y][x];
+      if (c) m_.set(x, y, c == MG_INK || c == MG_FALL_INK ? SH_INK : SH_MID);
     }
-    if (anArg_ == END_SICK && t < T_MELT && ((int)(t * 4) & 1)) m_.sprite(clampInt(cx + w, 0, MW - 7), clampInt(cy - 2, 0, MH), SPR_SKULL);
-    pool = (int)(k * full);
+    if (t >= T_MELT && t < T_MELT + 2.0f) {
+      if (recycled) for (int i = 0; i < 2; i++) {                          // a recycled fella goes out sparkling
+        const int sy = cy + (int)((t - T_MELT) * 3) - 3 - (int)(fmodf(t * 5 + i * 2.5f, 5.0f));
+        if (sy > 5) m_.sprite(i ? cx + w - 2 : cx - 2, sy, SPR_SPARK);
+      }
+      if (anArg_ == END_SICK && ((int)(t * 4) & 1)) m_.sprite(clampInt(cx + w, 0, MW - 7), clampInt(cy - 2, 0, MH), SPR_SKULL);
+    }
     const char* why = anArg_ == END_DISSOLVED ? "OVERFED" : anArg_ == END_SICK ? "TOO SICK" : anArg_ == END_SAD ? "TOO SAD"
                     : anArg_ == END_RAN_AWAY ? "NO TRUST" : "THANK YOU";
-    m_.smallCenter(0, t < 1.6f ? (recycled ? "BYE BYE" : "OH NO") : why);
-  } else if (s < 0) {                                                      // each squeeze takes a third of it
+    bool room = true;                                                      // (a tall fella stands where the words go: they wait for it to sink)
+    for (int y = 0; y < 6 && room; y++) for (int x = 0; x < MW; x++) if (ML.g[y][x]) { room = false; break; }
+    if (room) m_.smallCenter(0, t < 1.6f ? (recycled ? "BYE BYE" : "OH NO") : why);
+  } else if (s < 0) {                                                     // each squeeze takes a third of it
     float rem = 1.0f;
     if (endPulls_ > 0) rem = 1.0f - ((endPulls_ - 1) + (t - pullAt_ >= 0.5f ? 1.0f : (t - pullAt_) / 0.5f)) / (float)ENDING_PULLS;
     pool = (int)(full * rem + 0.5f);

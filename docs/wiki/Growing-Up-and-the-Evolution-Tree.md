@@ -53,7 +53,7 @@ From 8 days old, some looks are offered a Big Blorbus form. You can also turn it
 - **Ballboi** from the Cheeks line: **Big Ball** (Big Ballboi).
 - **Nimbus** or **Dapper**: **Alien Cat in a Tuxedo**.
 
-Big Blorbus never gets hungry. Its Feed icon is the ORBIT CATCH game (see [Mini-Games](Mini-Games.md)).
+Big Blorbus gets hungry and eats like a Lil Fella. In the Play menu, ORBIT CATCH takes the place of MOVE (see [Mini-Games](Mini-Games.md)).
 
 ## Hidden breed
 

@@ -163,7 +163,6 @@ hour.
 - **Under 20%:** trust drains, and they age 35% faster.
 - A completely full fella (over 98%) refuses a meal. Feeding one that's already 85% full or more is overfeeding: a
   little health and happiness lost each time, and weight gained (see [Overfed](#overfed-hidden)).
-- Big Blorbus never gets hungry.
 
 ### Bored, and sad
 

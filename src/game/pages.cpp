@@ -17,12 +17,18 @@ bool Game::tapIn(int x, int y, int w, int h) const {
   return in.tap && in.px >= x && in.px < x + w && in.py >= y && in.py < y + h;
 }
 
-bool Game::pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled) {
-  const bool press = enabled && in.down && in.px >= x && in.px < x + w && in.py >= y && in.py < y + h;
+bool Game::pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled, int reach) {
+  // The touch area. A lone button is given some reach around it, and one at the foot of the page takes everything
+  // below it too: touch panels read poorly along their edges, so a press on a low button can land under it.
+  const int x0 = x - reach, x1 = x + w + reach, y0 = y - reach, y1 = (reach && y + h >= H - 30) ? H : y + h + reach;
+  auto hit = [&](int px, int py) { return px >= x0 && px < x1 && py >= y0 && py < y1; };
+  // (where the finger went down, or where it rested: a fingertip lands on its edge and rolls flat, see iconTapped)
+  const bool on = hit(in.px, in.py) || (reach && hit(in.ax, in.ay));
+  const bool press = enabled && in.down && on;
   if (press) { f.rect(x, y, w, h, SH_INK); }
   f.roundFrame(x, y, w, h, enabled ? SH_INK : SH_FAINT);
   f.textCenter(x + w / 2, y + (h - 7) / 2, label, press ? SH_BG : (enabled ? SH_INK : SH_MID));
-  if (enabled && tapIn(x, y, w, h)) { sound(SND_TAP); return true; }
+  if (enabled && in.tap && on) { sound(SND_TAP); return true; }
   return false;
 }
 
@@ -82,8 +88,8 @@ void Game::pageClock(Frame& f) {
   if (c[2] > dim) c[2] = dim;
   f.textCenter(W / 2, 92, "date", SH_FAINT);
   const bool fromSettings = clockNext_ == S_SETTINGS;
-  if (fromSettings && pageButton(f, 22, 182, 66, 26, "CANCEL")) { setScreen(S_SETTINGS); return; }
-  if (pageButton(f, fromSettings ? 96 : 52, 182, fromSettings ? 66 : 80, 26, "OK")) {
+  if (fromSettings && pageButton(f, 22, 182, 66, 26, "CANCEL", true, 4)) { setScreen(S_SETTINGS); return; }
+  if (pageButton(f, fromSettings ? 96 : 52, 182, fromSettings ? 66 : 80, 26, "OK", true, fromSettings ? 4 : 10)) {
     DateTime d = {(uint16_t)c[0], (uint8_t)c[1], (uint8_t)c[2], (uint8_t)c[3], (uint8_t)c[4], 0};
     plat->rtcSet(d);
     sv.clockSet = 1;
@@ -229,12 +235,12 @@ void Game::leaveSettings() {
 
 void Game::pageSettings(Frame& f) {
   // (Speed is a developer option: remove it, and A_SPEED, before the final version.)
-  // (So is the Big jump: remove it, A_BIGJUMP and Game::debugJumpBig too.)
+  // (So is Stage select: remove it, A_STAGE, stageSelect_ and Game::debugSetLook too.)
   // three short pages with tall rows, so each one is easy to hit with a finger; the two that wipe things are on their own page
-  enum Act { A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_FRIENDS, A_JOURNAL, A_CLOCK, A_TOUCH, A_SPEED, A_BIGJUMP, A_NEWBLOB, A_ERASE, A_ABOUT, A_BACK };
+  enum Act { A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_FRIENDS, A_JOURNAL, A_CLOCK, A_TOUCH, A_SPEED, A_STAGE, A_NEWBLOB, A_ERASE, A_ABOUT, A_BACK };
   static const Act page1[] = {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_BACK};
   static const Act page2[] = {A_FRIENDS, A_JOURNAL, A_CLOCK, A_SPEED, A_MORE, A_BACK};
-  static const Act page3[] = {A_NEWBLOB, A_ERASE, A_TOUCH, A_BIGJUMP, A_ABOUT, A_BACK};   // (Touch, the debug overlay, and the Big jump live here; About is the last row)
+  static const Act page3[] = {A_NEWBLOB, A_ERASE, A_TOUCH, A_STAGE, A_ABOUT, A_BACK};   // (Touch, the debug overlay, and Stage select live here; About is the last row)
   static const char* const vol[6] = {"0 OFF", "1", "2", "3", "4", "5 MAX"};
   static const int speeds[3] = {1, 1000, 3000};
   if (setPage_ < 0 || setPage_ > 2) setPage_ = 0;
@@ -260,7 +266,7 @@ void Game::pageSettings(Frame& f) {
       case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, "%02d:%02d", hour, minute); break;
       case A_TOUCH: lab = "Touch"; snprintf(val, sizeof val, "%s", showTouch ? "DEBUG" : "OFF"); break;
       case A_SPEED: lab = "Speed"; snprintf(val, sizeof val, "x%d", timeScale); break;
-      case A_BIGJUMP: { const Form fm = form(); lab = "Big look"; snprintf(val, sizeof val, "%s", fm == F_BB_BLOBBERT ? "BLOB" : fm == F_BB_BALLBOI ? "BALL" : fm == F_BB_ALIEN ? "CAT" : "-"); break; }
+      case A_STAGE: lab = "Stage select"; snprintf(val, sizeof val, ">"); break;
       case A_NEWBLOB: lab = "New blob"; break;
       case A_ERASE: lab = "Erase everything"; break;
       case A_ABOUT: lab = "About"; break;
@@ -283,7 +289,7 @@ void Game::pageSettings(Frame& f) {
       case A_AUTOOFF: { static const uint8_t nxt[5] = {2, 0, 3, 4, 1}; sv.eq[2] = nxt[sv.eq[2] < 5 ? sv.eq[2] : 0]; break; }   // 5 Sec -> 15 -> 30 -> 1 Min -> Never
       case A_MORE: setPage_++; return;
       case A_FRIENDS: friendsPage_ = 0; setScreen(S_FRIENDS); return;
-      case A_JOURNAL: journalSel_ = -1; setScreen(S_JOURNAL); return;
+      case A_JOURNAL: stageSelect_ = false; journalSel_ = -1; setScreen(S_JOURNAL); return;
       case A_CLOCK: {
         DateTime d = fromEpoch(epoch);
         clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
@@ -291,7 +297,7 @@ void Game::pageSettings(Frame& f) {
       }
       case A_TOUCH: showTouch = !showTouch; sv.eq[1] = showTouch ? 1 : 0; break;
       case A_SPEED: { int k = 0; for (int j = 0; j < 3; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 3]; break; }
-      case A_BIGJUMP: debugJumpBig(); break;   // (stays here: tap again for the next look, Back to see it)
+      case A_STAGE: stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return;
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
       case A_ERASE: confirm_ = CF_ERASE; setScreen(S_CONFIRM); return;
       case A_ABOUT: setScreen(S_ABOUT); return;
@@ -314,7 +320,7 @@ void Game::pageAbout(Frame& f) {
   f.textCenter(W / 2, 132, "Lil Fella", SH_FAINT);
   char ver[16]; snprintf(ver, sizeof ver, "v%s", LF_VERSION);
   f.textCenter(W / 2, 144, ver, SH_FAINT);
-  if (pageButton(f, 62, 196, 60, 26, "BACK")) setScreen(S_SETTINGS);
+  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -365,7 +371,7 @@ void Game::pageFriends(Frame& f) {
     if (pageButton(f, 16, by, 40, bh, "<", friendsPage_ > 0)) { friendsPage_--; return; }
     if (pageButton(f, W - 56, by, 40, bh, ">", friendsPage_ < pages - 1)) { friendsPage_++; return; }
   }
-  if (pageButton(f, 62, by, 60, bh, "BACK")) setScreen(S_SETTINGS);
+  if (pageButton(f, 62, by, 60, bh, "BACK", true, 4)) setScreen(S_SETTINGS);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -412,7 +418,9 @@ void Game::pageJournal(Frame& f) {
   constexpr int CW = 21, CH = 18, PER = 8, HEAD = 10;   // cells: 21 x 18 logical px, 8 to a row
   char b[32];
   int tot = 0; const int got = journalCount(-1, &tot);
-  snprintf(b, sizeof b, "JOURNAL %d/%d", got, tot);
+  const bool pick = stageSelect_;   // the developer's Stage select: every look shown, a tap makes the fella that look
+  if (pick) snprintf(b, sizeof b, "STAGE SELECT");
+  else snprintf(b, sizeof b, "JOURNAL %d/%d", got, tot);
   f.textCenter(W / 2, 6, b, SH_INK);
   int y = 18;
   for (int s = 0; s < 5; s++) {
@@ -428,17 +436,23 @@ void Game::pageJournal(Frame& f) {
         const int i = r * PER + k, look = JOURNAL[s][i], cx = x0 + k * CW;
         const bool sel = journalSel_ == look;
         if (sel) f.roundFrame(cx, y, CW, CH, SH_INK);
-        if (seenLook(look)) spriteFit(f, cx + CW / 2, y + CH - 2, lookSprite(look), CW - 3, CH - 3);
+        if (pick || seenLook(look)) spriteFit(f, cx + CW / 2, y + CH - 2, lookSprite(look), CW - 3, CH - 3);
         else f.text(cx + (CW - 5) / 2, y + (CH - 7) / 2, "?", SH_FAINT);
-        if (tapIn(cx, y, CW, CH)) { journalSel_ = look; sound(SND_TAP); }
+        if (tapIn(cx, y, CW, CH)) {
+          sound(SND_TAP);
+          if (!pick) journalSel_ = look;
+          else if (debugSetLook((Form)look)) { journalSel_ = look; sound(SND_LEVEL); }
+          else sound(SND_NOPE);
+        }
       }
       y += CH;
     }
   }
   // the name of the one tapped (or a "?" for one you haven't raised yet)
-  if (journalSel_ >= 0) f.textCenter(W / 2, y + 4, seenLook(journalSel_) ? lookName(journalSel_) : "???", SH_INK);
-  else f.textCenter(W / 2, y + 4, "Tap one to see its name", SH_FAINT);
-  if (pageButton(f, 62, 198, 60, 24, "BACK")) setScreen(S_SETTINGS);
+  if (pick && !sv.hasBlob) f.textCenter(W / 2, y + 4, "No fella yet", SH_FAINT);
+  else if (journalSel_ >= 0) f.textCenter(W / 2, y + 4, pick || seenLook(journalSel_) ? lookName(journalSel_) : "???", SH_INK);
+  else f.textCenter(W / 2, y + 4, pick ? "Tap one to become it" : "Tap one to see its name", SH_FAINT);
+  if (pageButton(f, 62, 198, 60, 24, "BACK", true, 10)) setScreen(S_SETTINGS);
 }
 
 void Game::pageConfirm(Frame& f) {

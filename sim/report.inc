@@ -69,7 +69,7 @@ struct Reporter {
   // skill 0 expert, 1 average, 2 beginner: reaction time, how far ahead they look, aim wobble
   void playDodge(int skill) {
     const int gs = G->gameSprite();
-    const int w = spriteW(gs), cy = MH - 1 - spriteH(gs);
+    const int w = spriteW(gs), cy = GAME_MH - 1 - spriteH(gs);
     const float delay = skill == 0 ? 0.0f : skill == 1 ? 0.30f : 0.50f, look = skill == 0 ? 2.0f : skill == 1 ? 1.0f : 0.7f;
     int target = (int)G->dg_.x; float next = 0;
     for (int f = 0; f < 30 * 90 && G->scr == S_DODGE && G->dg_.phase <= 1; f++) {
@@ -83,7 +83,7 @@ struct Reporter {
             float cxp = d.x + (x > d.x ? 1 : -1) * 34.0f * tt;
             if ((x >= d.x && cxp > x) || (x <= d.x && cxp < x)) cxp = (float)x;
             const int cxi = (int)cxp; bool hit = false;
-            for (auto& it : d.it) if (it.on) { const float y = it.y + it.v * tt; if (y + it.h - 1 >= cy + 2 && y < MH - 1 && it.x + it.w > cxi + 1 && it.x < cxi + w - 1) hit = true; }
+            for (auto& it : d.it) if (it.on) { const float y = it.y + it.v * tt; if (y + it.h - 1 >= cy + 2 && y < GAME_MH - 1 && it.x + it.w > cxi + 1 && it.x < cxi + w - 1) hit = true; }
             if (hit) { safe = tt; break; }
           }
           const float sc = safe - fabsf(x - (MW - w) / 2.0f) * 0.002f;
@@ -391,12 +391,12 @@ struct TouchMap {
       sweep(page == 2 ? "settings page 3" : page ? "settings page 2" : "settings page 1", 92, S_SETTINGS,
         [&] { g->setPage_ = page; return SS{g->sv.volume, g->sv.brightness, g->sv.eq[0], g->sv.eq[2], g->showTouch, g->timeScale}; },
         [&](const SS& a) {
-          return g->scr == S_SETUP_CLOCK ? 5 : g->scr == S_CONFIRM ? (g->confirm_ == CF_ERASE ? 11 : 8) : g->scr == S_MAIN ? 9 : g->scr == S_FRIENDS ? 10 : g->scr == S_JOURNAL ? 12
+          return g->scr == S_SETUP_CLOCK ? 5 : g->scr == S_CONFIRM ? (g->confirm_ == CF_ERASE ? 11 : 8) : g->scr == S_MAIN ? 9 : g->scr == S_FRIENDS ? 10 : g->scr == S_JOURNAL ? 12 : g->scr == S_ABOUT ? 13
                : g->setPage_ > page ? 4 : g->setPage_ < page ? 9
                : g->sv.volume != a.vol ? 0 : g->sv.brightness != a.br ? 1 : g->sv.eq[0] != a.e0 ? 2
                : g->sv.eq[2] != a.e2 ? 3 : g->showTouch != a.st ? 6 : g->timeScale != a.ts ? 7 : -1; },
         [&](const SS& a) { g->sv.volume = a.vol; g->sv.brightness = a.br; g->sv.eq[0] = a.e0; g->sv.eq[2] = a.e2; g->showTouch = a.st; g->timeScale = a.ts; g->setPage_ = page; g->setScreen(S_MAIN); },
-        page == 2 ? 4 : 6, 2);
+        page == 2 ? 6 : 6, 2);   // (page 3: New blob, Erase, Touch, Stage select, About, Back)
     }
     // old friends: 8 entries = 2 pages; Back in the middle, page arrows either side
     for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.hall[i]; memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }

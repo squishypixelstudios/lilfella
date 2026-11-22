@@ -53,7 +53,7 @@ static void audioTask(void*) {
         int pick = 0;
         for (int i = 0; i < VOICES; i++) { if (voice[i].v.done()) { pick = i; break; } if (voice[i].born < voice[pick].born) pick = i; }
         // volume settings 0..5. Speaker power goes with the square of the gain, so each step is a gentle rise.
-        static const float g[6] = {0.0f, 0.025f, 0.055f, 0.11f, 0.225f, 0.425f};
+        static const float g[6] = {0.0f, 0.01f, 0.025f, 0.05f, 0.1f, 0.3f};
         voice[pick].gain = g[m.vol > 5 ? 5 : m.vol];
         voice[pick].born = ++serial;
         voice[pick].v.start((lf::Sound)m.snd, SR, esp_random());

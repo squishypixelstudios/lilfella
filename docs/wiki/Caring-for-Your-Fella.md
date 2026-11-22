@@ -84,4 +84,4 @@ The first days need the most looking after, because hunger drains fastest then.
 
 ## Being away
 
-Turning the device off never ends a life. While you are away, the fella's needs keep changing, but gently, and they will not die while you are gone.
+Turning the device off never ends a life. While you are away, the fella's needs keep changing at the same rate as when you are playing, and they will not die while you are gone.

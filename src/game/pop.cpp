@@ -9,7 +9,7 @@
 // The LCD has no colours, so the five kinds are told apart by their shape: an X, a triangle, a grey diamond,
 // an empty ring, and a bubble that is black all through.
 //
-// POP has the whole screen. The icons are put away and its LCD is POP_MH rows tall (the usual one is 28); a small
+// POP has the whole screen. The icons are put away and its LCD is GAME_MH rows tall (the usual one is 28); a small
 // BACK button, top right, leaves. A finger anywhere else aims, so there is nothing under it to press by mistake.
 //
 // The field: 8 bubbles across (5 dots each: the whole 40-dot LCD), the odd rows 7 across and half a bubble along.
@@ -23,9 +23,8 @@ namespace lf {
 
 namespace {
 constexpr int CELL = 5;                       // a bubble is 5 x 5 dots
-constexpr int OY = (POP_MH - MH) / 2;         // the how-to card and the result were laid out for 28 rows: they sit in the middle of the taller LCD
-constexpr int BACK_X = 126, BACK_Y = 8, BACK_W = 38, BACK_H = 15;   // the BACK button (logical px), clear of the screen's rounded corner
-constexpr float LAUNCH_X = 17.0f, LAUNCH_Y = (float)(POP_MH - CELL);   // the launcher's bubble (its top left corner, like every bubble here)
+constexpr int OY = (GAME_MH - MH) / 2;         // the how-to card and the result were laid out for 28 rows: they sit in the middle of the taller LCD
+constexpr float LAUNCH_X = 17.0f, LAUNCH_Y = (float)(GAME_MH - CELL);   // the launcher's bubble (its top left corner, like every bubble here)
 constexpr float SPEED = 46.0f;                // dots a second in flight
 constexpr float POP_STEP = 0.5f;              // dots a shot moves per physics step: the flight and the dotted guide/popTrace use the same one, so the guide is exact
 constexpr float FALL_GRAV = 90.0f;            // dots a second squared: how fast popped-off bubbles drop
@@ -244,21 +243,9 @@ void Game::popLand(int r, int c) {
   if (!onField) P.cur = popPick();
 }
 
-// The BACK button's touch area: generous, the whole top right corner above the LCD.
-bool Game::popBackAt(int px, int py) { return px >= W / 2 + 12 && py < POP_MY - 4; }
-
-// POP's screen furniture, in place of the icons: BACK, top right (it goes dark while a finger is on it).
-void Game::drawPopBack(Frame& f) {
-  const uint8_t sh = in.down && popBackAt(in.px, in.py) ? SH_INK : SH_MID;
-  f.roundFrame(BACK_X, BACK_Y, BACK_W, BACK_H, sh);
-  f.text(BACK_X + 8, BACK_Y + 4, "BACK", sh);
-}
-
 void Game::screenPop() {
   Pop& P = pop_;
   P.t += dt;
-  // The icons are put away: the only button is BACK (a tap in the top right corner of the screen).
-  if (in.tap && popBackAt(in.px, in.py)) { sound(SND_BACK); setScreen(S_MAIN); return; }
   char b[16];
   if (P.phase == 4) {   // the result, on a clear screen
     m_.textCenter(OY + 2, P.won ? "CLEAR!" : "STUCK!");
@@ -281,7 +268,7 @@ void Game::screenPop() {
   }
   // ---- play ----
   if (P.phase == 1) {   // aiming: a finger down takes aim (it can slide anywhere), letting go fires
-    if (in.pressed && !popBackAt(in.px, in.py)) P.aiming = true;   // (anywhere on the screen but the BACK button)
+    if (in.pressed && !backAt(in.px, in.py)) P.aiming = true;   // (anywhere on the screen but the BACK button)
     if (P.aiming && in.down) P.ang = popAngleAt(in.x);
     if (P.aiming && !in.down) { P.aiming = false; popFire(P.ang); }
   } else if (P.phase == 2) {   // in flight
@@ -329,7 +316,7 @@ void Game::screenPop() {
     if (f.t < 0) { bubble(m_, (int)f.x, (int)f.y, f.kind); continue; }   // (its turn hasn't come: they go one after another)
     if (f.fall) {
       f.vy += FALL_GRAV * dt; f.y += f.vy * dt;
-      if (f.y > POP_MH) { f.on = false; continue; }
+      if (f.y > GAME_MH) { f.on = false; continue; }
       bubble(m_, (int)f.x, (int)lroundf(f.y), f.kind);
     } else {
       if (f.t > 0.28f) { f.on = false; continue; }
@@ -345,13 +332,13 @@ void Game::screenPop() {
     bubble(m_, (int)LAUNCH_X, (int)LAUNCH_Y, P.cur);
     for (int k = 4; k <= 5; k++) m_.set((int)lroundf(LAUNCH_X + 2 + sinf(P.ang) * k), (int)lroundf(LAUNCH_Y + 2 - cosf(P.ang) * k), SH_INK);
   }
-  if (P.phase <= 2) bubble(m_, 1, POP_MH - CELL, P.next);
+  if (P.phase <= 2) bubble(m_, 1, GAME_MH - CELL, P.next);
   // shots left before the ceiling comes down: one pip each, bottom right (the last one blinks)
   {
     const int left = POP_DROP_EVERY - P.sinceDrop;
     for (int i = 0; i < left; i++) {
       if (left == 1 && ((int)(P.t * 4) & 1)) continue;
-      m_.rect(MW - 2 - i * 2, POP_MH - 2, 1, 2, SH_INK);
+      m_.rect(MW - 2 - i * 2, GAME_MH - 2, 1, 2, SH_INK);
     }
   }
 }

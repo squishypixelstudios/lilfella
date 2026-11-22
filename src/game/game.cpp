@@ -163,6 +163,7 @@ void Game::begin() {
     scr = S_MAIN;
     if (!clockOk) { clockNext_ = S_MAIN; scr = S_SETUP_CLOCK; }
   }
+  if (offlineEnding_) endLife(offlineEnding_);   // they died while the game was closed: the ending plays now
   // the Journal: a save from before it had one starts with the looks this fella has had, and the old friends' looks
   if (!sv.journal) {
     for (int i = 0; i < HALL_MAX && i < sv.hallCount; i++) if (sv.hall[i].look) markSeen((Form)(sv.hall[i].look - 1));
@@ -195,20 +196,25 @@ void Game::applyOfflineCatchUp() {
   uint32_t el = epoch - sv.lastSeen;
   if (el < 120) return;
   if (el > 400u * 86400u) el = 400u * 86400u;
-  const uint32_t cap = 10u * 3600u;
+  // Simulated minute by minute up to 32 days (every unlocked life has ended by 31, AGE_RETIRE), so a fella can die while the
+  // game is closed. The ending itself is shown when the game next opens (see begin).
+  const uint32_t cap = (locked() ? 2u : 32u) * 86400u;   // (locked: nothing ends and their needs bottom out within a day or two)
   uint32_t simSecs = el < cap ? el : cap;
-  for (uint32_t t = 0; t < simSecs; t += 60) {
+  for (uint32_t t = 0; t < simSecs && !pet.ended; t += 60) {
     SimCtx c;
     const DateTime when = fromEpoch(sv.lastSeen + t);
     c.night = isNight(when.hour, when.minute);
     c.lightOff = lightOff();
     c.away = true;
+    c.locked = locked();   // LOCK holds while the game is closed too: no ageing, no ending
     pet.tick(60.0f, c);
-    if (stageOfForm(form()) == 4) pet.d.hunger = 100;
     Event e;
-    while (pet.pop(e)) if (e.type == EV_SICK && e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
+    while (pet.pop(e)) {
+      if (e.type == EV_SICK && e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
+      if (e.type == EV_ENDING) offlineEnding_ = e.arg;
+    }
   }
-  if (el > simSecs) pet.d.age += (float)(el - simSecs);
+  if (!pet.ended && !locked() && el > simSecs) pet.d.age += (float)(el - simSecs);
   pet.d.exploring = 0;
   pet.sleeping = false;
 }
@@ -301,23 +307,26 @@ Form Game::lilFellaForm() const {
   return F_BABY;
 }
 
-// Developer option (Settings page 3): jump straight to one of the three Big Blorbus looks, wherever the fella is in life.
-// Each tap goes on to the next: Big Blob, Big Ball, Alien Cat. It makes them 8 days old, skips the first-hour lessons and
-// sets the looks picked on the way (whatever was picked before is replaced) so that look is the one they grow into.
-void Game::debugJumpBig() {
-  if (!sv.hasBlob || form() == F_DROPPER) return;
-  // the picks (index + 1 at Lil Blub, Lil Blunkus, Lil Fella) that lead to each: Jelly > Big Blob, Ballboi > Big Ball, Nimbus > Alien Cat
-  static const uint8_t PATH[3][3] = {{1, 2, 2}, {3, 3, 3}, {1, 4, 1}};
-  const Form now = form();
-  const int next = now == F_BB_BLOBBERT ? 1 : now == F_BB_BALLBOI ? 2 : 0;   // from anything else: start at Big Blob
+// Developer option (Settings page 3, Stage select): become any look at once, wherever the fella is in life. It searches
+// the ages and picks that lead to that look, replaces the ones made so far, and finishes the first-hour lessons.
+bool Game::debugSetLook(Form f) {
+  if (!sv.hasBlob || f < F_BABY || f >= F_COUNT) return false;
   PetData& d = pet.d;
-  for (int s = 1; s <= 3; s++) evoSetChoice(s, PATH[next][s - 1]);
-  evoSetChoice(4, 1);
-  if (d.age < AGE_BLORBUS) d.age = AGE_BLORBUS;
-  d.pad2 |= 0x40FF;   // lessons finished
-  tutWant_ = -1; newbornT_ = 0;
-  say(lookName(form()), 3.0f);
-  autosave(true);
+  const float ages[5] = {600.0f, BABY_END + 60, CHILD_END + 60, TEEN_END + 60, AGE_BLORBUS + 60};
+  const float age0 = d.age; const uint8_t looks0 = d.pad0[0]; const int big0 = evoChoice(4);
+  for (int st = 0; st < 5; st++) for (int c = 0; c < 4; c++) for (int t = 0; t < 8; t++) for (int a = 0; a < 8; a++) {
+    if ((st < 3) != (a == 0) || (st < 2) != (t == 0) || (st < 1) != (c == 0)) continue;   // (every stage up to this one picked, none after)
+    d.age = ages[st]; d.pad0[0] = packLooks(c, t, a); evoSetChoice(4, st == 4 ? 1 : 0);
+    if (form() != f) continue;
+    d.pad2 |= 0x40FF;   // lessons finished
+    tutWant_ = -1; newbornT_ = 0; lastForm_ = f;   // (no grow-up animation: they just are that look now)
+    pet.sleeping = false; pet.nap = 0; d.exploring = 0;
+    markSeen(f);
+    autosave(true);
+    return true;
+  }
+  d.age = age0; d.pad0[0] = looks0; evoSetChoice(4, big0);   // (no path to it: nothing changes)
+  return false;
 }
 
 // The first stage they've reached without the player having picked its look (0 = none).
@@ -560,7 +569,6 @@ SimCtx Game::ctx(bool away) const {
 void Game::stepSim(float seconds, bool away) {
   if (form() == F_DROPPER) return;   // the dropper waits for you to push it
   pet.tick(seconds, ctx(away));
-  if (stageOfForm(form()) == 4) pet.d.hunger = 100;   // Big Blorbus never gets hungry
   if (newbornT_ > 0) newbornT_ -= seconds;
   careTick(seconds);
 }
@@ -713,10 +721,13 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   // long press is in mainInput); see openSettings
   if ((scr == S_ANIM || scr == S_ENDING) && in.longPress) { int dx, dy; if (inMatrix(in.px, in.py, dx, dy)) openSettings(); }
 
+  // BACK, top right, leaves any game (the game itself ignores a touch that began there: see onBack)
+  if (isGameScreen(scr) && in.tap && backAt(in.px, in.py)) { sound(SND_BACK); setScreen(S_MAIN); }
+
   const bool lcdScreen = scr >= S_MAIN && scr <= S_ENDING;
   if (lcdScreen) {
-    const bool popView = scr == S_POP;   // POP has the whole screen: a taller LCD, no icons, a BACK button
-    m_.h = popView ? POP_MH : MH; m_.y0 = popView ? POP_MY : MY;
+    const bool gameView = isGameScreen(scr);   // the games have the whole screen: a taller LCD, no icons, a BACK button
+    m_.h = gameView ? GAME_MH : MH; m_.y0 = gameView ? GAME_MY : MY;
     m_.clear();
     switch (scr) {
       case S_MAIN: drawMain(true); break;
@@ -735,9 +746,9 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       default: break;
     }
     f.clear(SH_BG);
-    const bool tall = popView && scr == S_POP;   // (not on the frame it is left on: that one is the ordinary screen again)
+    const bool tall = gameView && isGameScreen(scr);   // (not on the frame it is left on: that one is the ordinary screen again)
     if (!tall) { m_.h = MH; m_.y0 = MY; }
-    if (tall) drawPopBack(f); else drawIcons(f);
+    if (tall) drawGameBack(f); else drawIcons(f);
     const bool dark = lightOff() && sv.hasBlob && (scr == S_MAIN || scr == S_ANIM);
     m_.render(f, dark ? SH_MID : SH_FAINT, dark ? SH_MID : SH_BG);
     f.roundFrame(MX - 4, m_.y0 - 4, MW * DOT + 7, m_.h * DOT + 7, SH_FAINT);
@@ -765,6 +776,18 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     f.textCenter(W / 2, 3, b, SH_INK);
   }
   return true;
+}
+
+// The games' BACK button: the whole top right corner above the LCD (generous, for a fingertip).
+constexpr int BACK_X = 126, BACK_Y = 8, BACK_W = 38, BACK_H = 15;   // where it is drawn (logical px), clear of the screen's rounded corner
+bool Game::backAt(int px, int py) { return px >= W / 2 + 12 && py < GAME_MY - 4; }
+bool Game::onBack() const { return isGameScreen(scr) && backAt(in.px, in.py); }
+
+// The games' screen furniture, in place of the icons: BACK, top right (it goes dark while a finger is on it).
+void Game::drawGameBack(Frame& f) {
+  const uint8_t sh = in.down && backAt(in.px, in.py) ? SH_INK : SH_MID;
+  f.roundFrame(BACK_X, BACK_Y, BACK_W, BACK_H, sh);
+  f.text(BACK_X + 8, BACK_Y + 4, "BACK", sh);
 }
 
 // LOCK: on or off. (Unlocking just lets time run on again from where it stopped.)

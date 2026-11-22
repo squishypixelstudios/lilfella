@@ -163,8 +163,8 @@ struct V010 {
     }
     {   // leaving
       popOpen(g, p, false);
-      { bool icons = false; step(g, p); for (int y = 0; y < POP_MY - 6; y++) for (int x = 0; x < W / 2; x++) if (fb.px[y * W + x] != SH_BG) icons = true;   // (top left: where Feed and the Light were)
-        for (int y = POP_MY + POP_MH * DOT + 4; y < H; y++) for (int x = 0; x < W; x++) if (fb.px[y * W + x] != SH_BG) icons = true;
+      { bool icons = false; step(g, p); for (int y = 0; y < GAME_MY - 6; y++) for (int x = 0; x < W / 2; x++) if (fb.px[y * W + x] != SH_BG) icons = true;   // (top left: where Feed and the Light were)
+        for (int y = GAME_MY + GAME_MH * DOT + 4; y < H; y++) for (int x = 0; x < W; x++) if (fb.px[y * W + x] != SH_BG) icons = true;
         check(!icons, "POP has the whole screen: no icons above or below its LCD"); }
       { const int n0 = P.shots; tap(g, p, 40, 200); run(g, p, 1.5f); check(g.scr == S_POP && P.shots == n0 + 1, "a touch down where the bottom icons were only aims and fires"); }
       popOpen(g, p, false); tap(g, p, 145, 15); run(g, p, 0.2f);
@@ -332,7 +332,7 @@ struct V010 {
       g.debugAct(14); run(g, p, 0.4f); tapDot(g, p, 20, 14); run(g, p, 0.3f);
       step(g, p, true, MX + 100, MY + 50); for (int i = 1; i <= 15; i++) step(g, p, true, MX + 100 - i * 9, MY + 50 + i * 7); step(g, p);
       bool flew = g.yt_.phase == 2, cut = false;
-      for (int i = 0; i < 30 * 30 && g.yt_.phase == 2; i++) { step(g, p); if (g.yt_.gyScr >= 0 && g.yt_.gyScr < MH && g.yt_.drawBot >= g.yt_.gyScr) cut = true; if (g.yt_.gyScr >= MH && g.yt_.drawBot > MH - 1) cut = true; }
+      for (int i = 0; i < 30 * 30 && g.yt_.phase == 2; i++) { step(g, p); if (g.yt_.gyScr >= 0 && g.yt_.gyScr < GAME_MH && g.yt_.drawBot >= g.yt_.gyScr) cut = true; if (g.yt_.gyScr >= GAME_MH && g.yt_.drawBot > GAME_MH - 1) cut = true; }
       check(flew && !cut, "YEET: a Lil Blob's whole flight, never drawn into the ground or off the bottom");
       g.debugAct(-1); run(g, p, 0.3f);
       d.age = TEEN_END + 60; d.pad0[0] = 37; g.lastForm_ = g.form();
