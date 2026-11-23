@@ -17,7 +17,7 @@ When those are true, a timer counts down. The first timer is random, between 3 a
 
 ## During a trip
 
-- The fella is out. Feed, Medicine and the other icons say "OUT".
+- The fella is out. Feed, Medicine and the other icons say "OUT". You can still clean the litter box (the soap icon, or tap the box).
 - A trip lasts about 2 to 4 minutes.
 - The fella does not poop while they are out.
 - You cannot pet them while they are out.

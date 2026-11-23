@@ -274,9 +274,19 @@ struct V010 {
       int seen[8], n = 0;
       seen[n++] = g.sv.volume;
       for (int i = 0; i < 6; i++) { tap(g, p, 92, SETTINGS_Y0 + 12); seen[n++] = g.sv.volume; }
-      check(seen[0] == 4, "a new save's volume is 4");
-      check(seen[1] == 3 && seen[2] == 2 && seen[3] == 1 && seen[4] == 0 && seen[5] == 5 && seen[6] == 4, "each tap on Sound is one step quieter: 4, 3, 2, 1, 0, then round to 5, 4");
+      check(seen[0] == 3, "a new save's volume is 3");
+      check(seen[1] == 2 && seen[2] == 1 && seen[3] == 0 && seen[4] == 5 && seen[5] == 4 && seen[6] == 3, "each tap on Sound is one step quieter: 3, 2, 1, 0, then round to 5, 4, 3");
       g.debugAct(-1); run(g, p, 0.3f);
+    }
+    {   // out exploring: the litter box can still be cleaned (the icon and a tap on the box itself)
+      d.droppings = 2; d.floorMess = 0; d.exploring = 1;
+      tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
+      check(g.scr == S_SCRUB, "out exploring: the soap icon opens the scrub");
+      g.debugAct(-1); run(g, p, 0.3f);
+      tapDot(g, p, BOX_X + BOX_W / 2, MH - 4); run(g, p, 0.3f);   // (the box: bottom right, standing on the floor row)
+      check(g.scr == S_SCRUB, "out exploring: a tap on the litter box opens the scrub");
+      g.debugAct(-1); run(g, p, 0.3f);
+      d.exploring = 0; d.droppings = 0; g.sc_ = Game::Scrub{};
     }
     {   // the scrub keeps its progress
       d.droppings = 3; d.floorMess = 1; g.pet.rng = 777;

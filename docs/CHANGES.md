@@ -1,5 +1,10 @@
 # Lil Fella: changes
 
+## v1.0.5 clean up while they are out, quieter defaults (2026-11-23)
+- The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.5.
+- **Fixed:** the litter box can be cleaned while the fella is out exploring (the soap icon and a tap on the box both said OUT).
+- New saves start at sound 3 and brightness 3 (they were 4 and 4). Existing saves keep their settings.
+
 ## v1.0.4 SpikyBoi's spring launcher, a "yum" after eating, battery and sound fixes (2026-11-22)
 - The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.4.
 - **SpikyBoi is a cactus in a pot:** his top half is a spiky cactus with no face (it never changes: no blinking, no mouth), and his eyes are on the pot, which is also his mouth. While eating, his pot eyes go happy (^ ^).

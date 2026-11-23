@@ -142,8 +142,8 @@ void Game::begin() {
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
-  if (sv.volume > 5) sv.volume = 4;
-  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 4;
+  if (sv.volume > 5) sv.volume = 3;
+  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 3;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
   showTouch = sv.eq[1] != 0;
   updateClock();

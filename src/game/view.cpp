@@ -420,6 +420,7 @@ void Game::doIcon(int ic) {
     setScreen(S_MAIN); return;
   }
   if (!sv.hasBlob || form() == F_DROPPER) { setScreen(S_MAIN); return; }
+  if (ic == IC_LITTER) { startScrub(); return; }   // the mess can be cleaned up with them out or asleep (no fella needed)
   if (pet.d.exploring) { sound(SND_NOPE); say("OUT"); setScreen(S_MAIN); return; }
   const bool asleep = pet.sleeping;
   switch (ic) {
@@ -433,8 +434,6 @@ void Game::doIcon(int ic) {
       if (pet.sick()) { pet.vetVisit(); markIcon(IC_MEDS); sound(SND_MEDS); startAnim(AN_MEDS, MEDS_SECS, pet.sickStack()); }   // the dose works at once (arg: sicknesses left). The medicine lesson: a sickness cured
       else startAnim(AN_REFUSE, 1.6f);
       selIcon_ = ic; return;
-    case IC_LITTER:
-      startScrub(); return;
     case IC_LOCK:   // asks first, either way
       sound(SND_MENU); lockSel_ = -1; setScreen(S_LOCK); selIcon_ = ic; return;
     default: break;

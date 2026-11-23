@@ -221,8 +221,8 @@ gets a little health and trust back at that moment, so nothing ends the second y
 From Lil Blunkus on, a content fella (happiness 30 or more, a quarter full or more, health 30 or more) slips out
 every 1½ to 4 hours.
 
-- **While they're out** (2 to 4 minutes): a goo trail on the floor and no fella. Feed, Play, Medicine and Clean all
-  answer `OUT`. The attention icon stays off.
+- **While they're out** (2 to 4 minutes): a goo trail on the floor and no fella. Feed, Play and Medicine
+  answer `OUT` (Clean still works: the mess can be cleaned up while they are away). The attention icon stays off.
 - **When they're back:** often with a treasure, bottom left: a flower, a shell, a pebble, a berry or, rarely, a gem.
   The healthier they are, the more often they find something (55% of trips at health 0, 95% at full health).
 - **Tap the treasure** to take it (`THANKS!`, and they like that). Left for 15 minutes, it's gone.
