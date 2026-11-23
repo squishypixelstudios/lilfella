@@ -941,7 +941,12 @@ void cheeks(D t) {
   const D fcx = 28, y0 = 18;
   D x = 3, lift = 0, sq = 0;
   if (t < 0.4) food(fcx, dropY(t, 0, 0.4, 23), 0);
-  if (t >= 0.4 && t < 1.0) { const D k = pr(t, 0.4, 1.0); x = jr(lerp(3, 12, ez(k))); lift = hop(k, 2, 2); }
+  // he waddles over: four steps, rising a dot onto the planted foot (left, right, left, right) between them
+  int stepFoot = -1;
+  if (t >= 0.4 && t < 1.0) {
+    const D k = pr(t, 0.4, 1.0); x = jr(lerp(3, 12, k));
+    const int ph = fl(k * 8); if (ph % 2) { lift = 1; stepFoot = (ph / 2) % 2; }
+  }
   else if (t >= 1.0) x = 12;
   const int st = t < 1.6 ? 0 : t < 2.2 ? 1 : t < 2.8 ? 2 : 3;
   if (t >= 0.4 && st < 3) food(fcx, 23, st);
@@ -960,7 +965,7 @@ void cheeks(D t) {
   if (nib) for (int i = 0; i < 2; i++) { const D k = md(t * 3 + i * 0.5, 1); set(jr(fcx - 4 + (i ? 10 : -3) * k), jr(22 - sin(k * PI) * 4 + k * 4), 3); }
   const D R = jr(r);
   if (R > 0 && sq == 0) { const D o = jr(R * 0.6); ring(x + 1 - o + shake, top + 6, R, 3, 0); ring(x + 9 + o + shake, top + 6, R, 3, 0); }
-  if (lift > 1 && t < 4.2) { set(x + 3, top + 10, 3); set(x + 7, top + 10 + (fl(t * 6) % 2), 3); }
+  if (stepFoot >= 0) { const D fx = x + (stepFoot ? 6 : 3); set(fx, 27, 3); set(fx + 1, 27, 3); }   // the planted foot reaches the floor
   if (t >= 4.2 && t < 4.45) spark(x + 12, top - 2);
   if (t >= 4.6 && t < 5.0) { const D k = pr(t, 4.6, 5.0); set(x + 2 + jr(k * 7), 13 - jr(sin(k * PI) * 2), 3); }
   if (t > 5.4 && fl(t * 5) % 2 == 0) spark(x + 12, y0 - 2);

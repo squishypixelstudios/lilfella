@@ -17,9 +17,15 @@ static float byAge(float age, const float (*pts)[2], int n) {
     if (h < pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (h - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]);
   return pts[n - 1][1];
 }
-// How often they poop, by stage (minutes): Lil Blob 3, Lil Blub 6, Lil Blunkus 10, Lil Fella 15, Big Blorbus / last stages 20.
+// How often they go to the box, by stage (awake minutes between trips): Lil Blob 3, Lil Blub 120, Lil Blunkus 180,
+// Lil Fella 240, Big Blorbus / last stages 300. A trip leaves 1 poop, sometimes 2, now and then 3 (see poopsPerTrip).
 float poopInterval(float age) {
-  return 60.0f * (age < AGE_BLUB ? 3.0f : age < AGE_JUNIOR ? 6.0f : age < AGE_ADULT ? 10.0f : age < AGE_BLORBUS ? 15.0f : 20.0f);
+  return 60.0f * (age < AGE_BLUB ? 3.0f : age < AGE_JUNIOR ? 120.0f : age < AGE_ADULT ? 180.0f : age < AGE_BLORBUS ? 240.0f : 300.0f);
+}
+// Poops in one trip, from a 0-1 roll: 1 (65%), 2 (27%), 3 (8%, rare). A Lil Blob's are always one at a time.
+int poopsPerTrip(float age, float roll) {
+  if (age < AGE_BLUB) return 1;
+  return roll < 0.08f ? 3 : roll < 0.35f ? 2 : 1;
 }
 // Fullness and Happy: about an hour from full to empty for a Lil Blob, ~2-3 h for a Lil Blub,
 // ~5 h for a Lil Blunkus, ~9 h for a grown Lil Fella.
@@ -203,9 +209,11 @@ float Pet::scoop(int n) {
 
 void Pet::poop() {
   // A content fella always uses the box, even a dirty one. Only a really grumpy fella protests on the floor.
+  // A trip leaves 1-3 poops in the box; a protest is one pile on the floor.
   const bool protest = (d.resent >= 60.0f && d.droppings >= 2) || d.resent >= 85.0f;
-  if (!protest) { d.droppings++; push(EV_POOP, 1); }
-  else { if (d.floorMess < 4) d.floorMess++; push(EV_POOP, 2); }
+  const int n = poopsPerTrip(d.age, rndf());
+  if (!protest) { d.droppings += n; if (d.droppings > BOX_MAX) d.droppings = BOX_MAX; push(EV_POOP, 1, n); }
+  else { if (d.floorMess < 4) d.floorMess++; push(EV_POOP, 2, 1); }
   d.digestTimer = poopInterval(d.age) * rndRange(0.9f, 1.1f);
 }
 
@@ -312,7 +320,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
     loss += 1 * hurt * (d.floorMess > 2 ? 2 : d.floorMess);
     d.resent += 4 * hr * (1 + 0.5f * d.floorMess) * NK;
   }
-  if (d.droppings >= 4) { loss += 1 * hurt; d.resent += 3 * hr * NK; }   // a day's worth (3) is tolerated
+  if (d.droppings >= 4) { loss += 1 * hurt; d.resent += 3 * hr * NK; }
   const float ideal = idealWeight();
   if (d.chonk > ideal + 45) loss += 3 * hurt;
   else if (d.chonk > ideal + 30) loss += 1 * hurt;

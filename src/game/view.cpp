@@ -2,6 +2,8 @@
 #include "game.h"
 #include "breeds.h"
 #include "eatfx.h"
+#include "pottyfx.h"
+static_assert((int)lf::pottyfx::P_BLOB == (int)lf::F_BABY && (int)lf::pottyfx::P_ALIEN == (int)lf::F_BB_ALIEN, "one potty routine per look, in Form order");
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -916,23 +918,28 @@ void Game::screenAnim() {
       if (t >= 1.2f && t - dt < 1.2f) sound(SND_SPARKLE);   // it's working
       break;
     }
-    case AN_POTTY: {   // arg 1: in the box, 2: on the floor (a protest). Walk over, squat, go, step out.
-      const bool box = anArg_ == 1;
-      const int home = clampInt((int)blobX_, 0, MW - w);
-      // in the box: they walk over to it (the box comes out for them), squat over it, and step back off it
-      const int spot = box ? clampInt(BOX_X + BOX_W / 2 - w / 2, 0, MW - w) : home;
-      const int fm = pet.d.floorMess > FLOOR_MESS_SHOWN ? FLOOR_MESS_SHOWN : pet.d.floorMess;
-      const int back = box ? clampInt(BOX_X - 1 - w - fm * FLOOR_MESS_STEP, 0, home) : home;   // (where they may stand once the box is out)
-      const bool done = t > 1.9f;                         // the poop appears here
-      const bool squat = t >= 0.5f && t < 2.2f;
-      const int x = t < 0.5f ? home + (int)lroundf((spot - home) * t / 0.5f) : t < 2.2f ? spot : spot + (int)lroundf((back - spot) * ((t - 2.2f) / 0.5f > 1 ? 1 : (t - 2.2f) / 0.5f));
-      drawLitter(pet.d.droppings - (box && !done ? 1 : 0), pet.d.floorMess - (!box && !done ? 1 : 0), box);
+    case AN_POTTY: {
+      if (anArg_ == 1) {   // in the box: the look's own routine draws the whole scene (fella, box, props) and cues the sounds
+        const int r = (int)form(), n = clampInt(anPottyN_, 1, 3);
+        static uint8_t buf[MW * MH];
+        drawLitter(0, pet.d.floorMess);   // (floor mess stays where it is)
+        pottyfx::render(r, t, n, pet.d.droppings > n ? pet.d.droppings - n : 0, anPottyX0_, buf);
+        for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (buf[y * MW + x]) m_.set(x, y, buf[y * MW + x]);
+        pottyfx::Cue cs[32];
+        const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 32);
+        for (int i = 0; i < nc; i++) if (t >= cs[i].t && t - dt < cs[i].t) sound(cs[i].s);
+        if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = false; }
+        break;
+      }
+      // on the floor (a protest): they squat where they are, with a grumble, and leave a pile
+      const int x = clampInt((int)blobX_, 0, MW - w);
+      const bool done = t > 1.9f, squat = t >= 0.5f && t < 2.2f;
+      drawLitter(pet.d.droppings, pet.d.floorMess - (done ? 0 : 1));
       drawBlob(x, cy, false, squat ? 1 : 0, (t < 0.5f || t >= 2.2f) && ((int)(t * 6) & 1));
-      if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)x; faceLeft_ = false; }   // the last frame: home is where they stepped off to
+      if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)x; faceLeft_ = false; }
       if (squat && !done && ((int)(t * 4) & 1)) { m_.set(clampInt(x + w, 0, MW - 1), cy + 1, SH_INK); m_.set(clampInt(x + w + 1, 0, MW - 1), cy, SH_INK); }   // straining
-      if (!box && ((int)(t * 3) & 1)) m_.sprite(clampInt(x + w, 0, MW - 3), clampInt(cy - 2, 0, MH), SPR_ANGRY);
-      if (done && box && t < 2.4f) m_.sprite(clampInt(x + w / 2 - 1, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
-      if (t >= 0.5f && t - dt < 0.5f) sound(box ? SND_SCRATCH : SND_GRUMBLE);   // they squat (a protest: with a grumble)
+      if ((int)(t * 3) & 1) m_.sprite(clampInt(x + w, 0, MW - 3), clampInt(cy - 2, 0, MH), SPR_ANGRY);
+      if (t >= 0.5f && t - dt < 0.5f) sound(SND_GRUMBLE);
       if (t >= 1.9f && t - dt < 1.9f) sound(SND_PLOP);
       break;
     }

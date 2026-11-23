@@ -73,6 +73,9 @@ T(B_POOF) {{DROP, 330, 200, 120, 0.40f, 0}};
 // all done eating: a contented "mm-hmm!" (two rising coos, the second higher) with a little twinkle on top
 T(A_YUM) {{COO, 520, 700, 150, 0.55f, 0.02f}, {REST, 0, 0, 40, 0, 0}, {COO, 660, 1040, 230, 0.55f, 0.04f}};
 T(B_YUM) {{REST, 0, 0, 230, 0, 0}, {DROP, 1050, 1570, 80, 0.30f, 0}, {DROP, 1320, 1980, 160, 0.28f, 0}};
+// the Alien Cat's gravity gun: a "pew" up, then a wobbly sci-fi hum with a fizz of sparkle on top (1.4 s, as long as the beam)
+T(A_BEAM) {{DROP, 600, 1500, 60, 0.40f, 0}, {SINE, 330, 470, 1340, 0.34f, 0.10f}};
+T(B_BEAM) {{REST, 0, 0, 60, 0, 0}, {BUB, 900, 1700, 1340, 0.12f, 16}};
 T(A_SCRATCH) {{SQSH, 800, 500, 70, 0.45f, 1}};
 // ---- springy things ----
 T(A_BOING) {{DROP, 240, 720, 130, 0.60f, 0}};
@@ -148,7 +151,7 @@ static const SoundDef kSounds[SND_COUNT] = {
   ONE(A_KEY), ONE(A_MENU), ONE(A_BACK), ONE(A_PAGE), TWO(A_NOPE, B_NOPE), ONE(A_LIGHT_ON), ONE(A_LIGHT_OFF),
   TWO(A_SICK, B_SICK), TWO(A_GULP, B_GULP), TWO(A_MEDS, B_MEDS), ONE(A_HEART), TWO(A_PLOP, B_PLOP), ONE(A_SCRUB),
   TWO(A_BUBBLE, B_BUBBLE), TWO(A_SPLAT, B_SPLAT), TWO(A_SPARKLE, B_SPARKLE), TWO(A_BOUNCE, B_BOUNCE), ONE(A_STRETCH),
-  TWO(A_WHOOSH, B_WHOOSH), TWO(A_LOCK, B_LOCK), TWO(A_UNLOCK, B_UNLOCK), TWO(A_LEVEL, B_LEVEL), TWO(A_YUM, B_YUM),
+  TWO(A_WHOOSH, B_WHOOSH), TWO(A_LOCK, B_LOCK), TWO(A_UNLOCK, B_UNLOCK), TWO(A_LEVEL, B_LEVEL), TWO(A_YUM, B_YUM), TWO(A_BEAM, B_BEAM),
   TWO(A_TITLE1, B_TITLE1), TWO(A_TITLE2, B_TITLE2), TWO(A_TITLE3, B_TITLE3), TWO(A_TITLE4, B_TITLE4),
   TWO(A_TITLE5, B_TITLE5), TWO(A_TITLE6, B_TITLE6), TWO(A_TITLE7, B_TITLE7), TWO(A_TITLE8, B_TITLE8)};
 

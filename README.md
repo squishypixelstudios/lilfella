@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.5)
+# Lil Fella (v1.0.6)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.5-amoled216-merged.bin` | `lil-fella-v1.0.5-amoled18-merged.bin` | `lil-fella-v1.0.5-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.6-amoled18-merged.bin` | `lil-fella-v1.0.6-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -105,7 +105,7 @@ the serial monitor open, check these in order:
   turns the screen on (it doesn't also press anything). Things that happen while it's off (a poop, growing up, an
   ending) are waiting when you look.
 - A new blob gets a random name from the list in `src/game/game.cpp` (NEW NAME for another, or keep it).
-- When they go to the litter box you see them walk over, squat and step out (if you were in a menu, it plays when you're back).
+- When they go to the litter box you see their own trip: every look has one (Mochi squeezes into the box, Loaf sends his long butt over the wall, Nimbus hails them in from up high, the Alien Cat uses a gravity gun...). If you were in a menu, it plays when you're back.
 
 ### The first hours
 Like the 2nd-generation Tamagotchi, the Lil Blob teaches you its care. Every few minutes (while awake) it asks for something

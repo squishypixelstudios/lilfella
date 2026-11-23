@@ -1,5 +1,6 @@
 #include "game.h"
 #include "breeds.h"
+#include "pottyfx.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -640,7 +641,7 @@ void Game::handleEvents() {
       case EV_POOP:
         if (scr != S_MAIN) sound(SND_PLOP);   // (on the home screen you see them go: the sounds are in the animation)
         // they trot over to the box (or protests on the floor) if you're watching
-        pottyPending_ = e.arg; pottyAge_ = 0;   // shown as soon as you're on the home screen
+        pottyPending_ = e.arg; pottyN_ = e.arg2 < 1 ? 1 : e.arg2; pottyAge_ = 0;   // shown as soon as you're on the home screen
         break;
       case EV_SICK:
         if (e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
@@ -708,7 +709,13 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     pottyAge_ += dt;
     if (pottyAge_ > 600 || !sv.hasBlob) pottyPending_ = 0;   // too long ago to show
     else if (pet.sleeping) pottyPending_ = 0;   // never show an awake trip to the box while they sleep
-    else if (screenOn_ && scr == S_MAIN && !lightOff() && !pet.d.exploring && form() != F_DROPPER) { startAnim(AN_POTTY, 2.8f, pottyPending_); pottyPending_ = 0; }
+    else if (screenOn_ && scr == S_MAIN && !lightOff() && !pet.d.exploring && form() != F_DROPPER) {
+      // a trip to the box: the look's own routine (pottyfx); a protest on the floor: the grumpy squat (view.cpp)
+      anPottyN_ = pottyPending_ == 1 ? pottyN_ : 1;
+      anPottyX0_ = (int)blobX_;
+      const float len = pottyPending_ == 1 ? pottyfx::duration((int)form(), anPottyN_, anPottyX0_) : 2.8f;
+      startAnim(AN_POTTY, len, pottyPending_); pottyPending_ = 0; pottyN_ = 1;
+    }
   }
   updatePower();
 

@@ -1615,8 +1615,8 @@ struct NewTests {
     check(got(c, SND_PAGE) == 1, "nothing to clean: a little all-clean sound");
     run(g, p, 2.0f); d.droppings = 2; run(g, p, 0.3f); snap(c); tapIcon(g, p, IC_LITTER); run(g, p, 0.2f); scrubSolve(g, p); run(g, p, 2.6f);
     check(got(c, SND_SCRUB) >= 3 && got(c, SND_BUBBLE) == 2 && got(c, SND_SPARKLE) == 1, "scrubbing: wet rubs, a pop per poop, the sparkle at the end");
-    g.setScreen(S_MAIN); g.pottyPending_ = 1; d.droppings = 1; snap(c); run(g, p, 4.0f);
-    check(got(c, SND_PLOP) == 1 && got(c, SND_SCRATCH) == 1, "going potty: a squat squish, then the plop");
+    g.setScreen(S_MAIN); g.pottyPending_ = 1; g.pottyN_ = 1; d.droppings = 1; snap(c); run(g, p, 10.0f);
+    check(g.scr == S_MAIN && got(c, SND_PLOP) >= 1, "going potty: the look's own trip to the box, with a plop");
     d.droppings = 0; g.setScreen(S_MAIN); run(g, p, 0.3f);
     snap(c); g.startYeet(); g.yt_.phase = 1; run(g, p, 0.1f);
     g.yeetLaunch(-0.8f * Game::YEET_PULL, 0.5f * Game::YEET_PULL);
@@ -1644,8 +1644,26 @@ struct NewTests {
     // using it: the box comes out, they walk over, and step back off it
     g.pottyPending_ = 1; d.droppings = 1; step(g, p);
     bool sawBoxEarly = false, overBox = false;
-    for (int i = 0; i < 30 * 4 && g.scr == S_ANIM; i++) { step(g, p); if (g.anT_ < 0.4f && wall()) sawBoxEarly = true; if (g.anT_ > 1.0f && g.anT_ < 2.0f) overBox = true; }
+    for (int i = 0; i < 30 * 12 && g.scr == S_ANIM; i++) { step(g, p); if (g.anT_ < 0.4f && wall()) sawBoxEarly = true; if (g.anT_ > 1.0f && g.anT_ < 2.0f) overBox = true; }
     check(g.scr == S_MAIN && sawBoxEarly && overBox, "going potty: the box is out while they use it");
+    {   // every look's own trip (pottyfx): 1-3 poops, from near and far: it ends, the poops land, a plop for each
+      int badTrip = 0, ran = 0;
+      for (int f = F_BABY; f < F_COUNT; f++) {
+        if (!setLook(g, (Form)f)) continue;
+        for (int n = 1; n <= 3; n++) for (int x0 : {0, 14}) {
+          g.scr = S_MAIN; g.an_ = AN_NONE; g.pet.sleeping = false; d.exploring = 0; d.floorMess = 0; d.hunger = d.fun = 80; d.digestTimer = 1e6f;
+          d.droppings = (uint8_t)n; g.blobX_ = g.blobTx_ = (float)x0; g.pottyPending_ = 1; g.pottyN_ = n;
+          const int plops0 = p.soundCount[SND_PLOP];
+          int frames = 0; step(g, p);
+          const bool started = g.an_ == AN_POTTY;
+          while (g.an_ == AN_POTTY && frames < 30 * 15) { step(g, p); frames++; }
+          const int plops = p.soundCount[SND_PLOP] - plops0;
+          ran++;
+          if (!started || g.an_ == AN_POTTY || plops < n || d.droppings != n) { badTrip++; printf("    look %d, %d poops, from x %d: started %d frames %d plops %d droppings %d\n", f, n, x0, (int)started, frames, plops, (int)d.droppings); }
+        }
+      }
+      check(!badTrip && ran > 100, "every look's trip to the box runs to the end, with a plop for every poop");
+    }
     int bad = 0;
     for (int f = F_BABY; f < F_COUNT; f++) {
       if (f == F_BB_BLOBBERT || f == F_BB_BALLBOI) continue;   // (the two giants nearly fill the screen: they lean on the box)

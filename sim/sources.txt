@@ -11,3 +11,4 @@ eatfx.cpp
 yeet.cpp
 pop.cpp
 synth.cpp
+pottyfx.cpp

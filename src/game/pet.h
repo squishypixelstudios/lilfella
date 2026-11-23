@@ -109,7 +109,8 @@ struct SimCtx {
 };
 
 // Upkeep that eases off as they grow up (all by age in seconds)
-float poopInterval(float age);     // seconds between poops
+float poopInterval(float age);     // awake seconds between trips to the box
+int poopsPerTrip(float age, float roll);   // poops one trip leaves (1-3), from a 0-1 roll
 float drainScale(float age, bool fun);   // how fast Fullness / Happy fall while awake (1 = adult)
 
 class Pet {

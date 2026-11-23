@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.5";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.0.6";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -65,7 +65,7 @@ enum PopKind : uint8_t { PK_NONE, PK_X, PK_TRIANGLE, PK_DIAMOND, PK_EMPTY, PK_BL
 
 // ---- litter box (right-hand side of the LCD) ----
 constexpr int BOX_X = 29;               // left dot column of the litter box (floor mess is laid out leftward from here)
-constexpr int BOX_W = 11;               // the box: on screen only while there's poop in it waiting to be cleaned
+constexpr int BOX_W = 11;              // the box: on screen only while there's poop in it waiting to be cleaned
 
 // ---- icons: 4 on top, 4 at the bottom, like the original ----
 enum IconId : uint8_t { IC_FEED, IC_LIGHT, IC_PLAY, IC_MEDS, IC_LITTER, IC_METER, IC_LOCK, IC_CALL, IC_COUNT };
@@ -383,7 +383,9 @@ private:
   void drawScene(bool withBlob);
   void drawZzz(int cx, int cy, int w, uint8_t shade);
   void drawLitter(int boxPoos, int floorPoos, bool box = false);   // box: draw the box even when it's empty (they're using it)
-  int pottyPending_ = 0; float pottyAge_ = 0;   // a poop they did while you weren't looking at the home screen
+  int pottyPending_ = 0; float pottyAge_ = 0;   // a trip to the box they made while you weren't looking at the home screen
+  int pottyN_ = 1, anPottyN_ = 1;               // how many poops that trip left (1-3), and in the trip being shown
+  int anPottyX0_ = 0;                           // where they stood when the trip being shown started (its routine: pottyfx)
   void mainInput();
   bool iconTapped(int& which) const;
   bool inMatrix(int x, int y, int& dx, int& dy) const;

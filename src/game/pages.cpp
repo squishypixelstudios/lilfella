@@ -496,7 +496,7 @@ void Game::eraseAll() {
   sv.fallbackClock = clock;   // mode stays MODE_UNSET: a restart now also starts at the clock, like a new device
   pet.ended = false; pet.sleeping = false; pet.nap = 0; pet.sadAcc = 0;
   timeScale = 1; showTouch = false; setPage_ = 0; friendsPage_ = 0; journalSel_ = -1;
-  pottyPending_ = 0; tutWant_ = -1; tuneOn_ = false;
+  pottyPending_ = 0; pottyN_ = 1; tutWant_ = -1; tuneOn_ = false;
   pickName();
   autosave(true);
   DateTime d = fromEpoch(epoch);
