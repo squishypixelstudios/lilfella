@@ -44,8 +44,10 @@ void loop() {
     tapLatched = false;
   }
   bool refresh = game.frame(frame, down, tx, ty);
+  if (game.displayOn()) hal::screenPower(true);           // waking: panel and CPU back up before the picture goes out
   if (refresh) hal::flush(frame.px, game.palette().c);   // flush first, then brightness: no flash of a stale image on wake
   hal::setBrightness(game.brightness());
+  if (!game.displayOn() && game.brightness() == 0) hal::screenPower(false);   // dark: the panel sleeps
   const uint32_t target = game.displayOn() ? 33 : 100;   // ~30 fps awake, 10 Hz while the screen is off
   const uint32_t el = millis() - t0;
   if (el < target) waitPollingTouch(target - el, down, game.displayOn() ? 8 : 25);

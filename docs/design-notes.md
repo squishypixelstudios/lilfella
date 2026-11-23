@@ -16,6 +16,6 @@
   Eating Lab previews in `art/eating/`). A routine draws the whole 40x28 scene for a time t; the lab and the game share the
   maths and rounding so they match frame for frame. Big Blorbus only eats as the reward for a good ORBIT CATCH round.
 - **Lock (v0.08, replaces training):** a padlock icon. Locked = no ageing, no next stage, no endings; needs, sickness and calls carry on. Unlocking picks up where it stopped (a neglected fella gets a little health and trust back so nothing ends at once). Big Blorbus now only needs the age (8 days).
-- **Mini-games:** MOVE (one hit; ~30 s ceiling; the young play small), RUN, YEET, and POP: a bubble shooter after Puzzle Bobble (v0.10). With no colours, its five kinds of bubble are shapes (X, triangle, square, empty ring, black); a mark inside a ring did not read at 5 dots across, so the X and triangle are the bubble.
+- **Mini-games:** MOVE (one hit; ~30 s ceiling; the young play small), JUMP, YEET, and POP: a bubble shooter after Puzzle Bobble (v0.10). With no colours, its five kinds of bubble are shapes (X, triangle, square, empty ring, black); a mark inside a ring did not read at 5 dots across, so the X and triangle are the bubble.
 - **Litter box:** only drawn when there's poop in it (or while they go to use it).
 - **Weight:** hidden "chonk" (ideal 35, growing to 50 by adulthood); 100 dissolves them. There is no currency.

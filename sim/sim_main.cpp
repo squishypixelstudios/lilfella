@@ -752,16 +752,16 @@ static int cmdEatShots(const char* dir, int child) {
 
 // The evolution tree: every path through the picker, tapped for real.   ./sim tree
 
-// RUN oracle: can any plan (a jump at frame t1, maybe a double jump at t2) survive the next 1.4 s with the things already on screen?
+// JUMP oracle: can any plan (a jump at frame t1, maybe a double jump at t2) survive the next 1.4 s with the things already on screen?
 static bool runSurvives(Game& g, int t1, int t2, int frames) {
-  Game::Run saved = g.rn_;
+  Game::Jump saved = g.jp_;
   bool ok = true;
-  for (int f = 0; f < frames && ok; f++) { g.runStep(1.0f / 30, f == t1 || f == t2, true); if (g.rn_.phase != 1) ok = false; }
-  g.rn_ = saved;
+  for (int f = 0; f < frames && ok; f++) { g.jumpStep(1.0f / 30, f == t1 || f == t2, true); if (g.jp_.phase != 1) ok = false; }
+  g.jp_ = saved;
   return ok;
 }
 static bool runThreat(Game& g) {   // anything closer than ~75 dots that matters?
-  for (int k = 0; k < 6; k++) if (g.rn_.ob[k].on && g.rn_.ob[k].kind != 6 && g.rn_.ob[k].x < 75) return true;
+  for (int k = 0; k < 6; k++) if (g.jp_.ob[k].on && g.jp_.ob[k].kind != 6 && g.jp_.ob[k].x < 75) return true;
   return false;
 }
 // policy 0 = jump only when forced (latest), 1 = jump as soon as a plan allows, 2 = random among the allowed. Returns frames survived; viableFails counts frames with NO surviving plan.
@@ -770,7 +770,7 @@ static int runProof(Game& g, int policy, bool boostAlways, int maxFrames, int& v
   const int H = 42;
   viableFails = 0; presses = 0;
   uint32_t rs = seed * 2654435761u + 1;
-  Game::Run& r = g.rn_;
+  Game::Jump& r = g.jp_;
   memset(&r, 0, sizeof r); r.next = 40; r.phase = 1;
   int f = 0;
   for (; f < maxFrames && r.phase == 1; f++) {
@@ -797,7 +797,7 @@ static int runProof(Game& g, int policy, bool boostAlways, int maxFrames, int& v
     }
     if (press) presses++;
     bool was[6]; for (int k = 0; k < 6; k++) was[k] = r.ob[k].on;
-    g.runStep(1.0f / 30, press, false);
+    g.jumpStep(1.0f / 30, press, false);
     for (int k = 0; k < 6; k++) if (r.ob[k].on && !was[k]) runKinds[r.ob[k].kind]++;
     if (getenv("GAMES_SHOTS") && seed == 107) { static int shots[8]; for (int k = 0; k < 6; k++) if (r.ob[k].on && r.ob[k].kind >= 3 && r.ob[k].x < 22 && r.ob[k].x > 14 && shots[r.ob[k].kind] < 1) { shots[r.ob[k].kind]++; outDir = getenv("GAMES_SHOTS"); char nm[16]; snprintf(nm, sizeof nm, "runk%d", r.ob[k].kind); g.frame(fb, false, 0, 0); shot(g, nm); } }
   }
@@ -815,7 +815,7 @@ static void orbitBot(Game& g, SimPlat& p) {
   { char* q = snap; q += sprintf(q, "[lane %d th %.2f]", o.lane, o.th); for (int k = 0; k < 14; k++) if (o.it[k].on && o.it[k].a - o.th < 1.3f) q += sprintf(q, " (k%d l%d d%.2f)", o.it[k].kind, o.it[k].lane, o.it[k].a - o.th); (void)pre; }
   if (want != o.lane) { step(g, p, true, 46, 100); step(g, p); } else step(g, p);
 }
-// RUN and ORBIT CATCH: the new games work for every look
+// JUMP and ORBIT CATCH: the new games work for every look
 static int cmdNewGames() {
   int fails = 0;
   auto check = [&](bool ok, const char* what) { printf("  %-60s %s\n", what, ok ? "ok" : "FAIL"); if (!ok) fails++; };
@@ -828,25 +828,25 @@ static int cmdNewGames() {
     d.pad0[0] = st == 0 ? 0 : st == 1 ? Game::packLooks(1, 0, 0) : st == 2 ? Game::packLooks(1, 1, 0) : Game::packLooks(1, 1, 1);
     d.age = ages[st]; d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = d.fun = 90; d.health = 100;
     g.scr = S_MAIN; g.pet.sleeping = false; run(g, p, 0.5f);
-    // RUN: hands off, they run into the first thing
+    // JUMP: hands off, they run into the first thing
     g.debugAct(11); run(g, p, 0.3f);
-    check(g.scr == S_RUN, "RUN opens");
-    for (int i = 0; i < 30 * 10 && g.rn_.phase < 3; i++) step(g, p);
-    check(g.rn_.phase == 3 && g.rn_.score < 40, "RUN: not jumping ends the run");
-    // RUN: a bot that jumps just before things reach it
+    check(g.scr == S_JUMP, "JUMP opens");
+    for (int i = 0; i < 30 * 10 && g.jp_.phase < 3; i++) step(g, p);
+    check(g.jp_.phase == 3 && g.jp_.score < 40, "JUMP: not jumping ends the run");
+    // JUMP: a bot that jumps just before things reach it
     g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, 0.3f);
     int jumps = 0, vf = 0;
     for (int pol = 0; pol < 3; pol++) {
       const int fr = runProof(g, pol, false, 30 * 90, vf, jumps, 100 + st * 7 + pol);
-      printf("  look %d (stage %d) policy %d: ran %d frames, %d presses, %d impossible frames, %.0f m\n", (int)g.form(), st, pol, fr, jumps, vf, g.rn_.dist / 4);
-      check(vf == 0, "RUN: no impossible situations (some plan always survives)");
-      check(g.rn_.phase == 1, "RUN: the oracle survives 90 s");
-      check(g.rn_.dist / 4 >= 300 && g.rn_.wallDone, "RUN: 300 m reached, and a double jump over a tall wall was made (4 hearts possible)");
-      bestAll = bestAll > (int)g.rn_.dist ? bestAll : (int)g.rn_.dist;
+      printf("  look %d (stage %d) policy %d: ran %d frames, %d presses, %d impossible frames, %.0f m\n", (int)g.form(), st, pol, fr, jumps, vf, g.jp_.dist / 4);
+      check(vf == 0, "JUMP: no impossible situations (some plan always survives)");
+      check(g.jp_.phase == 1, "JUMP: the oracle survives 90 s");
+      check(g.jp_.dist / 4 >= 300 && g.jp_.wallDone, "JUMP: 300 m reached, and a double jump over a tall wall was made (4 hearts possible)");
+      bestAll = bestAll > (int)g.jp_.dist ? bestAll : (int)g.jp_.dist;
     }
     printf("  spawned so far: block %d crate %d mat %d hole %d bird %d pillar %d bolt %d\n", runKinds[0], runKinds[1], runKinds[2], runKinds[3], runKinds[4], runKinds[5], runKinds[6]);
     { const int fr = runProof(g, 2, true, 30 * 60, vf, jumps, 555 + st); (void)fr;
-      check(vf == 0 && g.rn_.phase == 1, "RUN: boosted the whole time, still always a way through"); }
+      check(vf == 0 && g.jp_.phase == 1, "JUMP: boosted the whole time, still always a way through"); }
     g.debugAct(-1); run(g, p, 0.3f);
     // ORBIT CATCH
     g.debugAct(12); run(g, p, 0.3f);

@@ -14,7 +14,7 @@ Four icons run along the top, and four along the bottom.
 | --- | --- |
 | **Feed** (fish and bowl) | Serves a meal. Refused when your fella is completely full. Big Blorbus does not eat: this icon becomes a star game (see [Mini-Games](Mini-Games.md)). |
 | **Light** (bulb) | Switches the light off or on. Your fella sleeps at bedtime and wants the light off. |
-| **Play** (yarn) | Opens the four mini-games: MOVE, RUN, YEET and POP (see [Mini-Games](Mini-Games.md)). |
+| **Play** (yarn) | Opens the four mini-games: MOVE, JUMP, YEET and POP (see [Mini-Games](Mini-Games.md)). |
 | **Clean** (scoop) | Opens the clean-up game for the litter box and the mess on the floor (see [Mini-Games](Mini-Games.md)). |
 | **Medicine** (hollow plus) | Gives one dose of medicine, which cures one sickness. Refused when your fella is not sick. |
 | **Meter** (scales) | Shows the stats page (see below). |

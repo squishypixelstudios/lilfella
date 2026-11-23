@@ -233,6 +233,18 @@ void begin() {
 #endif
 }
 
+// Screen off: the panel controller is put to sleep too (brightness 0 alone leaves it scanning its memory), and the
+// processor drops to 80 MHz, plenty for the 10 Hz screen-off loop. (The APB bus stays at 80 MHz, so I2S, SPI and
+// I2C keep their speeds.) Waking reverses both before the next picture is sent.
+void screenPower(bool on) {
+  static bool isOn = true;
+  if (!gfx || on == isOn) return;
+  isOn = on;
+  if (on) { setCpuFrequencyMhz(240); gfx->displayOn(); }
+  else { gfx->displayOff(); setCpuFrequencyMhz(80); }
+  Serial.printf("[hal] screen %s, cpu %lu MHz\n", on ? "on" : "off (panel asleep)", (unsigned long)getCpuFrequencyMhz());
+}
+
 void setBrightness(uint8_t level) {
   if (!gfx || level == lastBright) return;
   lastBright = level;

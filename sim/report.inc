@@ -460,7 +460,7 @@ struct TouchMap {
         R.tapD(dxm, dy);
         int what = -1;
         if (mn == 0 && g->scr == S_ANIM) what = g->an_ == AN_EAT_MEAL ? 0 : g->an_ == AN_EAT_SNACK ? 1 : g->an_ == AN_EAT_DIET ? 2 : -1;
-        if (mn == 1) what = g->scr == S_DODGE ? 0 : g->scr == S_RUN ? 1 : g->scr == S_YEET ? 2 : g->scr == S_POP ? 3 : -1;
+        if (mn == 1) what = g->scr == S_DODGE ? 0 : g->scr == S_JUMP ? 1 : g->scr == S_YEET ? 2 : g->scr == S_POP ? 3 : -1;
         if (what >= 0) hits[what]++;
         if (what != last) bands++;
         last = what;
@@ -468,7 +468,7 @@ struct TouchMap {
       }
       char b[96];
       if (mn == 0) snprintf(b, sizeof b, "feed menu: MEAL/SNACK/DIET rows %d/%d/%d dots, no row split", hits[0], hits[1], hits[2]);
-      else snprintf(b, sizeof b, "play menu: MOVE/RUN/YEET/POP cells %d/%d/%d/%d dots, no split", hits[0], hits[1], hits[2], hits[3]);
+      else snprintf(b, sizeof b, "play menu: MOVE/JUMP/YEET/POP cells %d/%d/%d/%d dots, no split", hits[0], hits[1], hits[2], hits[3]);
       check(hits[0] > 0 && hits[1] > 0 && hits[2] > 0 && (mn == 0 ? bands == 3 : (hits[3] > 0 && bands == 4)), b);   // (play: two columns swept, top to bottom)
     }
   }

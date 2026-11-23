@@ -23,7 +23,7 @@ them clean and healthy, watch them grow up, and see which of the many looks they
 | [Caring for Your Fella](Caring-for-Your-Fella.md) | Hunger, happiness, mess, sickness, light and sleep, care mistakes |
 | [First-Hour Lessons](First-Hour-Lessons.md) | The seven things a Lil Blob teaches you |
 | [Growing Up and the Evolution Tree](Growing-Up-and-the-Evolution-Tree.md) | Stages, ages and every look |
-| [Mini-Games](Mini-Games.md) | MOVE, RUN, YEET, POP, the scrub, Orbit Catch |
+| [Mini-Games](Mini-Games.md) | MOVE, JUMP, YEET, POP, the scrub, Orbit Catch |
 | [POP](POP.md) | The bubble shooter in full: how to aim, the five kinds of bubble, the ceiling, the hearts |
 | [Exploring and Gifts](Exploring-and-Gifts.md) | Trips out and the treasures they bring back |
 | [LOCK](LOCK.md) | Freezing your fella in time |

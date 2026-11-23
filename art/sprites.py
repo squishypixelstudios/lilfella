@@ -406,20 +406,20 @@ X.....M.M.....X
 ...XXXXXXXXX...
 ''', 'new: Sprout: a leaf grew on top')
 spr('AD_DANGO', '''
-.....XXX.....
-...XX...XX...
-..X.E...E.X..
-..X.E...E.X..
-..X...M...X..
+X....XXX....X
+.X.XX...XX.X.
+XXX.X...X.XXX
+..X.X...X.X..
+XXX...X...XXX
 ...XX...XX...
 ..X..XXX..X..
 .X.........X.
 X...........X
-X..XX...XX..X
+X..EE...EE..X
 X...........X
 .X.........X.
 ..XXXXXXXXX..
-''', 'new: Dango: two blobs, stacked')
+''', 'SpikyBoi: a spiky cactus (static: no face) growing out of his pot; the pot has his eyes (and is his mouth)')
 spr('AD_PUFF', '''
 .....XX.....XX.....
 ...XX..X...X..XX...
@@ -725,20 +725,20 @@ X.....M.M.....X
 ...XXXXXXXXX...
 ''', 'eating: mouth open')
 spr('AD_DANGO_EAT', '''
-.....XXX.....
-...XX...XX...
-..X.E...E.X..
-..X.E...E.X..
-..X..MMM..X..
+X....XXX....X
+.X.XX...XX.X.
+XXX.X...X.XXX
+..X.X...X.X..
+XXX...X...XXX
 ...XX...XX...
 ..X..XXX..X..
 .X.........X.
-X...........X
-X..XX...XX..X
+X...E...E...X
+X..E.E.E.E..X
 X...........X
 .X.........X.
 ..XXXXXXXXX..
-''', 'eating: mouth open')
+''', 'eating: happy eyes (the pot is his mouth)')
 spr('AD_PUFF_EAT', '''
 .....XX.....XX.....
 ...XX..X...X..XX...

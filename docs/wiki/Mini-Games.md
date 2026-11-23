@@ -6,13 +6,13 @@ Mini-games live behind the **Play** icon (four games) and the **Clean** icon (th
 
 Things fall from the ceiling. Slide your finger anywhere on the screen to move your fella out of their way. One hit ends the game. Around 27 to 30 seconds is a perfect run.
 
-## RUN
+## JUMP
 
-A side-scroller. Tap to jump, and tap again in the air for a double jump. A card before the run reminds you. Power-ups turn up in a different place each time.
+A side-scroller. Tap to jump, and tap again in the air for a double jump. A card before each game reminds you. Power-ups turn up in a different place each time.
 
 ## YEET
 
-Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. YEET has the whole screen, so high lobs stay in view and the camera follows them up. Trampolines, springs, bumpers and gusts help. Rocks, tall walls, birds and clouds (from just off the ground to high in the sky) and mud do not. Your score is in metres, and your best is saved.
+Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. YEET has the whole screen, so high lobs stay in view and the camera follows them up. Trampolines, springs, bumpers and gusts help. Rocks, tall walls, birds and clouds (from just off the ground to high in the sky) and mud do not. Your score is in metres, and your best is saved. SpikyBoi has no sling: his pot is the launcher and fires his cactus off on its spring. Touch him and the cactus lifts up high, so you can aim steeply. Only the cactus flies, so his hit box is smaller than anyone else's at his stage.
 
 ## POP
 

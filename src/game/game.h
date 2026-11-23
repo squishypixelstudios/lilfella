@@ -2,7 +2,7 @@
 // The fella's needs, ageing, moods and endings live in pet.cpp;
 // this layer is the classic presentation: a 40x28 dot-matrix LCD with 8 icons, all in 4 shades.
 //   game.cpp    loop, clock, power, events, care rules, evolution tree, save
-//   view.cpp    the dot-matrix scenes, icons, animations, the MOVE (Dodge) / RUN / ORBIT games, the ending
+//   view.cpp    the dot-matrix scenes, icons, animations, the MOVE (Dodge) / JUMP / ORBIT games, the ending
 //   eatfx.cpp   the eating animations, one routine per look
 //   pop.cpp     POP, the bubble shooter
 //   yeet.cpp    YEET, the sling game, and the scrub (Clean)
@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.3";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.0.4";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -48,7 +48,7 @@ constexpr float EAT_SECS = 2.6f;        // eating: bites (Lil Blunkus and Lil Fe
 constexpr float ABSORB_SECS = 6.0f;     // eating: walk over, stretch round the food, it dissolves (Lil Blob, Lil Blub)
 constexpr float GAME_IDLE_SECS = 30.0f; // a game (or the scrub) left untouched this long goes back to the home screen
 constexpr float ORBIT_CARD_SECS = 4.0f;  // ORBIT CATCH: its how-to card goes on its own after this long, or at a tap
-constexpr float RUN_CARD_SECS = 4.0f;    // RUN: the how-to card (tap = jump, tap again = double jump) goes on its own after this long, or at a tap
+constexpr float JUMP_CARD_SECS = 4.0f;    // JUMP: the how-to card (tap = jump, tap again = double jump) goes on its own after this long, or at a tap
 // ---- POP: the bubble shooter (pop.cpp) ----
 constexpr int POP_COLS = 8;             // bubbles across (the odd rows hold one fewer, half a bubble along)
 constexpr int GAME_MH = 43;             // the games have the whole screen: the icons are put away and the LCD is this many rows of dots (28 on the home screen)...
@@ -80,11 +80,11 @@ constexpr int iconY(int ic) { return iconSlot(ic) < 4 ? ICON_TOP_Y : ICON_BOT_Y;
 
 enum Screen : uint8_t {
   S_SETUP_CLOCK, S_SETUP_NAME, S_TITLE,
-  S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_RUN, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK, S_ENDING,
+  S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_JUMP, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK, S_ENDING,
   S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_COUNT
 };
 // The games (and POP, YEET, ...) use the whole screen: no icons, a taller LCD (GAME_MH rows), and a BACK button top right.
-constexpr bool isGameScreen(Screen s) { return s == S_DODGE || s == S_RUN || s == S_ORBIT || s == S_POP || s == S_YEET; }
+constexpr bool isGameScreen(Screen s) { return s == S_DODGE || s == S_JUMP || s == S_ORBIT || s == S_POP || s == S_YEET; }
 enum AnimId : uint8_t {
   AN_NONE, AN_EAT_MEAL, AN_EAT_SNACK, AN_EAT_DIET, AN_REFUSE, AN_MEDS, AN_LOCK,
   AN_SQUEEZE, AN_GROW, AN_PET, AN_POTTY,
@@ -197,6 +197,9 @@ class Game {
   int selIcon_ = -1;          // icon highlighted (the menu/action in use)
   char msg_[12] = ""; float msgT_ = 0;
   int titleBar_ = -1;         // title: the bar of the tune that is playing
+  bool tuneOn_ = false;       // the title tune is playing on the name page (carried on from the title, or started there)
+  float tuneT_ = 0;           // ...and where it has got to (seconds)
+  void titleTune(float t);    // play the bar of the tune that is due at t
   float clockHoldT_ = 0;      // set-clock: how long a finger has been held on an arrow
   int clockHoldDir_ = 0;      // +1 / -1 / 0
   int clockHoldFld_ = -1;
@@ -225,9 +228,9 @@ public:   // (the simulator tests the evolution tree)
   int pendingEvolution() const;
   void blobSprite(Form f, int& idle, int& alt, int& sleep) const;
   float ballHx_ = 0;
-  // RUN: a side-scroller, tap to jump the things coming at you
-  struct Run { int phase, hitX, air2, cause, sinceP, wallDone, nextP; float t, dist, y, vy, next, score, boost, card; struct { float x; uint8_t w, h, kind, by; bool on; uint8_t dj; } ob[6]; } rn_{};   // wallDone: double-jumped over a tall wall (needed for the 4th heart); nextP: things to come before the next power-up; card: seconds the how-to card has left (0 = playing)
-  void runStep(float dtReal, bool press, bool sim);   // one tick of RUN (sim = look-ahead for tests: no spawning, sounds or rewards)
+  // JUMP: a side-scroller, tap to jump the things coming at you
+  struct Jump { int phase, hitX, air2, cause, sinceP, wallDone, nextP; float t, dist, y, vy, next, score, boost, card; struct { float x; uint8_t w, h, kind, by; bool on; uint8_t dj; } ob[6]; } jp_{};   // wallDone: double-jumped over a tall wall (needed for the 4th heart); nextP: things to come before the next power-up; card: seconds the how-to card has left (0 = playing)
+  void jumpStep(float dtReal, bool press, bool sim);   // one tick of JUMP (sim = look-ahead for tests: no spawning, sounds or rewards)
   float runBest_ = 0;
   // ORBIT CATCH: the fella circles a sun on one of two orbits eating planets, tap to hop between them (Big Blorbus's game: in the Play menu in place of MOVE)
   struct Orbit { int phase, lane, stars, hits, slot, lastAst, gk; float t, th, lanePos, flash, gulp, gx, gy; struct { float a; uint8_t lane, kind; bool on; } it[14]; float card; } orb_{};   // (stars: planets eaten, hits: tummy aches; gulp/gx/gy/gk: the last bite; card: seconds the how-to card has left, 0 = playing)
@@ -310,6 +313,8 @@ public:
     int rot, meters, lastHit, hearts, drawBot, gyScr;
     bool aiming, onGround, best, inMud, splatDone;
     float nextOb;
+    float bodyX;             // SpikyBoi: where his pot (the launcher) stands; only his cactus flies, on its spring
+    float raise;             // SpikyBoi: how far the spring holds the cactus up over the pot while aiming (dots)
     YeetOb ob[YEET_OBS];
     struct { float x, y, vx, vy, life; uint8_t k; } pt[YEET_PARTS];   // k: a Trail (yeet.cpp)
   } yt_{};
@@ -324,7 +329,7 @@ private:
   // mini-games
   struct Dodge { int phase, hitX; float t, x, tx, next, score; bool left; struct { float x, y, v; uint8_t kind, w, h; bool on; } it[10]; } dg_{};
   float dodgeBest_ = 0;   // best Dodge time since power-on
-  void screenRun();
+  void screenJump();
   void screenOrbit();
   friend struct DodgeBot;   // sim: a bot that plays Dodge to check the difficulty curve
   friend struct Reporter;   // sim: scripted playthroughs for the balance report
@@ -332,7 +337,7 @@ private:
   friend struct JournalTest;   // sim: the Journal
   friend struct NewTests;      // sim: sickness, scrub, POOP UP, YEET
   friend struct NewShots;
-  friend struct V010;          // sim: POP, scrub resume, RUN card, wiki pictures
+  friend struct V010;          // sim: POP, scrub resume, JUMP card, wiki pictures
 
   // ---- game.cpp ----
   void updateInput(bool down, int x, int y);
@@ -413,7 +418,7 @@ private:
   int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)
   float gameFit() const;      // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
   void drawGameBlob(int x, int y, bool flip, int mode, bool alt);
-  void drawRunFella(int x, int y, int mode, bool alt);   // RUN: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)
+  void drawJumpFella(int x, int y, int mode, bool alt);   // JUMP: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)
   void drawRollBall(float cx, float cy, int d, float roll, int hamDy);   // Big Ballboi in the games: a d-dot ball whose shell turns by roll (radians), the hamster inside
 public:
   const char* lifeStageName() const;

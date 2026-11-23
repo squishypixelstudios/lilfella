@@ -1,5 +1,19 @@
 # Lil Fella: changes
 
+## v1.0.4 SpikyBoi's spring launcher, a "yum" after eating, battery and sound fixes (2026-11-22)
+- The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.4.
+- **SpikyBoi is a cactus in a pot:** his top half is a spiky cactus with no face (it never changes: no blinking, no mouth), and his eyes are on the pot, which is also his mouth. While eating, his pot eyes go happy (^ ^).
+- **SpikyBoi eats differently:** the cactus boings out on its spring and spears the fish on its side spikes, reels it back and dunks it into the pot (the fish goes in first, then the cactus settles back on top). Then he chews with happy eyes and a little bounce, and burps.
+- **SpikyBoi in YEET:** no sling. His pot is the launcher and fires the cactus off on its spring. Touch him and the spring lifts the cactus well above the pot, so there's room for steep shots. Only the cactus flies and can be hit, so his hit box is smaller than anyone else's at his stage (launch strength and physics are the same). The pot stays behind (off the screen, the spring trailing off the edge) until the cactus is down and slowing; then it slides in, and the cactus twangs back on when it stops.
+- **RUN is now called JUMP:** the Play menu button, its how-to card, the code (`S_JUMP`, `screenJump`, `jumpStep`...), the tests, the web page's debug button, the README and the wiki. The game itself is unchanged. (Older entries below keep the old name.)
+- **A happy sound after eating:** every meal, snack and diet meal ends with a contented "mm-hmm!" (`SND_YUM`), half a second before the eating scene ends.
+- **Fixed:** Stage select put the fella to sleep straight away (the one-time light-lesson nap fired because the age jumped past it), and could give it the starter bug. Both are now marked as already done.
+- **Battery:** while the screen is off, the display controller is put to sleep (not just dimmed) and the processor runs at 80 MHz instead of 240. Both come back before the next picture on wake.
+- **Audio:** a sound that produces invalid samples is left out of the mix instead of silencing everything; after more than a minute of silence the speaker amp gets ~100 ms to wake (was 48 ms). Every sound played or skipped is logged to serial as `[audio] ...` (`LF_AUDIO_LOG 0` turns it off), to track down sound going silent after a night left on. Overnight simulator runs found no game-side cause.
+- **New title tune, Wobble Polka:** a scampering cartoon-chase polka (oom-pah bass with squelchy "pahs", boings, a slide whistle and a "shave and a haircut... two bits!" tag). It is the only title tune now: the original and the alternatives from v1.0.3 are gone, and so is the `LF_TITLE_TUNE` build flag. Same 96 bpm, 20 s loop, so the parade stays on the beat. A preview is in `art/title-tunes/wobble-polka.wav`.
+- The title tune now plays on the name page too (carried on from the title, or started there after an ending or a new blob from Settings), stopping at "Let's goo!" (the bar that is playing rings out).
+- New saves start at volume 4 (brightness stays 4).
+
 ## v1.0.3 full-screen games, smooth melts, Big Blorbus eats, code review clean-up (2026-11-21)
 - The simulator suites pass and all three boards build; none of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.3.
 - **Fixed:** while playing MOVE, RUN or ORBIT, the hidden top-right icon column started the litter scrub and the visible Medicine icon did nothing. The games now check the icon's slot, not its id.

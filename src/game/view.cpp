@@ -287,14 +287,14 @@ void Game::drawRollBall(float cx, float cy, int d, float roll, int hamDy) {
   drawSquish(x0 + (d - hs) / 2, y0 + d - hs - 1 + hamDy, SPR_BB_BALL_HAM, hs, hs, false, sickShade());
 }
 
-// RUN: the fella at (x, y) in gameSprite()'s box. A Big Blorbus gets its own way of moving (drawing only: the box, the
+// JUMP: the fella at (x, y) in gameSprite()'s box. A Big Blorbus gets its own way of moving (drawing only: the box, the
 // jumps and the hits are the Lil Fella's): Big Blob is jelly (stretched going up, squashed and wobbling after a landing),
 // Big Ballboi rolls (the shell turns with the distance, the hamster bobs), the Alien Cat hovers on a little saucer.
 static float s_runPrevY = 0, s_runJig = 0;
-void Game::drawRunFella(int x, int y, int mode, bool alt) {
+void Game::drawJumpFella(int x, int y, int mode, bool alt) {
   const Form f = form();
   if (stageOfForm(f) != 4) { drawGameBlob(x, y, false, mode, alt); return; }
-  const Run& r = rn_;
+  const Jump& r = jp_;
   const int sp = gameSprite(), art = gameArtSprite(), bw = spriteW(sp), bh = spriteH(sp);
   const float k = gameFit();
   const int w0 = (int)lroundf(spriteW(art) * k), h0 = (int)lroundf(spriteH(art) * k);
@@ -352,7 +352,7 @@ void Game::drawIcons(Frame& f) {
   }
   if (scr == S_EVOLVE) f.textCenter(W / 2, ICON_TOP_Y + 4, "Pick new form:", SH_INK);   // the look picker's heading
   for (int s = 0; s < IC_COUNT; s++) {
-    if (s < 4 && (scr == S_DODGE || scr == S_RUN || scr == S_ORBIT || scr == S_EVOLVE)) continue;   // Dodge, Run, Orbit and the look picker: no icons above the LCD
+    if (s < 4 && (scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE)) continue;   // Dodge, Jump, Orbit and the look picker: no icons above the LCD
     const int i = ICON_AT[s];
     const int x = ICON_X[s % 4], y = s < 4 ? ICON_TOP_Y : ICON_BOT_Y;
     bool on = i == selIcon_ || s == pressed || (i == IC_CALL && call) || (i == IC_LOCK && locked());   // the padlock stays lit (and shut) while they're locked
@@ -680,11 +680,11 @@ void Game::feedMeal() {
 }
 
 // The Play menu: four games in big cells (small letters). A Big Blorbus has ORBIT (catch the planets) where MOVE is.
-//   MOVE | RUN
+//   MOVE | JUMP
 //   YEET | POP
 void Game::screenMenu() {
   const bool big = stageOfForm(form()) == 4;
-  const char* const play[4] = {big ? "ORBIT" : "MOVE", "RUN", "YEET", "POP"};
+  const char* const play[4] = {big ? "ORBIT" : "MOVE", "JUMP", "YEET", "POP"};
   static const int8_t CX[4] = {10, 30, 10, 30}, CY[4] = {4, 4, 18, 18};   // the middle of each cell, the text's top
   int dx, dy;
   auto cellAt = [&](int x, int y) { return (y < 14 ? 0 : 2) + (x < 20 ? 0 : 1); };
@@ -706,7 +706,7 @@ void Game::screenMenu() {
       if (big) { memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); }   // Big Blorbus: ORBIT CATCH
       else { memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); }         // MOVE is Dodge's name on screen
       break;
-    case 1: memset(&rn_, 0, sizeof rn_); setScreen(S_RUN); break;
+    case 1: memset(&jp_, 0, sizeof jp_); setScreen(S_JUMP); break;
     case 2: startYeet(); break;
     default: startPop(); break;                                      // POP: the bubble shooter (pop.cpp)
   }
@@ -861,6 +861,8 @@ void Game::screenAnim() {
   const int cy = FLOOR - h;
   switch (an_) {
     case AN_EAT_MEAL: case AN_EAT_SNACK: case AN_EAT_DIET: {
+      constexpr float YUM_LEAD = 0.5f;   // all eaten: the happy "yum" lands this long before the scene ends
+      if (t - dt < anLen_ - YUM_LEAD && t >= anLen_ - YUM_LEAD) sound(SND_YUM);
       if (absorbsFood()) { drawAbsorb(t); break; }
       if (const int r = eatRoutine()) {   // their own routine: a whole scene, frame for frame as previewed
         const bool flash = eatfx::render(r, t, an_ != AN_EAT_SNACK, eatVar_, m_.d);
@@ -1101,7 +1103,7 @@ static void hearts(Matrix& m, int y, float v) {   // a meter (0-100) as up to fo
 
 // The games' result cards: the score needed for each of the four hearts, and the word that goes with the count.
 static constexpr float DODGE_HEART_AT[4] = {6.0f, 13.0f, 20.0f, 27.0f};   // seconds lasted
-static constexpr float RUN_HEART_AT[4] = {12.0f, 35.0f, 65.0f, 300.0f};   // metres (the 4th heart also needs the tall wall)
+static constexpr float JUMP_HEART_AT[4] = {12.0f, 35.0f, 65.0f, 300.0f};   // metres (the 4th heart also needs the tall wall)
 static constexpr int ORBIT_HEART_AT[4] = {5, 11, 18, 26};                 // planets eaten
 template <typename T> static int heartsFor(T score, const T (&at)[4]) { int n = 0; for (T a : at) if (score >= a) n++; return n; }
 static const char* resultWord(int count) { static const char* const WORD[5] = {"OOPS", "OK", "GOOD", "GREAT", "PERFECT!"}; return WORD[count]; }
@@ -1186,7 +1188,7 @@ void Game::screenMeter() {
 // One hit ends it. The score is how long they lasted: it speeds up until nobody can survive past ~30 s.
 // ---------------------------------------------------------------------------------------------
 static int dodgeHearts(float secs) { return heartsFor(secs, DODGE_HEART_AT); }
-// a Move or Run game is over: the exercise and training it earns (by hearts), the count, the best so far
+// a Move or Jump game is over: the exercise and training it earns (by hearts), the count, the best so far
 static void gameDone(Game& g, int hs, float score, float& best) {
   g.pet.exercise(4.0f + 6.0f * hs, 0.4f + 0.3f * hs);
   if (g.pet.d.evolving) g.pet.train(ACC_SPEED, 0.15f * hs);
@@ -1284,31 +1286,31 @@ void Game::screenDodge() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// RUN: a side-scroller. They run on the spot, things come at them from the right, tap to jump.
+// JUMP: a side-scroller. They run on the spot, things come at them from the right, tap to jump.
 // ---------------------------------------------------------------------------------------------
 // 4 hearts = 300 m AND a double jump cleared over a tall wall
-static int runHearts(float pts, bool wall) { const int n = heartsFor(pts, RUN_HEART_AT); return n == 4 && !wall ? 3 : n; }
+static int jumpHearts(float pts, bool wall) { const int n = heartsFor(pts, JUMP_HEART_AT); return n == 4 && !wall ? 3 : n; }
 
 // kinds: 0 block, 1 crate, 2 spiky mat, 3 hole, 4 bird (stay low!), 5 tall pillar (needs a double jump), 6 power-up bolt
-static constexpr float RUN_GRAV = 110.0f, RUN_JUMP = 49.0f, RUN_JUMP2 = 45.0f, RUN_BOOST = 1.6f, RUN_BOOST_SECS = 5.0f;
-static constexpr int RUN_FX = 3;
-static constexpr float RUN_DOTS_PER_M = 4.0f;   // the distance counter is in dots; the score is in metres
+static constexpr float JUMP_GRAV = 110.0f, JUMP_VY = 49.0f, JUMP_VY2 = 45.0f, JUMP_BOOST = 1.6f, JUMP_BOOST_SECS = 5.0f;
+static constexpr int JUMP_FX = 3;
+static constexpr float JUMP_DOTS_PER_M = 4.0f;   // the distance counter is in dots; the score is in metres
 
-void Game::runStep(float dtReal, bool press, bool sim) {
+void Game::jumpStep(float dtReal, bool press, bool sim) {
   const int sp = gameSprite();
   const int w = spriteW(sp), h = spriteH(sp);
-  Run& r = rn_;
-  const float dtw = dtReal * (r.boost > 0 ? RUN_BOOST : 1.0f);   // while boosted the whole world runs faster
+  Jump& r = jp_;
+  const float dtw = dtReal * (r.boost > 0 ? JUMP_BOOST : 1.0f);   // while boosted the whole world runs faster
   r.t += dtw;
   const float speed = 24.0f + 24.0f * (r.t > 40 ? 1.0f : r.t / 40.0f);
   if (r.boost > 0) r.boost -= dtReal;
   if (r.phase == 1) {
     r.dist += speed * dtw;
     if (press) {
-      if (r.y <= 0.01f && r.vy <= 0) { r.vy = RUN_JUMP; r.air2 = 0; if (!sim) sound(SND_BOING); }
-      else if (!r.air2 && r.y > 0.01f) { r.vy = RUN_JUMP2; r.air2 = 1; if (!sim) sound(SND_BOUNCE); }
+      if (r.y <= 0.01f && r.vy <= 0) { r.vy = JUMP_VY; r.air2 = 0; if (!sim) sound(SND_BOING); }
+      else if (!r.air2 && r.y > 0.01f) { r.vy = JUMP_VY2; r.air2 = 1; if (!sim) sound(SND_BOUNCE); }
     }
-    if (r.y > 0 || r.vy > 0) { r.vy -= RUN_GRAV * dtw; r.y += r.vy * dtw; if (r.y <= 0) { r.y = 0; r.vy = 0; r.air2 = 0; } }
+    if (r.y > 0 || r.vy > 0) { r.vy -= JUMP_GRAV * dtw; r.y += r.vy * dtw; if (r.y <= 0) { r.y = 0; r.vy = 0; r.air2 = 0; } }
     r.next -= speed * dtw;
     if (!sim && r.next <= 0) {
       for (int i = 0; i < 6; i++) if (!r.ob[i].on) {
@@ -1324,7 +1326,7 @@ void Game::runStep(float dtReal, bool press, bool sim) {
         // out it sits (below).
         if (r.nextP <= 0) r.nextP = 2 + (int)(pet.rnd() % 8);
         if (r.t > 3 && r.boost <= 0 && ++r.sinceP >= r.nextP) { kind = 6; r.sinceP = 0; r.nextP = 2 + (int)(pet.rnd() % 8); }
-        if (!r.wallDone && r.dist / RUN_DOTS_PER_M > 120) {   // the 4th heart needs a tall wall: if none is on the way, send one
+        if (!r.wallDone && r.dist / JUMP_DOTS_PER_M > 120) {   // the 4th heart needs a tall wall: if none is on the way, send one
           bool wallComing = false;
           for (int k = 0; k < 6; k++) if (r.ob[k].on && r.ob[k].kind == 5) wallComing = true;
           if (!wallComing) kind = 5;
@@ -1358,44 +1360,44 @@ void Game::runStep(float dtReal, bool press, bool sim) {
       if (!o.on) continue;
       o.x -= speed * dtw;
       if (o.x + o.w < 0) { o.on = false; continue; }
-      const bool over = o.x < RUN_FX + w - 3 && o.x + o.w > RUN_FX + 2;
+      const bool over = o.x < JUMP_FX + w - 3 && o.x + o.w > JUMP_FX + 2;
       bool hit = false;
       if (o.kind == 5) {   // a tall wall cleared with a double jump
         if (over && r.air2) o.dj = 1;
-        if (!over && o.dj && o.x + o.w <= RUN_FX + 2) r.wallDone = 1;
+        if (!over && o.dj && o.x + o.w <= JUMP_FX + 2) r.wallDone = 1;
       }
       if (o.kind == 6) {
-        if (over && r.y + h - 1 >= o.by && r.y < o.by + o.h) { o.on = false; r.boost = RUN_BOOST_SECS; if (!sim) sound(SND_WHOOSH); }
+        if (over && r.y + h - 1 >= o.by && r.y < o.by + o.h) { o.on = false; r.boost = JUMP_BOOST_SECS; if (!sim) sound(SND_WHOOSH); }
         continue;
       }
       if (o.kind == 3) {
-        const float mx = RUN_FX + w * 0.5f;
+        const float mx = JUMP_FX + w * 0.5f;
         if (r.y <= 0.01f && mx > o.x + 1 && mx < o.x + o.w - 1) { hit = true; r.cause = 1; }
       } else if (over && r.boost <= 0) {
         hit = o.kind == 4 ? (r.y + h - 1 > o.by) : (r.y < o.h - 1);
         r.cause = 0;
       }
       if (hit) {
-        r.phase = 2; r.score = r.dist / RUN_DOTS_PER_M; r.t = 0; r.hitX = (int)o.x; if (r.cause == 0) o.on = false; else r.vy = 0;
+        r.phase = 2; r.score = r.dist / JUMP_DOTS_PER_M; r.t = 0; r.hitX = (int)o.x; if (r.cause == 0) o.on = false; else r.vy = 0;
         if (!sim) {
           sound(SND_GRUMBLE);
-          gameDone(*this, runHearts(r.score, r.wallDone), r.score, runBest_);
+          gameDone(*this, jumpHearts(r.score, r.wallDone), r.score, runBest_);
         }
         break;
       }
     }
   } else if (r.phase == 2) {
-    if (r.cause == 1) { r.vy -= RUN_GRAV * dtReal; r.y += r.vy * dtReal; }   // down the hole
+    if (r.cause == 1) { r.vy -= JUMP_GRAV * dtReal; r.y += r.vy * dtReal; }   // down the hole
   }
 }
 
-void Game::screenRun() {
+void Game::screenJump() {
   const int sp = gameSprite();
   const int FLOOR = GFLOOR;   // (the tall game LCD's bottom row)
-  const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h, fx = RUN_FX;
-  Run& r = rn_;
+  const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h, fx = JUMP_FX;
+  Jump& r = jp_;
   char b[16];
-  if (r.phase == 0) { memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.card = RUN_CARD_SECS; }
+  if (r.phase == 0) { memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.card = JUMP_CARD_SECS; }
   if (r.card > 0) {   // the card: how to play, before anything comes at them (a tap starts the run, or it starts by itself)
     m_.smallCenter(GOY + 1, "TAP = JUMP");
     for (int x = 2; x < MW - 2; x += 2) m_.set(x, GOY + 8, SH_MID);
@@ -1403,7 +1405,7 @@ void Game::screenRun() {
     m_.smallCenter(GOY + 17, "= DOUBLE");
     m_.smallCenter(GOY + 23, "JUMP");
     r.card -= dt;
-    if (in.tap && !onBack() && r.card < RUN_CARD_SECS - 0.3f) { r.card = 0; sound(SND_TAP); }
+    if (in.tap && !onBack() && r.card < JUMP_CARD_SECS - 0.3f) { r.card = 0; sound(SND_TAP); }
     return;
   }
   // a couple of clouds drifting by in the bigger sky (slower than the ground, so they read as far away)
@@ -1412,7 +1414,7 @@ void Game::screenRun() {
     for (int k = 0; k < 7; k++) m_.set(cx0 + k, cy0, SH_MID);
     for (int k = 1; k < 5; k++) m_.set(cx0 + k, cy0 - 1, SH_MID);
   }
-  runStep(dt, in.pressed && !onBack(), false);
+  jumpStep(dt, in.pressed && !onBack(), false);
   const bool boosted = r.boost > 0;
   // the ground, scrolling, with holes cut out of it
   const int off = (int)r.dist;
@@ -1423,7 +1425,7 @@ void Game::screenRun() {
   }
   if (r.phase == 1) {
     const bool blink = boosted && ((int)(r.t * 14) & 1);
-    if (!blink) drawRunFella(fx, cy - (int)lroundf(r.y), 0, r.y <= 0 && ((int)(r.t * 10) & 1));
+    if (!blink) drawJumpFella(fx, cy - (int)lroundf(r.y), 0, r.y <= 0 && ((int)(r.t * 10) & 1));
     if (boosted) for (int k = 0; k < 3; k++) { const int ly = cy + 2 + k * 3, lx = fx - 2 - (int)(r.dist * 2 + k * 5) % 5; m_.set(lx, ly - (int)lroundf(r.y), SH_MID); m_.set(lx - 1, ly - (int)lroundf(r.y), SH_MID); }
     for (int i = 0; i < 6; i++) {
       const auto& o = r.ob[i];
@@ -1452,21 +1454,21 @@ void Game::screenRun() {
           if (o.kind == 5) for (int k = 2; k < o.h; k += 3) m_.set(ox + 1, oy + k, 0);      // a pillar
       }
     }
-    snprintf(b, sizeof b, "%d", (int)(r.dist / RUN_DOTS_PER_M));
+    snprintf(b, sizeof b, "%d", (int)(r.dist / JUMP_DOTS_PER_M));
     m_.small(MW - Matrix::smallWidth(b), 0, b, SH_MID);
-    if (boosted) { const int n = (int)(r.boost / RUN_BOOST_SECS * 14.0f + 0.9f); for (int k = 0; k < n; k++) m_.set(1 + k, 0, SH_INK); }
+    if (boosted) { const int n = (int)(r.boost / JUMP_BOOST_SECS * 14.0f + 0.9f); for (int k = 0; k < n; k++) m_.set(1 + k, 0, SH_INK); }
     return;
   }
   if (r.phase == 2) {
-    drawRunFella(fx, cy - (int)lroundf(r.y), 1, false);
+    drawJumpFella(fx, cy - (int)lroundf(r.y), 1, false);
     if (r.cause != 1) m_.sprite(clampInt(fx + w - 2, 0, MW - 3), clampInt(cy - 3, 0, GAME_MH), SPR_ANGRY);   // (a hole has no culprit)
-    if (r.t > 1.0f) { r.phase = 3; r.t = 0; sound(runHearts(r.score, r.wallDone) >= 3 ? SND_WIN : SND_LOSE); }
+    if (r.t > 1.0f) { r.phase = 3; r.t = 0; sound(jumpHearts(r.score, r.wallDone) >= 3 ? SND_WIN : SND_LOSE); }
     return;
   }
   m_.clear();
   snprintf(b, sizeof b, "%dM", (int)r.score);
   m_.textCenter(GOY, b);
-  const int hs = runHearts(r.score, r.wallDone);
+  const int hs = jumpHearts(r.score, r.wallDone);
   m_.hearts(GOY + 9, hs);
   m_.smallCenter(GOY + 17, resultWord(hs));
   snprintf(b, sizeof b, "BEST %d", (int)runBest_);
@@ -2030,7 +2032,7 @@ void Game::debugAct(int which) {
     case 6: meterPage_ = 0; setScreen(S_METER); break;
     case 7: setFrom_ = S_MAIN; setPage_ = 0; setScreen(S_SETTINGS); break;
     case 8: if (pet.d.age < DROP_AGE) squeezeOut(); break;   // squeeze the dropper
-    case 11: memset(&rn_, 0, sizeof rn_); setScreen(S_RUN); break;
+    case 11: memset(&jp_, 0, sizeof jp_); setScreen(S_JUMP); break;
     case 12: memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); break;
     case 13: startPop(); break;
     case 14: startYeet(); break;

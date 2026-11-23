@@ -42,7 +42,7 @@ inline void set(D x, D y, int v) {
 }
 
 // ---- sprites: the game's, plus a few props only the routines use
-enum { X_FORK = 200, X_KNIFE, X_BONE, X_SPIKY_HEAD, X_SPIKY_HEADO, X_SPIKY_BODY };
+enum { X_FORK = 200, X_KNIFE, X_BONE, X_SPIKY_HEAD, X_SPIKY_BODY, X_SPIKY_BODYH };
 const char* const FORK_[] = {"X.X.X", "XXXXX", "..X..", "..X..", "..X.."};
 const char* const KNIFE_[] = {".XX", ".XX", ".X.", ".X.", ".X."};
 const char* const BONE_[] = {".X.X.", "XXXXX", ".X.X."};
@@ -53,8 +53,8 @@ Spr sp(int id) {
     case X_KNIFE: return {3, 5, nullptr, KNIFE_};
     case X_BONE: return {5, 3, nullptr, BONE_};
     case X_SPIKY_HEAD: { const Sprite& s = SPRITES[SPR_AD_DANGO]; return {s.w, 6, s.px, nullptr}; }
-    case X_SPIKY_HEADO: { const Sprite& s = SPRITES[SPR_AD_DANGO_EAT]; return {s.w, 6, s.px, nullptr}; }
     case X_SPIKY_BODY: { const Sprite& s = SPRITES[SPR_AD_DANGO]; return {s.w, s.h - 6, s.px + 6 * s.w, nullptr}; }
+    case X_SPIKY_BODYH: { const Sprite& s = SPRITES[SPR_AD_DANGO_EAT]; return {s.w, s.h - 6, s.px + 6 * s.w, nullptr}; }   // (happy eyes)
     default: { const Sprite& s = SPRITES[id]; return {s.w, s.h, s.px, nullptr}; }
   }
 }
@@ -758,46 +758,61 @@ void mallow(D t) {
   if (t > 6.0 && fl(t * 5) % 2 == 0) spark(cx + 8, 16);
 }
 
-// SPIKYBOI: his head boings across on a spring, chomps, twangs back; his belly balloons, then a burp.
+// SPIKYBOI: a cactus in a pot. The cactus (no face: it never changes) boings out on its spring and spears the fish
+// on its side spikes, reels it back and dunks it into the pot (the fish goes in first, then the cactus settles back
+// on top). The pot is his mouth: it bounces while he chews, his eyes go happy, then a burp.
 void spiky(D t) {
-  const D x0 = 4, fcx = 31;
-  if (t < 0.4) food(fcx, dropY(t, 0, 0.4, 23), 0);
-  const int st = t < 1.6 ? 0 : t < 2.0 ? 1 : t < 2.4 ? 2 : 3;
-  if (t >= 0.4 && st < 3) food(fcx, 23, st);
-  D bw = 13, bh = 7;
-  if (t >= 0.4 && t < 0.8) bh = 6;
-  if (t >= 3.6 && t < 5.0) { const D k = ez(pr(t, 3.6, 4.4)); bw = jr(13 + k * 5 + sin(t * 20) * 0.6 * k); bh = jr(7 + k * 2); }
-  if (t >= 5.0 && t < 5.3) { const D k = pr(t, 5.0, 5.3); bw = jr(18 - k * 5); bh = jr(9 - k * 2); }
+  const D x0 = 4, fcx = 31, fy = 23;
+  const D headW = 13;
+  // the pot: bounces a little while he chews (happy hops), and once more after the burp
+  D bw = 13, bh = 7, lift = 0;
+  if (t >= 0.4 && t < 0.8) bh = 6;   // a little crouch as he winds up
+  if (t >= 3.3 && t < 5.0) lift = hop(pr(t, 3.3, 5.0), 4, 1);
+  if (t >= 5.4) lift = hop(pr(t, 5.4, 6.4), 2, 1);
   const D bcx = x0 + 6.5;
-  floorWarp(X_SPIKY_BODY, bcx, bw, bh, 0);
-  const D btop = 28 - bh;
+  const bool happy = t >= 2.9;
+  const bool squint = t >= 1.25 && t < 1.6;   // concentrating on the throw
+  floorWarp(happy ? X_SPIKY_BODYH : X_SPIKY_BODY, bcx, bw, bh, lift, PO().S(squint));
+  const D btop = 28 - bh - lift;
   const D restX = x0, restY = btop - 6;
+  // the cactus: out to the fish (its right-hand spikes go into the fish's side), back, up over the pot, down in
+  const D sx = fcx - 4.5 - 11, sy = fy + 1 - 4;     // speared: the spikes of row 4 (cols 11-12) in the fish's side
+  const D upY = restY - 8;                          // held up over the pot, the fish hanging under it
   D hx = restX, hy = restY;
-  const D fx = fcx - 6.5, fy = 17;
-  if (t >= 0.4 && t < 0.8) { /* at rest */ }
-  else if (t >= 0.8 && t < 1.4) { const D k = ez(pr(t, 0.8, 1.4)); hx = lerp(restX, fx, k); hy = lerp(restY, fy, k) - sin(k * PI) * 7; }
-  else if (t >= 1.4 && t < 2.6) { hx = fx; hy = fy + (md(t - 1.4, 0.4) < 0.2 ? 1 : 0); }
-  else if (t >= 2.6 && t < 3.6) {
-    const D k = pr(t, 2.6, 2.95); hx = lerp(fx, restX, ez(k)); const D base_ = lerp(fy, restY, ez(k));
-    hy = base_ - (t > 2.95 ? jr(6 * exp(-(t - 2.95) * 6) * cos((t - 2.95) * 18)) : sin(k * PI) * 4);
-  }
-  else hy = restY - (t >= 5.0 && t < 5.25 ? 2 : 0);
+  int fishMode = 0;   // 0 on the floor, 1 on the spikes (beside), 2 hanging under the cactus, 3 gone into the pot
+  D fishK = 0;
+  if (t >= 0.8 && t < 1.3) { const D k = ez(pr(t, 0.8, 1.3)); hx = lerp(restX, sx, k); hy = lerp(restY, sy, k) - sin(k * PI) * 7; }
+  else if (t >= 1.3 && t < 1.6) { hx = sx + (md(t - 1.3, 0.1) < 0.05 ? 1 : 0); hy = sy; fishMode = 1; }   // thunk: speared, a judder
+  else if (t >= 1.6 && t < 2.3) { const D k = ez(pr(t, 1.6, 2.3)); hx = lerp(sx, restX, k); hy = lerp(sy, upY, k) - sin(k * PI) * 3; fishMode = 1; fishK = pr(t, 1.9, 2.3); }
+  else if (t >= 2.3 && t < 2.9) { const D k = ez(pr(t, 2.3, 2.9)); hy = lerp(upY, restY, k); fishMode = 2; }   // down: the fish into the pot first
+  else if (t >= 2.9 && t < 3.3) { hy = restY - jr(2 * exp(-(t - 2.9) * 7) * cos((t - 2.9) * 18)); fishMode = 3; }
+  else if (t >= 2.9) { hy = restY - (t >= 5.0 && t < 5.25 ? 2 : 0); fishMode = 3; }
   hx = jr(hx); hy = jr(hy);
-  const D ax = bcx, ay = btop, bx = hx + 6.5, by = hy + 5;
+  // the spring between pot and cactus
+  const D ax = bcx, ay = btop, bx = hx + headW / 2, by = hy + 5;
   const D n = jr(hypot(bx - ax, by - ay));
   if (n > 2) for (D i = 0; i <= n; i++) {
     const D k = i / n, px = lerp(ax, bx, k), py = lerp(ay, by, k), nx = -(by - ay) / n, ny = (bx - ax) / n;
     const long ii = (long)i; const D z = (ii % 3 == 1 ? 1 : ii % 3 == 2 ? -1 : 0);
-    set(jr(px + nx * z), jr(py + ny * z), 3);
+    set(jr(px + nx * z), jr(py + ny * z), 2);
   }
-  const bool chomp = t >= 1.4 && t < 2.6 && md(t - 1.4, 0.4) < 0.2;
-  const bool open = (t >= 1.25 && t < 1.4) || chomp || (t >= 5.0 && t < 5.4);
-  put(open ? X_SPIKY_HEADO : X_SPIKY_HEAD, hx, hy, PO().S(t >= 5.4 && t < 6.2));
-  if (chomp) { set(fcx + 5 + jr(rnd(fl(t * 10)) * 2), 21, 3); set(fcx - 6, 22 - jr(rnd(fl(t * 10) + 3) * 2), 3); }
-  if (t >= 2.95 && t < 3.6) { const D k = pr(t, 2.95, 3.6); disc(jr(bcx), jr(lerp(restY + 4, 24, k)), 1, 2); }
-  if (t >= 3.6 && t < 5.0) disc(jr(bcx), 24, jr(1 + ez(pr(t, 3.6, 4.4))), 2);
-  if (t >= 5.0 && t < 5.6) { const D k = pr(t, 5.0, 5.6); ring(jr(restX + 14 + k * 4), jr(restY + 2 - k * 6), 1, 3); }
-  if (t > 5.8 && fl(t * 5) % 2 == 0) spark(x0 + 15, restY);
+  // the fish
+  const FDs F = FD();
+  if (t < 0.4) food(fcx, dropY(t, 0, 0.4, fy), 0);
+  else if (fishMode == 0) food(fcx, fy, 0);
+  else if (fishMode == 1) {   // on the spikes: beside the cactus, swinging round under it on the way back
+    const D ox = lerp(11 + F.w / 2 - 1, headW / 2, fishK), oy = lerp(2, 6, fishK);
+    food(hx + ox, hy + oy, 0);
+  } else if (fishMode == 2) {   // hanging under the cactus, going down into the pot: only what's above the rim shows
+    const D fyy = hy + 6, rows = btop - fyy;
+    if (rows > 0) food(bcx, fyy, 0, PO().R(0, (int)rows - 1));
+  }
+  put(X_SPIKY_HEAD, hx, hy);
+  if (t >= 1.3 && t < 1.5 && fl(t * 20) % 2 == 0) { set(fcx - F.w / 2 - 1, fy - 1, 2); set(fcx + F.w / 2 + 1, fy + 1, 2); }   // thunk
+  if (t >= 2.6 && t < 2.9 && fl(t * 10) % 2 == 0) { set(bcx - 3, btop - 1, 2); set(bcx + 3, btop - 2, 2); }       // splosh into the pot
+  if (t >= 3.3 && t < 5.0 && fl(t * 5) % 2 == 0) set(bcx + bw / 2 + 1, 27 - bh / 2, 2);                          // munch
+  if (t >= 5.0 && t < 5.6) { const D k = pr(t, 5.0, 5.6); ring(jr(bcx + 8 + k * 4), jr(btop - 1 - k * 6), 1, 3); }  // burp (out of the pot)
+  if (t > 5.8 && fl(t * 5) % 2 == 0) spark(bcx + 9, btop - 4);
 }
 
 // BLOBBERT: absorbs it... ah... ah... CHOO! Sneezes it across the room, charges, absorbs it properly. Wobbly.
@@ -1129,7 +1144,7 @@ constexpr Entry TABLE[] = {   // in Routine enum order
   {bun, 6.4f, {1.9f, 3.4f, 4.0f, 4.6f}, 4},
   {slosh, 6.8f, {1.5f, 2.0f, 2.5f, 4.75f}, 4},
   {mallow, 6.6f, {2.4f, 3.1f, 3.8f}, 3},
-  {spiky, 6.4f, {1.4f, 1.8f, 2.2f, 5.0f}, 4},
+  {spiky, 6.4f, {1.3f, 3.5f, 3.9f, 4.3f}, 4},
   {blobbert, 6.8f, {1.2f, 2.6f, 4.6f, 5.0f}, 4},
   {mochi, 5.8f, {2.6f, 3.0f, 3.5f, 4.0f}, 4},
   {cheeks, 6.2f, {1.6f, 2.2f, 2.8f, 4.2f}, 4},

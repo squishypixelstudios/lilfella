@@ -1,4 +1,4 @@
-// v0.10: tests and pictures for POP (the bubble shooter), the scrub that keeps its progress, RUN's card and
+// v0.10: tests and pictures for POP (the bubble shooter), the scrub that keeps its progress, JUMP's card and
 // power-ups, the icon touch fix, and the wiki's pictures.
 namespace lf {
 struct V010 {
@@ -233,7 +233,7 @@ struct V010 {
     P.sinceDrop = POP_DROP_EVERY - 1; P.cur = PK_BLACK; popShoot(g, p, -0.9f); step(g, p); shot(g, "pop_ceiling");
     popPlay(g, p); run(g, p, 0.5f); shot(g, "pop_over"); run(g, p, 2.0f); shot(g, "pop_result");
     g.debugAct(-1); run(g, p, 0.3f);
-    g.debugAct(11); run(g, p, 0.5f); shot(g, "run_card");
+    g.debugAct(11); run(g, p, 0.5f); shot(g, "jump_card");
     return 0;
   }
 
@@ -274,8 +274,8 @@ struct V010 {
       int seen[8], n = 0;
       seen[n++] = g.sv.volume;
       for (int i = 0; i < 6; i++) { tap(g, p, 92, SETTINGS_Y0 + 12); seen[n++] = g.sv.volume; }
-      check(seen[0] == 2, "a new save's volume is 2");
-      check(seen[1] == 1 && seen[2] == 0 && seen[3] == 5 && seen[4] == 4 && seen[5] == 3 && seen[6] == 2, "each tap on Sound is one step quieter: 2, 1, 0, then round to 5, 4, 3, 2");
+      check(seen[0] == 4, "a new save's volume is 4");
+      check(seen[1] == 3 && seen[2] == 2 && seen[3] == 1 && seen[4] == 0 && seen[5] == 5 && seen[6] == 4, "each tap on Sound is one step quieter: 4, 3, 2, 1, 0, then round to 5, 4");
       g.debugAct(-1); run(g, p, 0.3f);
     }
     {   // the scrub keeps its progress
@@ -337,25 +337,25 @@ struct V010 {
       g.debugAct(-1); run(g, p, 0.3f);
       d.age = TEEN_END + 60; d.pad0[0] = 37; g.lastForm_ = g.form();
     }
-    {   // RUN: the card, and power-ups that move about
+    {   // JUMP: the card, and power-ups that move about
       g.debugAct(11); run(g, p, 0.3f);
-      check(g.scr == S_RUN && g.rn_.card > 0 && g.rn_.dist == 0, "RUN opens on its how-to card (nothing moves yet)");
+      check(g.scr == S_JUMP && g.jp_.card > 0 && g.jp_.dist == 0, "JUMP opens on its how-to card (nothing moves yet)");
       check(lit(g, 0, 0, MW, MH) > 120, "...with the words on it (tap = jump, tap in air = double jump)");
       tapDot(g, p, 20, 14);
-      check(g.rn_.card <= 0 && g.rn_.phase == 1 && g.rn_.y <= 0.01f, "a tap puts the card away (and isn't a jump)");
-      run(g, p, 0.5f); check(g.rn_.dist > 0, "then the run starts");
-      g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, RUN_CARD_SECS + 0.3f);
-      check(g.rn_.card <= 0 && g.rn_.dist > 0, "left alone, the card goes by itself");
+      check(g.jp_.card <= 0 && g.jp_.phase == 1 && g.jp_.y <= 0.01f, "a tap puts the card away (and isn't a jump)");
+      run(g, p, 0.5f); check(g.jp_.dist > 0, "then the run starts");
+      g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, JUMP_CARD_SECS + 0.3f);
+      check(g.jp_.card <= 0 && g.jp_.dist > 0, "left alone, the card goes by itself");
       g.debugAct(-1); run(g, p, 0.3f);
       // 40 runs of 40 s each (bumping into things doesn't stop these): where and when the power-ups turn up
       int heights[32] = {0}, n = 0, firstMin = 9999, firstMax = 0, xs[16] = {0}; bool reach = true;
       const int h = spriteH(g.gameSprite());
       for (int s = 0; s < 40; s++) {
         g.pet.rng = 1234567u * (s + 1) + 1; 
-        Game::Run& r = g.rn_; memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.wallDone = 1;   // (nobody jumps here: without this every later thing would be the wall the 4th heart needs)
+        Game::Jump& r = g.jp_; memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.wallDone = 1;   // (nobody jumps here: without this every later thing would be the wall the 4th heart needs)
         bool was[6] = {false}; int first = -1;
         for (int f = 0; f < 30 * 40; f++) {
-          g.runStep(1.0f / 30, false, false);
+          g.jumpStep(1.0f / 30, false, false);
           if (r.phase != 1) { r.phase = 1; r.y = 0; r.vy = 0; r.t = (f + 1) / 30.0f; }
           r.boost = 0;
           for (int k = 0; k < 6; k++) {
@@ -375,10 +375,10 @@ struct V010 {
       for (int i = 0; i < 32; i++) if (heights[i]) { kinds++; if (i <= 1) low += heights[i]; else if (i <= h + 3) mid += heights[i]; else high += heights[i]; }
       for (int i = 0; i < 16; i++) if (xs[i]) xk++;
       printf("  power-ups in 40 runs: %d (on the ground %d, a jump up %d, high up %d), %d different heights, %d different distances out; the first came between %.1f and %.1f s\n", n, low, mid, high, kinds, xk, firstMin / 30.0, firstMax / 30.0);
-      check(n >= 80 && low > 0 && mid > 0 && high > 0 && kinds >= 5, "RUN: power-ups come at every height: on the ground, a jump up, high up");
-      check(xk >= 8, "RUN: ...and at different distances out");
-      check(firstMax - firstMin > 30 * 8, "RUN: the first one comes early in some runs, late in others");
-      check(reach, "RUN: every one is on the screen and within a jump's reach");
+      check(n >= 80 && low > 0 && mid > 0 && high > 0 && kinds >= 5, "JUMP: power-ups come at every height: on the ground, a jump up, high up");
+      check(xk >= 8, "JUMP: ...and at different distances out");
+      check(firstMax - firstMin > 30 * 8, "JUMP: the first one comes early in some runs, late in others");
+      check(reach, "JUMP: every one is on the screen and within a jump's reach");
       g.debugAct(-1); run(g, p, 0.3f);
     }
     {   // the look picker: no row of dots under the looks

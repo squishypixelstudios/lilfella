@@ -206,6 +206,17 @@ constexpr int YOY = (GAME_MH - MH) / 2;      // the how-to card and the result (
 inline float seatX(int w) { return w * 0.5f + 9.5f; }   // where the fella sits in the sling (its middle): room behind to pull all the way back...
 // ...and how high: room below to pull all the way down, whatever their size
 inline float seatY(int h) { const float a = GY - 10.0f, b = GY - h * 0.5f - 9.5f; return a < b ? a : b; }
+// SpikyBoi is his own launcher: his bottom half stands at the sling's spot and fires his head off on its spring (the
+// spring from his eating). Only the head flies, so only the head can be hit: smaller than anyone else's at his stage.
+// Touch him and the spring lifts the cactus well up over the pot, so there's room to aim high. The spring never lets
+// go, but the pot stays where it was (it scrolls off the screen, the spring trailing off the edge) until the cactus
+// is down and slowing; then the pot slides in after it, and the cactus twangs back on when it stops.
+constexpr int SPIKY_HEAD = 6;              // the cactus: the top 6 rows of his sprite (as in his eating, eatfx.cpp)
+constexpr float SPIKY_RAISE = 9.0f;        // how high the spring holds it while aiming
+constexpr float SPIKY_CATCHUP = 14.0f;     // the pot comes in once the cactus is on the ground and slower than this (dots/s)
+inline bool spikyYeet(Form f) { return f == F_AD_DANGO; }
+// where the flier rests before the launch: SpikyBoi's head sits on his body, everyone else in the sling
+inline float restY(bool spiky, int h) { return spiky ? GY - (h - SPIKY_HEAD) - SPIKY_HEAD * 0.5f : seatY(h); }
 constexpr float DOTS_PER_M = 2.0f;
 constexpr float YEET_DRAG = 0.4f;          // dots the band stretches per dot the finger moves
 struct YeetPhys { float k, g, drag, rest, fric; bool heavy; };
@@ -240,7 +251,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_FLAT, TR_GOO, LD_PUDDLE, "SPLOOSH"},      // F_AD_PUDDLE: Puddle
   {FL_WOBBLE, TR_BUBBLE, LD_HOP, "WIBBLE"},     // F_AD_JELLY: Jelly
   {FL_FLAIL, TR_LEAF, LD_FACE, "SPROING"},      // F_TN_SPROUT: Sprout: leaves everywhere
-  {FL_SPIN, TR_LINES, LD_SPINOUT, "SPIKE!"},    // F_AD_DANGO: SpikyBoi
+  {FL_STIFF, TR_LINES, LD_HOP, "BOING!"},       // F_AD_DANGO: SpikyBoi (drawn his own way: his head on its spring)
   {FL_PUFF, TR_PUFF, LD_SPLAT, "POOF!"},        // F_AD_PUFF: Puff
   {FL_WOBBLE, TR_GOO, LD_PUDDLE, "SLOSH!"},     // F_TN_SLOSH: Slosh
   {FL_WOBBLE, TR_STAR, LD_DIZZY, "WOBBLE"},     // F_TN_WOBBLES: Wobbles
@@ -273,7 +284,8 @@ void line(Matrix& m, int x0, int y0, int x1, int y1, uint8_t sh) {
 
 void Game::startYeet() {
   memset(&yt_, 0, sizeof yt_);
-  yt_.x = seatX(spriteW(gameSprite())); yt_.y = seatY(spriteH(gameSprite())); yt_.nextOb = 46.0f;   // (the first thing is just past the edge of the screen)
+  yt_.x = seatX(spriteW(gameSprite())); yt_.y = restY(spikyYeet(form()), spriteH(gameSprite())); yt_.nextOb = 46.0f;   // (the first thing is just past the edge of the screen)
+  yt_.bodyX = yt_.x;
   yt_.lastHit = -1; yt_.gyScr = -1;   // (nothing drawn yet)
   selIcon_ = IC_PLAY;
   setScreen(S_YEET);
@@ -286,8 +298,9 @@ void Game::yeetLaunch(float pullX, float pullY) {
   if (len > YEET_PULL) { pullX *= YEET_PULL / len; pullY *= YEET_PULL / len; }
   if (pullX > 0) pullX = 0;   // (the band only pulls back)
   const int id = gameSprite();
-  const float sy = seatY(spriteH(id));
-  if (sy + pullY + spriteH(id) * 0.5f > GY) pullY = GY - spriteH(id) * 0.5f - sy;   // (not down through the ground)
+  const bool spk = spikyYeet(form());
+  const float sy = restY(spk, spriteH(id)) - (spk ? Y.raise : 0.0f), hh = spk ? SPIKY_HEAD : spriteH(id);
+  if (sy + pullY + hh * 0.5f > GY) pullY = GY - hh * 0.5f - sy;   // (not down through the ground)
   Y.x = seatX(spriteW(id)) + pullX; Y.y = sy + pullY;
   Y.vx = -pullX * P.k; Y.vy = -pullY * P.k;
   Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false;
@@ -346,7 +359,8 @@ void Game::yeetStep(float dtReal) {
   const int stage = stageOfForm(form());
   const YeetPhys& P = PHYS[stage];
   const int id = gameSprite();
-  const int sw = spriteW(id), sh = spriteH(id);
+  const bool spk = spikyYeet(form());
+  const int sw = spriteW(id), sh = spk ? SPIKY_HEAD : spriteH(id);   // (SpikyBoi: only his head flies)
   // more things out past the edge of the screen
   while (Y.nextOb < Y.camX + 90.0f) {
     int slot = -1;
@@ -458,6 +472,13 @@ void Game::yeetStep(float dtReal) {
       if (fabsf(Y.vx) <= dec) Y.vx = 0; else Y.vx -= Y.vx > 0 ? dec : -dec;
     }
   }
+  // SpikyBoi's pot: left behind (off the screen) until the cactus is down and slowing, then it slides in after it
+  if (spk && Y.onGround && fabsf(Y.vx) < SPIKY_CATCHUP) {
+    if (Y.bodyX < Y.camX - sw) Y.bodyX = Y.camX - sw;   // (just off the left edge: it comes in from there)
+    const float target = Y.x - (Y.vx >= 0 ? sw + 2.0f : -(sw + 2.0f));
+    const float step = 45.0f * dtReal;
+    if (fabsf(target - Y.bodyX) <= step) Y.bodyX = target; else Y.bodyX += target > Y.bodyX ? step : -step;
+  }
   // spinning: how fast depends on how fast they're going (rolling looks turn with the ground)
   const Style& st = STYLE[form() < F_COUNT ? form() : 0];
   const float speed = sqrtf(Y.vx * Y.vx + Y.vy * Y.vy);
@@ -523,7 +544,13 @@ void Game::screenYeet() {
     return;
   }
   const int id = gameSprite();
-  const int sw = spriteW(id), sh = spriteH(id);
+  const bool spk = spikyYeet(f);
+  const int fullH = spriteH(id), sw = spriteW(id), sh = spk ? SPIKY_HEAD : fullH;   // (sh: the part that flies)
+  if (spk && Y.phase == 1) {   // touched: the spring lifts the cactus up over the pot (and lets it down if you let go)
+    const float want = Y.aiming ? SPIKY_RAISE : 0.0f;
+    Y.raise += (want - Y.raise) * clampFloat(dt * 12.0f, 0, 1);
+  }
+  const float rY = restY(spk, fullH) - (spk ? Y.raise : 0.0f);
   int dx, dy;
   if (Y.phase == 1) {   // aiming: press anywhere and drag back
     Y.t += dt;
@@ -533,7 +560,7 @@ void Game::screenYeet() {
       if (pxv > 0) pxv = 0;
       const float len = sqrtf(pxv * pxv + pyv * pyv);
       if (len > YEET_PULL) { pxv *= YEET_PULL / len; pyv *= YEET_PULL / len; }
-      if (seatY(sh) + pyv + sh * 0.5f > GY) pyv = GY - sh * 0.5f - seatY(sh);   // (not down through the ground)
+      if (rY + pyv + sh * 0.5f > GY) pyv = GY - sh * 0.5f - rY;   // (not down through the ground)
       if ((int)(sqrtf(pxv * pxv + pyv * pyv) / 3.0f) != (int)(sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) / 3.0f)) sound(SND_STRETCH);   // the band creaks as it gives
       Y.pullX = pxv; Y.pullY = pyv;
     }
@@ -571,8 +598,10 @@ void Game::screenYeet() {
   }
   // the sling
   const int slx = SXo(seatX(sw) - 2), sly = SYo(seatY(sh) + sh * 0.5f - 3);   // (the prongs cup their bottom)
-  m_.sprite(slx, sly, SPR_Y_SLING);
-  for (int y = sly + spriteH(SPR_Y_SLING); y < gy; y++) m_.set(slx + 2, y, SH_INK);   // (a taller post for a bigger fella)
+  if (!spk) {   // (SpikyBoi brings his own)
+    m_.sprite(slx, sly, SPR_Y_SLING);
+    for (int y = sly + spriteH(SPR_Y_SLING); y < gy; y++) m_.set(slx + 2, y, SH_INK);   // (a taller post for a bigger fella)
+  }
   // things
   for (int i = 0; i < YEET_OBS; i++) {
     const YeetOb& o = Y.ob[i];
@@ -620,7 +649,7 @@ void Game::screenYeet() {
   }
   // the fella
   float fx, fy;
-  if (Y.phase == 1) { fx = seatX(sw) + Y.pullX; fy = seatY(sh) + Y.pullY; }
+  if (Y.phase == 1) { fx = seatX(sw) + Y.pullX; fy = rY + Y.pullY; }
   else { fx = Y.x; fy = Y.y; }
   float sxs = 1, sys = 1;
   int rot = 0, mode = 0;
@@ -676,7 +705,42 @@ void Game::screenYeet() {
   const float RH = (float)(odd ? W2 : H2);   // drawn height, as drawYeetFella works it out
   if (Y.phase >= 2 && (Y.onGround || Y.phase == 3) && fy + (odd ? sw : sh) * 0.5f >= GY - 0.6f) fy = GY - RH * 0.5f - bob;
   if (fy + bob + RH * 0.5f > GY) fy = GY - RH * 0.5f - bob;
-  if (f == F_BB_BALLBOI) {   // the ball: spinning in flight (and in the sling as it's pulled), rolling to a stop on landing
+  if (spk) {   // SpikyBoi: his body on the ground, his head on its spring (as when he eats: eatfx.cpp spiky)
+    rot = 0; Y.rot = 0;
+    const Sprite& sp = SPRITES[id];
+    const int bh = fullH - SPIKY_HEAD;
+    if (Y.phase == 3) Y.bodyX += (fx - Y.bodyX) * clampFloat(dt * 8.0f, 0, 1);   // landed: his body catches up...
+    const int bx = (int)lroundf(Y.bodyX - cx0 - sw * 0.5f), by = gy - bh;
+    float hx = fx, hy = fy;
+    if (Y.phase == 3) {   // ...and the head twangs back down onto it, with a wobble
+      const float k = clampFloat(Y.landT / 0.45f, 0, 1), e = 1 - (1 - k) * (1 - k);
+      hx = fx + (Y.bodyX - fx) * e;
+      hy = fy + (restY(true, fullH) - fy) * e - (k >= 1 ? 3.0f * expf(-(Y.landT - 0.45f) * 6) * cosf((Y.landT - 0.45f) * 18) : 0.0f);
+    }
+    const int hxs = (int)lroundf(hx - cx0 - sw * 0.5f), hys = (int)lroundf(hy - cy0 - SPIKY_HEAD * 0.5f + bob);
+    const int byS = by;
+    // the body (the bottom rows of his sprite): squashes a dot while the spring is pulled hard
+    const bool squat = Y.phase == 1 && sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) > YEET_PULL * 0.6f;
+    for (int r = 0; r < bh; r++) for (int c = 0; c < sw; c++) {
+      const uint8_t p = sp.px[(SPIKY_HEAD + r) * sw + c];
+      if (!p || (squat && r == 0)) continue;
+      m_.set(bx + c, byS + r, p == 4 ? SH_MID : SH_INK);
+    }
+    // the spring: a zig-zag from the top of his body to the bottom of his head, however far apart they are
+    const float ax = bx + sw * 0.5f, ay = byS + (squat ? 1 : 0), ex = hxs + sw * 0.5f, ey = hys + SPIKY_HEAD - 1;
+    const float n = roundf(sqrtf((ex - ax) * (ex - ax) + (ey - ay) * (ey - ay)));
+    if (n > 1) for (int i = 0; i <= (int)n && i < 2000; i++) {   // (long: the pot can be far off the screen)
+      const float k = i / n, px = ax + (ex - ax) * k, py = ay + (ey - ay) * k, nx = -(ey - ay) / n, ny = (ex - ax) / n;
+      const float z = i % 3 == 1 ? 1.0f : i % 3 == 2 ? -1.0f : 0.0f;
+      m_.set((int)lroundf(px + nx * z), (int)lroundf(py + ny * z), SH_MID);
+    }
+    // the cactus (it has no face: it never changes)
+    for (int r = 0; r < SPIKY_HEAD; r++) for (int c = 0; c < sw; c++) {
+      const uint8_t p = sp.px[r * sw + (flip ? sw - 1 - c : c)];
+      if (p) m_.set(hxs + c, hys + r, p == 4 ? SH_MID : SH_INK);
+    }
+    Y.drawBot = byS + bh - 1; Y.gyScr = gy;
+  } else if (f == F_BB_BALLBOI) {   // the ball: spinning in flight (and in the sling as it's pulled), rolling to a stop on landing
     const int d = sw < sh ? sw : sh;
     const float R = d * 0.5f;
     float roll = Y.x / (R > 1 ? R : 1);
@@ -693,12 +757,14 @@ void Game::screenYeet() {
       if ((int)(Y.t * 5) & 1) m_.set(cxs, yb + 2, SH_INK);
     }
   }
-  Y.drawBot = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1; Y.gyScr = gy;   // (tests: the lowest row drawn, the ground's row)
+  if (!spk) { Y.drawBot = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1; Y.gyScr = gy; }   // (tests: the lowest row drawn, the ground's row)
   // the band, from the prongs to their back, while aiming (and the dotted line where they'll go)
   if (Y.phase == 1) {
-    const int bx = SXo(fx - sw * 0.35f), by = SYo(fy);
-    line(m_, slx, sly, bx, by, SH_MID);
-    line(m_, slx + 4, sly, bx, by, SH_MID);
+    if (!spk) {   // (SpikyBoi's spring is drawn with him)
+      const int bx = SXo(fx - sw * 0.35f), by = SYo(fy);
+      line(m_, slx, sly, bx, by, SH_MID);
+      line(m_, slx + 4, sly, bx, by, SH_MID);
+    }
     if (Y.aiming && sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) >= 2.0f) {
       const YeetPhys& P = PHYS[stageOfForm(f)];
       const float vx = -Y.pullX * P.k, vy = -Y.pullY * P.k;

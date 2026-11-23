@@ -25,6 +25,9 @@ static I2SClass i2s;
 static QueueHandle_t q = nullptr;
 static bool ready = false;
 static constexpr int SR = 16000;
+#ifndef LF_AUDIO_LOG
+#define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
+#endif
 
 struct Msg { uint8_t snd; uint8_t vol; };
 
@@ -38,6 +41,7 @@ static void audioTask(void*) {
   static int16_t buf[256 * 2];
   uint32_t quietBlocks = 0, serial = 0;
   bool paOn = false;
+  uint32_t offAt = 0, badSamples = 0;
   for (;;) {
     Msg m;
     bool any = false;
@@ -45,7 +49,7 @@ static void audioTask(void*) {
     // Nothing playing and the tail has run out: amp off, then sleep until the next sound is queued (no polling,
     // so a silent game costs the audio task nothing).
     const bool idle = !any && quietBlocks >= 20;
-    if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; }
+    if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; offAt = millis(); }
     TickType_t wait = idle ? portMAX_DELAY : 0;
     while (xQueueReceive(q, &m, wait) == pdTRUE) {
       wait = 0;
@@ -62,14 +66,21 @@ static void audioTask(void*) {
       if (!paOn) {   // the amp needs a moment to wake: feed it silence first so short sounds (taps) are not swallowed
         digitalWrite(PA_PIN, HIGH); paOn = true;
         static int16_t z[256 * 2];
-        for (int k = 0; k < 3; k++) i2s.write((uint8_t*)z, sizeof(z));
+        const bool longOff = millis() - offAt > 60000;   // after a long quiet spell it gets longer (~100 ms, not 48)
+        for (int k = 0; k < (longOff ? 6 : 3); k++) i2s.write((uint8_t*)z, sizeof(z));
       }
+      if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d\n", m.snd, m.vol);
       quietBlocks = 0;
     }
     if (!any && quietBlocks >= 20) continue;      // idle: block on the queue (above)
     for (int i = 0; i < 256; i++) {
       float s = 0;
-      for (auto& p : voice) if (!p.v.done()) s += p.v.next() * p.gain;
+      for (auto& p : voice) {
+        if (p.v.done()) continue;
+        const float x = p.v.next() * p.gain;
+        if (isfinite(x)) s += x;   // a voice gone bad (NaN/inf) is left out instead of silencing the whole mix
+        else badSamples++;
+      }
       if (s > 0.6f) s = 0.6f + (s - 0.6f) / (1.0f + (s - 0.6f) * 2.5f);          // soft knee: stacked sounds squash, never crack
       else if (s < -0.6f) s = -0.6f + (s + 0.6f) / (1.0f - (s + 0.6f) * 2.5f);
       int16_t o = (int16_t)(s * 30000);
@@ -77,6 +88,7 @@ static void audioTask(void*) {
       buf[2 * i + 1] = o;
     }
     if (!any) quietBlocks++;
+    if (badSamples) { Serial.printf("[audio] %u bad samples dropped\n", (unsigned)badSamples); badSamples = 0; }
     i2s.write((uint8_t*)buf, sizeof(buf));
   }
 }
@@ -109,7 +121,7 @@ void audioBegin() {
 }
 
 void audioPlay(lf::Sound s, uint8_t volume) {
-  if (!ready || volume == 0) return;
+  if (!ready || volume == 0) { if (LF_AUDIO_LOG) Serial.printf("[audio] skip %d (%s)\n", (int)s, ready ? "vol 0" : "not ready"); return; }
   Msg m = {(uint8_t)s, volume};
   if (xQueueSend(q, &m, 0) != pdTRUE) {   // never block the game; if full, drop the oldest so the newest still plays
     Msg old; xQueueReceive(q, &old, 0); xQueueSend(q, &m, 0);

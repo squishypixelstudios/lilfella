@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.3)
+# Lil Fella (v1.0.4)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.3-amoled216-merged.bin` | `lil-fella-v1.0.3-amoled18-merged.bin` | `lil-fella-v1.0.3-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.4-amoled216-merged.bin` | `lil-fella-v1.0.4-amoled18-merged.bin` | `lil-fella-v1.0.4-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -80,7 +80,7 @@ the serial monitor open, check these in order:
 | --- | --- |
 | **Feed** (fish + bowl) | serves a meal (refused when completely full). Lil Blob absorbs its food; every other look has its own eating routine. Big Blorbus eats too; their Play menu has ORBIT CATCH in place of MOVE (eat the planets, dodge the spiky ones; 3+ hearts earns a snack) |
 | **Light** (bulb) | a switch: tap to turn the light off or on. They sleep at bedtime (see below) and want the light off; Leave it on for more than 15% of their night's sleep and they wake up **sick**. Turning it off in the day just makes it dark (a tap on the LCD shows the time) |
-| **Play** (yarn) | four games. **MOVE**: things fall from the ceiling; slide your finger anywhere to move them (one hit ends it; 27-30 s is perfect). **RUN**: a side-scroller; tap to jump (and again in the air for a double jump: a card says so before the run starts). Power-ups turn up at a different height and distance every time. **YEET**: press anywhere and drag back to stretch the sling (a dotted line shows the way), let go: trampolines, springs, bumpers and gusts help, rocks, birds, clouds and mud don't; score in metres, best saved. **POP**: a bubble shooter after Puzzle Bobble: slide a finger to aim, let go to fire, match three of a kind (X, triangle, diamond, empty, black) to pop them; clear the field before the ceiling pushes it over the line. POP has the whole screen: the icons are put away, the LCD is taller, and BACK (top right) leaves ([how to play](docs/wiki/POP.md)). Each raises happiness by how well it went (up to 4 hearts) |
+| **Play** (yarn) | four games. **MOVE**: things fall from the ceiling; slide your finger anywhere to move them (one hit ends it; 27-30 s is perfect). **JUMP**: a side-scroller; tap to jump (and again in the air for a double jump: a card says so before the run starts). Power-ups turn up at a different height and distance every time. **YEET**: press anywhere and drag back to stretch the sling (a dotted line shows the way), let go: trampolines, springs, bumpers and gusts help, rocks, birds, clouds and mud don't; score in metres, best saved. **POP**: a bubble shooter after Puzzle Bobble: slide a finger to aim, let go to fire, match three of a kind (X, triangle, diamond, empty, black) to pop them; clear the field before the ceiling pushes it over the line. POP has the whole screen: the icons are put away, the LCD is taller, and BACK (top right) leaves ([how to play](docs/wiki/POP.md)). Each raises happiness by how well it went (up to 4 hearts) |
 | **Medicine** (hollow +, bottom row, second from the left) | one dose cures one sickness (they stack: "1 MORE" until the last). The dose works the moment you give it and the animation can't be cut short. Refused when they're not sick |
 | **Clean** (soap, top right) | scrub it: rub your finger back and forth over the long litter box and the floor mess. The poop nearest your finger wears away; every poop is a different shape and some are stuck-on (crusty, or with flies: up to twice the rubbing). Every poop they've done since the last clean is in there (up to 12 in the box, 4 on the floor), and each one is more to scrub: about 2 s for one, 15-30 s for a box left to fill up; you can't fail. Leave before it's clean and the scrubbing you've done is kept for when you come back |
 | **Meter** (scales, bottom left) | name, age and the battery charge (a percentage), HUNGRY, HAPPY, TRUST, then gifts, sicknesses and stage. Tap the LCD for the next page |

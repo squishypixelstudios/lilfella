@@ -142,7 +142,7 @@ void Game::begin() {
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
-  if (sv.volume > 5) sv.volume = 2;
+  if (sv.volume > 5) sv.volume = 4;
   if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 4;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
   showTouch = sv.eq[1] != 0;
@@ -318,7 +318,8 @@ bool Game::debugSetLook(Form f) {
     if ((st < 3) != (a == 0) || (st < 2) != (t == 0) || (st < 1) != (c == 0)) continue;   // (every stage up to this one picked, none after)
     d.age = ages[st]; d.pad0[0] = packLooks(c, t, a); evoSetChoice(4, st == 4 ? 1 : 0);
     if (form() != f) continue;
-    d.pad2 |= 0x40FF;   // lessons finished
+    d.pad2 |= 0x40FF | 0x2000;   // lessons finished, and the test nap already had (or it fires at once: a nap out of hours)
+    d.sick[3] |= SF_BUG_DONE;    // (so is the starter bug)
     tutWant_ = -1; newbornT_ = 0; lastForm_ = f;   // (no grow-up animation: they just are that look now)
     pet.sleeping = false; pet.nap = 0; d.exploring = 0;
     markSeen(f);
@@ -522,7 +523,7 @@ void Game::updateClock() {
 
 void Game::backHomeForSleep() {
   if (!sv.hasBlob) return;
-  if (scr == S_MENU || scr == S_METER || scr == S_DODGE || scr == S_RUN || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB || scr == S_LOCK || scr == S_SETTINGS || scr == S_CONFIRM) setScreen(S_MAIN);
+  if (scr == S_MENU || scr == S_METER || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB || scr == S_LOCK || scr == S_SETTINGS || scr == S_CONFIRM) setScreen(S_MAIN);
 }
 
 void Game::updatePower() {
@@ -540,7 +541,7 @@ void Game::updatePower() {
   uint8_t base = kLevels[(sv.brightness < 1 ? 1 : (sv.brightness > 5 ? 5 : sv.brightness)) - 1];
   const bool setup = scr == S_SETUP_CLOCK || scr == S_SETUP_NAME || scr == S_TITLE || scr == S_ENDING;
   // games keep the screen bright while they're played (an untouched game goes home after GAME_IDLE_SECS)
-  bool keepOn = setup || scr == S_DODGE || scr == S_RUN || scr == S_ORBIT || scr == S_EVOLVE || scr == S_YEET || scr == S_POP || scr == S_SCRUB;
+  bool keepOn = setup || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE || scr == S_YEET || scr == S_POP || scr == S_SCRUB;
   if (keepOn && !setup && idleSec > 300.0f) keepOn = false;   // (the picker)
   if (!keepOn && idleSec > 180.0f && offMs) {   // untouched for 3 minutes: off (unless Auto off is Never; it stays dimmed)
     if (screenOn_) backHomeForSleep();
@@ -694,7 +695,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   if (in.down || in.released) wake();
   // a game left untouched: after GAME_IDLE_SECS it's put away (and the screen can rest)
   {
-    const bool game = scr == S_DODGE || scr == S_RUN || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB;
+    const bool game = scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB;
     if (!game || in.down || scr != gameScr_) gameIdle_ = 0;
     else if ((gameIdle_ += dt) >= GAME_IDLE_SECS) { gameIdle_ = 0; setScreen(S_MAIN); }
     gameScr_ = scr;
@@ -735,7 +736,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       case S_ANIM: screenAnim(); break;
       case S_METER: screenMeter(); break;
       case S_DODGE: screenDodge(); break;
-      case S_RUN: screenRun(); break;
+      case S_JUMP: screenJump(); break;
       case S_ORBIT: screenOrbit(); break;
       case S_EVOLVE: screenEvolve(); break;
       case S_POP: screenPop(); break;

@@ -135,15 +135,20 @@ static void titleSprite(Frame& f, int id, float cx, float by, float sx, float sy
     }
   }
 }
+// The title tune: one bar (2.5 s) at a time, so it stops within a bar when it is no longer asked for. It plays on the
+// title page and carries on over the name page that follows it.
+void Game::titleTune(float t) {
+  const int bar = (int)(t / 2.5f);
+  if (bar != titleBar_) { titleBar_ = bar; sound((Sound)(SND_TITLE1 + bar % 8)); }
+}
+
 
 void Game::pageTitle(Frame& f) {
   static const uint8_t fellas[10] = {SPR_AD_LOAF, SPR_AD_PUDDLE, SPR_AD_JELLY, SPR_AD_DANGO, SPR_AD_PUFF,
                                      SPR_AD_MARSHY, SPR_AD_BOOP, SPR_AD_FUBZ, SPR_AD_NIMBUS, SPR_AD_BALLBOI};
-  constexpr float BEAT = 0.625f, BAR = 2.5f;
+  constexpr float BEAT = 0.625f;   // (four to a bar of the tune: titleTune)
   const float t = scrT_;
-  // the tune: one bar at a time, so it stops within a bar when the page is left
-  const int bar = (int)(t / BAR);
-  if (bar != titleBar_) { titleBar_ = bar; sound((Sound)(SND_TITLE1 + bar % 8)); }
+  titleTune(t);
   // bubbles drifting up
   for (int i = 0; i < 7; i++) {
     const float y = 240 - wrapf(i * 37 + t * ((i & 1) ? 26 : 13), 260), x = 14 + i * 26 + 6 * sinf(2 * PI_F * t / 5 + i);
@@ -178,10 +183,14 @@ void Game::pageTitle(Frame& f) {
     titleSprite(f, fellas[i], x, 196 - 56 * p * (1 - p), 2 * (1 + 0.14f * sq), 2 * (1 - 0.14f * sq), SH_INK, false);
   }
   if (t > 2.5f && wrapf(t, BEAT * 2) < BEAT * 1.5f) f.textCenter(W / 2, 211, "TAP TO START", SH_MID);
-  if (in.tap) { sound(SND_MENU); setScreen(S_SETUP_NAME); }
+  if (in.tap) { sound(SND_MENU); tuneOn_ = true; tuneT_ = t; setScreen(S_SETUP_NAME); }   // (the tune plays on while the name is picked)
 }
 // ---------------------------------------------------------------------------------------------
 void Game::pageName(Frame& f) {
+  // the title tune plays while the name is picked: carried on from the title page, or started here (after an ending,
+  // a new blob from Settings, or a restart with no fella)
+  if (!tuneOn_) { tuneOn_ = true; tuneT_ = 0; titleBar_ = -1; }
+  tuneT_ += dt; titleTune(tuneT_);
   // type a name on the keyboard (up to 10 letters), or take a random one; then "Let's goo!"
   static const int MAXN = 10;
   int len = (int)strlen(nameBuf_);
@@ -209,6 +218,7 @@ void Game::pageName(Frame& f) {
   if (pageButton(f, 22, 168, 140, 28, "Let's goo!", any)) {
     while (len && nameBuf_[len - 1] == ' ') nameBuf_[--len] = 0;
     newPet();
+    tuneOn_ = false;   // the tune stops here (the bar that is playing rings out)
     setScreen(S_MAIN);
   }
 }
@@ -486,7 +496,7 @@ void Game::eraseAll() {
   sv.fallbackClock = clock;   // mode stays MODE_UNSET: a restart now also starts at the clock, like a new device
   pet.ended = false; pet.sleeping = false; pet.nap = 0; pet.sadAcc = 0;
   timeScale = 1; showTouch = false; setPage_ = 0; friendsPage_ = 0; journalSel_ = -1;
-  pottyPending_ = 0; tutWant_ = -1;
+  pottyPending_ = 0; tutWant_ = -1; tuneOn_ = false;
   pickName();
   autosave(true);
   DateTime d = fromEpoch(epoch);
