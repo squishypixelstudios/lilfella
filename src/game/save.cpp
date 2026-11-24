@@ -19,9 +19,11 @@ void saveDefaults(SaveData& s) {
   s.size = sizeof(SaveData);
   s.mode = MODE_UNSET;
   s.volume = 3;   // (0..5; the steps are in hal/audio.cpp)
-  s.brightness = 3;
+  s.brightness = 2;   // (the backlight is the biggest draw with the screen on)
   s.eq[2] = 3;              // Auto off: 30 Sec until the player changes it (see AUTO_OFF_MS)
-  s.fixes = FIX_AUTOOFF;    // (a fresh save needs no move to the new default: a later pick of 5 Sec must stick)
+  // A fresh save needs none of the one-time upgrades for old saves. (Erase everything used to leave FIX_SICK and
+  // FIX_LOCK unset, so the next restart ran those upgrades on the new fella: its sicknesses wiped, its LOCK opened.)
+  s.fixes = FIX_SICK | FIX_LOCK | FIX_AUTOOFF | FIX_BODY;
 }
 
 void saveSeal(SaveData& s) {

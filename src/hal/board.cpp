@@ -6,6 +6,8 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include <esp_wifi.h>
+#include <esp_sleep.h>
+#include <driver/gpio.h>
 #include <esp32-hal-bt.h>
 #include <Arduino_GFX_Library.h>
 #include "board.h"
@@ -70,6 +72,9 @@ static_assert(PIC_X0 >= 0 && PIC_Y0 >= 0 && PIC_X0 + PIC_W <= LCD_WIDTH && PIC_Y
 #endif
 
 
+#ifndef LF_CPU_MHZ_ON
+#define LF_CPU_MHZ_ON 160   // screen on: 160 MHz is plenty for the game (it was 240)
+#endif
 static int lastBright = -1;   // -1 = never set, so the first request always goes through
 static bool haveRtc = false;
 static bool haveAxp = false;
@@ -121,7 +126,25 @@ static void radiosOff() {
   Serial.printf("[hal] radios: wifi %s, bluetooth %s\n", w == ESP_ERR_WIFI_NOT_INIT ? "off (never started)" : "stopped", bt ? "stopped" : "off (never started)");
 }
 
+#if TOUCH_KEEP_AWAKE
+// CST816: no auto-sleep, and report continuously while touched. The chip only answers while it's awake (straight
+// after a reset, or while touched), so it's checked by reading back.
+static bool touchStayAwake(int tries) {
+  bool okSleep = false, okMode = false;
+  for (int t = 0; t < tries && !(okSleep && okMode); t++) {
+    uint8_t v = 0;
+    wr(ADDR_CST816, 0xFE, 0x01);   // no auto-sleep
+    wr(ADDR_CST816, 0xFA, 0x40);   // report continuously while touched
+    okSleep = rd(ADDR_CST816, 0xFE, &v, 1) && v == 0x01;
+    okMode = rd(ADDR_CST816, 0xFA, &v, 1) && (v & 0x40);
+    if (!(okSleep && okMode)) delay(10);
+  }
+  return okSleep && okMode;
+}
+#endif
+
 void begin() {
+  setCpuFrequencyMhz(LF_CPU_MHZ_ON);   // (it starts at 240)
   radiosOff();
   i2cRecover();
   Wire.begin(IIC_SDA, IIC_SCL);
@@ -159,17 +182,12 @@ void begin() {
     else if (rd(ADDR_FT3168, 0x02, &probe, 1)) { touchAddr = ADDR_FT3168; Serial.println("[hal] touch @0x38 ok (defaults)"); }
     else Serial.println("[hal] touch not answering");
 #if TOUCH_KEEP_AWAKE
-    // (the chip only answers while it's awake: straight after the reset above, or while touched. Checked by reading back.)
-    bool okSleep = false, okMode = false;
-    for (int tries = 0; tries < 5 && !(okSleep && okMode); tries++) {
-      uint8_t v = 0;
-      wr(ADDR_CST816, 0xFE, 0x01);   // no auto-sleep
-      wr(ADDR_CST816, 0xFA, 0x40);   // report continuously while touched
-      okSleep = rd(ADDR_CST816, 0xFE, &v, 1) && v == 0x01;
-      okMode = rd(ADDR_CST816, 0xFA, &v, 1) && (v & 0x40);
-      if (!(okSleep && okMode)) delay(10);
-    }
-    Serial.printf("[hal] touch stay-awake %s, continuous reports %s\n", okSleep ? "ok" : "NOT SET", okMode ? "ok" : "NOT SET");
+    const bool ok = touchStayAwake(5);
+    Serial.printf("[hal] touch stay-awake and continuous reports %s\n", ok ? "ok" : "NOT SET");
+#endif
+#if LF_LIGHT_SLEEP
+    pinMode(TP_INT, INPUT_PULLUP);   // the touch chip pulls this low when touched: it wakes the sleeping processor (lightNap)
+    pinMode(0, INPUT_PULLUP);        // BOOT
 #endif
   }
 #endif
@@ -234,15 +252,58 @@ void begin() {
 }
 
 // Screen off: the panel controller is put to sleep too (brightness 0 alone leaves it scanning its memory), and the
-// processor drops to 80 MHz, plenty for the 10 Hz screen-off loop. (The APB bus stays at 80 MHz, so I2S, SPI and
+// processor drops to 80 MHz, plenty for the screen-off loop (160 MHz with the screen on). (The APB bus stays at 80 MHz, so I2S, SPI and
 // I2C keep their speeds.) Waking reverses both before the next picture is sent.
 void screenPower(bool on) {
   static bool isOn = true;
   if (!gfx || on == isOn) return;
   isOn = on;
-  if (on) { setCpuFrequencyMhz(240); gfx->displayOn(); }
+  if (on) { setCpuFrequencyMhz(LF_CPU_MHZ_ON); gfx->displayOn(); }
   else { gfx->displayOff(); setCpuFrequencyMhz(80); }
+#if TOUCH_KEEP_AWAKE && TOUCH_SLEEP_SCREEN_OFF
+  // The touch chip: with the screen off it only has to notice a touch, so it's allowed to fall asleep (it wakes
+  // itself when touched). Screen on, it's told to stay awake again; woken by a button it's asleep and won't answer,
+  // so then it's reset first, as at start-up.
+  if (!on) wr(ADDR_CST816, 0xFE, 0x00);
+  else if (!touchStayAwake(2)) {
+    digitalWrite(TP_RST, LOW); delay(20);
+    digitalWrite(TP_RST, HIGH); delay(50);
+    if (!touchStayAwake(5)) Serial.println("[hal] touch stay-awake NOT SET after waking");
+  }
+#endif
   Serial.printf("[hal] screen %s, cpu %lu MHz\n", on ? "on" : "off (panel asleep)", (unsigned long)getCpuFrequencyMhz());
+}
+
+// Screen off: the processor sleeps (light sleep: everything is kept, it carries on where it stopped) until `ms` have
+// passed, the touch chip pulls its line low, or BOOT is pressed. Not on USB power (the battery isn't in use, and
+// sleeping drops the USB serial port, which gets in the way of flashing), nor while a sound is playing.
+int lightNap(uint32_t ms, bool touchWakes) {
+#if LF_LIGHT_SLEEP
+  static uint32_t lastChk = 0;
+  static bool onUsb = true;
+  if (!lastChk || ::millis() - lastChk > 5000) {   // AXP2101 status 1, bit 5: power is coming in over USB
+    lastChk = ::millis() | 1;
+    uint8_t st = 0;
+    onUsb = !haveAxp || !rd(ADDR_AXP2101, 0x00, &st, 1) || (st & 0x20);
+  }
+  if (onUsb || !audioIdle() || digitalRead(0) == LOW) return 0;
+  // (the touch line is only listened to if it's resting high now: one stuck low would wake the processor for ever)
+  const bool armTouch = touchWakes && digitalRead(TP_INT) == HIGH;
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ull);
+  gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);
+  if (armTouch) gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  esp_light_sleep_start();
+  const esp_sleep_wakeup_cause_t why = esp_sleep_get_wakeup_cause();
+  gpio_wakeup_disable(GPIO_NUM_0);
+  if (armTouch) gpio_wakeup_disable((gpio_num_t)TP_INT);
+  if (why != ESP_SLEEP_WAKEUP_GPIO) return 1;
+  return digitalRead(0) == LOW ? 3 : armTouch ? 2 : 1;
+#else
+  (void)ms; (void)touchWakes;
+  return 0;
+#endif
 }
 
 void setBrightness(uint8_t level) {

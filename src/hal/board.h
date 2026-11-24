@@ -96,6 +96,10 @@
 #define TP_INT 13
 #define TP_RST 39
 #define HAS_IO_EXPANDER 0
+// Battery savers (board.cpp, audio.cpp, main.cpp). Each can be set to 0 on its own to go back to how it was.
+#define LF_LIGHT_SLEEP 1        // screen off: the processor sleeps, woken every 2 s, by a touch or by BOOT
+#define TOUCH_SLEEP_SCREEN_OFF 1 // screen off: the touch chip may fall asleep (a touch wakes it); told to stay awake again when the screen comes on
+#define LF_CODEC_SUSPEND 1      // no sound for 3 s: the sound chip is powered down until the next sound
 
 #define IIC_SDA 15
 #define IIC_SCL 14
@@ -141,6 +145,16 @@
 #define I2S_DI_IO 10
 #define I2S_DO_IO 8
 #define PA_PIN 46
+#endif
+
+#ifndef LF_LIGHT_SLEEP
+#define LF_LIGHT_SLEEP 0
+#endif
+#ifndef TOUCH_SLEEP_SCREEN_OFF
+#define TOUCH_SLEEP_SCREEN_OFF 0
+#endif
+#ifndef LF_CODEC_SUSPEND
+#define LF_CODEC_SUSPEND 0
 #endif
 
 #define ADDR_TCA9554 0x20   // IO expander (AMOLED-1.8 only): EXIO0..2 = display / touch / etc. reset lines

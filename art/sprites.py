@@ -620,6 +620,51 @@ XX.M.XX
 .X...X.
 ..XXX..
 ''', 'game-only: small Cheeks')
+spr('MINI_PUFF', '''
+...XX...XX...
+..X..XXX..X..
+.X.........X.
+X..E.....E..X
+X..E.....E..X
+X...........X
+X.....M.....X
+X....M.M....X
+.X.........X.
+..XXXXXXXXX..
+..X.X...X.X..
+''', 'game-only: Puff for JUMP (the full 19-dot cloud is too wide to clear things with one jump)')
+spr('MINI_ALIEN', '''
+.G.....G.
+..X...X..
+.XXXXXXX.
+X.E...E.X
+X.E...E.X
+.X..M..X.
+..XXXXX..
+.XXXGXXX.
+.XXX.XXX.
+XXX...XXX
+''', 'game-only: the Alien Cat for JUMP, in his jet boots (his tall picture shrunk to the game size was a smear)')
+spr('MINI_LOAF', '''
+.X.....X.....
+X.X...X.X....
+X..XXX..X....
+X.E...E.X....
+X...M...X....
+X..M.M..XXXXX
+.X.........XX
+X...........X
+.XXXXXXXXXXX.
+''', 'game-only: Loaf for JUMP (20 dots is too wide to clear things with one jump)')
+spr('MINI_PUDDLE', '''
+...XXXXXX....
+.XX......XX..
+X..E...E...X.
+X..E...E....X
+X.....M.....X
+.X..XX...XX.X
+..XX..XXX..X.
+''', 'game-only: Puddle for JUMP (20 dots is too wide to clear things with one jump)')
 # dodge: more things to fall
 spr('PEBBLE', '''
 XX
@@ -675,11 +720,11 @@ spr('AD_LOAF_EAT', '''
 X..E.......E..X.....
 X......M......X.....
 X.....M.M.....XXXXXX
-.X....MMM.........XX
+.X.....M..........XX
 X..................X
 X..................X
 .XXXXXXXXXXXXXXXXXX.
-''', 'eating: mouth open')
+''', 'eating: mouth open (a little diamond: a filled bar under the nose read as a toothbrush moustache once stretched)')
 spr('AD_PUDDLE_EAT', '''
 .....XXXXXXXX.......
 ...XX........XX.....

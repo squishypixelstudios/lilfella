@@ -139,12 +139,12 @@ void Game::begin() {
   static SaveData tmp;
   memset(&tmp, 0, sizeof(tmp));
   if (plat->loadSave(&tmp, sizeof(tmp)) && saveValid(tmp)) sv = tmp;
-  else saveDefaults(sv);
+  else { saveDefaults(sv); holdSave_ = true; }   // (nothing usable stored: see autosave)
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
   if (sv.volume > 5) sv.volume = 3;
-  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 3;
+  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 2;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
   showTouch = sv.eq[1] != 0;
   updateClock();
@@ -157,12 +157,13 @@ void Game::begin() {
   // one mode only (old saves made in the retired hard mode are switched over)
   const bool firstStart = sv.mode == MODE_UNSET;
   sv.mode = MODE_EASY;
-  if (firstStart) { clockNext_ = S_SETUP_NAME; scr = S_SETUP_CLOCK; }
+  if (firstStart && plat->clockFromHost()) { sv.clockSet = 1; titleBar_ = -1; scr = S_TITLE; }   // (no clock to set: straight to the title)
+  else if (firstStart) { clockNext_ = S_SETUP_NAME; scr = S_SETUP_CLOCK; }
   else if (!sv.hasBlob) scr = S_SETUP_NAME;
   else {
     applyOfflineCatchUp();
     scr = S_MAIN;
-    if (!clockOk) { clockNext_ = S_MAIN; scr = S_SETUP_CLOCK; }
+    if (!clockOk) { clockNext_ = S_MAIN; scr = S_SETUP_CLOCK; catchUpOwed_ = true; }   // (the time away is worked out once the clock is set: pageClock)
   }
   if (offlineEnding_) endLife(offlineEnding_);   // they died while the game was closed: the ending plays now
   // the Journal: a save from before it had one starts with the looks this fella has had, and the old friends' looks
@@ -172,6 +173,9 @@ void Game::begin() {
     if (sv.hasBlob) markSeen(form());
     sv.journal |= 1u << F_BABY;
   }
+  // (a save with the newest upgrade done and older ones not can only be one made after Erase everything, before that
+  // was fixed: it is not an old save, so the old upgrades must not run on it)
+  if (sv.fixes & FIX_AUTOOFF) sv.fixes |= FIX_SICK | FIX_LOCK;
   // v0.07 upgrade: sickness is a thing they catch now (bytes once used by the bubbles currency are cleared)
   if (!(sv.fixes & FIX_SICK)) {
     sv.unused0 = 0;
@@ -181,7 +185,8 @@ void Game::begin() {
     if (sv.hasBlob && d.health < 35) d.sick[SICK_BUG] = 1;   // sick under the old rules: one dose sorts it
     sv.fixes |= FIX_SICK;
   }
-  if (!(sv.fixes & FIX_LOCK)) { pet.d.pad0[1] = 0; sv.fixes |= FIX_LOCK; }   // (what was the training bar: start unlocked)
+  if (!(sv.fixes & FIX_LOCK)) { pet.d.pad0[1] = 0; sv.fixes |= FIX_LOCK; }
+  if (!(sv.fixes & FIX_BODY)) { pet.d.restU = pet.d.upU = 0; sv.fixes |= FIX_BODY; }   // (the body clock starts from nothing)   // (what was the training bar: start unlocked)
   // v1.0.1 upgrade: Auto off is a plain timer now, and its default is 30 Sec. A save still on the old default
   // (5 Sec, which only applied laid flat) moves to 30 Sec once; after that whatever the player picks is kept.
   if (!(sv.fixes & FIX_AUTOOFF)) { if (sv.eq[2] == 0) sv.eq[2] = 3; sv.fixes |= FIX_AUTOOFF; }
@@ -194,6 +199,7 @@ void Game::begin() {
 
 void Game::applyOfflineCatchUp() {
   if (!sv.hasBlob || !sv.lastSeen || !clockOk || epoch <= sv.lastSeen) return;
+  if (form() == F_DROPPER) return;   // not squeezed out yet: the dropper waits, off as well as on (stepSim)
   uint32_t el = epoch - sv.lastSeen;
   if (el < 120) return;
   if (el > 400u * 86400u) el = 400u * 86400u;
@@ -201,6 +207,7 @@ void Game::applyOfflineCatchUp() {
   // game is closed. The ending itself is shown when the game next opens (see begin).
   const uint32_t cap = (locked() ? 2u : 32u) * 86400u;   // (locked: nothing ends and their needs bottom out within a day or two)
   uint32_t simSecs = el < cap ? el : cap;
+  bool woke = false;
   for (uint32_t t = 0; t < simSecs && !pet.ended; t += 60) {
     SimCtx c;
     const DateTime when = fromEpoch(sv.lastSeen + t);
@@ -208,19 +215,30 @@ void Game::applyOfflineCatchUp() {
     c.lightOff = lightOff();
     c.away = true;
     c.locked = locked();   // LOCK holds while the game is closed too: no ageing, no ending
+    c.nightLen = nightSecs();
     pet.tick(60.0f, c);
     Event e;
     while (pet.pop(e)) {
       if (e.type == EV_SICK && e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
       if (e.type == EV_ENDING) offlineEnding_ = e.arg;
+      if (e.type == EV_WAKE) woke = true;
     }
   }
+  // They got up while the game was closed: the light comes on, as it does in the morning when the game is open. (Only
+  // now, not at each wake-up on the way: a light on through the nights away would make them sick. Back at night, it
+  // stays off: they're in bed.)
+  if (woke && !pet.ended && !isNight(hour, minute)) setLight(false);
   if (!pet.ended && !locked() && el > simSecs) pet.d.age += (float)(el - simSecs);
   pet.d.exploring = 0;
   pet.sleeping = false;
 }
 
-void Game::autosave(bool force) {
+void Game::autosave(bool force, bool passive) {
+  // Started from defaults (nothing stored, or a save that failed its check): what is stored is left alone until the
+  // player does something that has to be kept (OK on the clock page is the first). The timer, a settings change and
+  // the screen going off don't count: a damaged save used to be replaced by a blank one after 3 untouched minutes.
+  if (holdSave_ && (!force || passive)) return;
+  holdSave_ = false;
   if (!force && saveCool_ > 0) return;
   sv.lastSeen = epoch;
   saveSeal(sv);
@@ -425,6 +443,7 @@ void Game::bedtime(int& startMin, int& endMin) const {
   else if (st == 2) { startMin = 21 * 60 + 30; endMin = 8 * 60 + 30; }
   else { startMin = 22 * 60; endMin = 8 * 60; }
 }
+float Game::nightSecs() const { int st, en; bedtime(st, en); return (float)((en - st + 24 * 60) % (24 * 60)) * 60.0f; }
 bool Game::isNight(int h, int m) const {
   int st, en; bedtime(st, en);
   const int t = h * 60 + m;
@@ -538,16 +557,16 @@ void Game::updatePower() {
     backHomeForSleep();
     screenOn_ = false;
   }
-  static const uint8_t kLevels[5] = {40, 80, 130, 190, 255};
+  static const uint8_t kLevels[5] = {20, 50, 100, 150, 220};
   uint8_t base = kLevels[(sv.brightness < 1 ? 1 : (sv.brightness > 5 ? 5 : sv.brightness)) - 1];
   const bool setup = scr == S_SETUP_CLOCK || scr == S_SETUP_NAME || scr == S_TITLE || scr == S_ENDING;
   // games keep the screen bright while they're played (an untouched game goes home after GAME_IDLE_SECS)
   bool keepOn = setup || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE || scr == S_YEET || scr == S_POP || scr == S_SCRUB;
-  if (keepOn && !setup && idleSec > 300.0f) keepOn = false;   // (the picker)
-  if (!keepOn && idleSec > 180.0f && offMs) {   // untouched for 3 minutes: off (unless Auto off is Never; it stays dimmed)
+  if (keepOn && !setup && idleSec > 120.0f) keepOn = false;   // (the picker: games go home after GAME_IDLE_SECS anyway)
+  if (!keepOn && idleSec > 90.0f && offMs) {   // untouched for 1.5 minutes: off (unless Auto off is Never; it stays dimmed)
     if (screenOn_) backHomeForSleep();
     screenOn_ = false;
-  } else if (!keepOn && idleSec > 45.0f) {
+  } else if (!keepOn && idleSec > 20.0f) {   // untouched for 20 s: dimmed (it was 45 s)
     bright_ = (uint8_t)(base * 15 / 100 < 8 ? 8 : base * 15 / 100);
   } else {
     bright_ = base;
@@ -565,6 +584,7 @@ SimCtx Game::ctx(bool away) const {
   c.away = away;
   c.locked = locked();
   c.newborn = newbornT_ > 0;   // the first 30 minutes after the drop: bedtime doesn't count yet (naps do)
+  c.nightLen = nightSecs();
   return c;
 }
 
@@ -667,9 +687,25 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   uint32_t now = plat->millis();
   float d = nowMs ? (now - nowMs) / 1000.0f : 0.033f;
   if (d < 0.001f) d = 0.001f;
-  if (d > 0.1f) d = 0.1f;
+  // No frames for two minutes or more (a browser tab left in the background: the page stops drawing): that was time
+  // away, and it is charged like time switched off. (It used to pass as one frame: a free pause.)
+  const uint32_t gapMs = nowMs ? now - nowMs : 0;
+  // (Screen off, the device wakes about once a second, so a frame can be a second long there: all of it counts, up
+  // to 5 s. Screen on, a long frame is a hiccup and is cut to 0.1 s so nothing jumps.)
+  const float dMax = screenOn_ ? 0.1f : 5.0f;
+  if (d > dMax) d = dMax;
   dt = d;
   nowMs = now;
+  if (gapMs >= 120000u && sv.hasBlob && scr != S_ENDING) {
+    const uint32_t before = epoch;
+    updateClock();
+    if (clockOk && epoch > before && epoch - before >= 120) {
+      backHomeForSleep();
+      sv.lastSeen = before;
+      applyOfflineCatchUp();
+      if (offlineEnding_) { const int e = offlineEnding_; offlineEnding_ = 0; endLife(e); }
+    }
+  }
   if (tapPending_) { tapPending_ = false; if (sv.volume > 0 && timeScale == 1) plat->playSound(SND_TAP, sv.volume); }
   anim_ += dt;
   scrT_ += dt;
@@ -683,14 +719,17 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   if (plat->powerButton()) {
     if (screenOn_) {
       backHomeForSleep();
-      screenOn_ = false; idleSec = 200.0f;
+      screenOn_ = false; idleSec = 200.0f; offByButton_ = true;
       in.down = false; swallow_ = touchDown;
       justOff = true;
-      autosave(true);
+      autosave(true, true);
     } else { wake(); swallow_ = true; }
   }
   // the touch that wakes the screen only wakes it (it doesn't also press whatever is under the finger)
-  if (!justOff && !screenOn_ && touchDown && !in.down) { wake(); swallow_ = true; }
+  // (Put out with the button, the screen stays out whatever touches it, in a pocket say: only a button brings it back.
+  // Gone out by itself, a touch does.)
+  if (!justOff && !screenOn_ && touchDown && !in.down && !offByButton_) { wake(); swallow_ = true; }
+  if (!screenOn_ && offByButton_) touchDown = false;   // (and a touch then does nothing at all)
   if (swallow_) { if (!touchDown) swallow_ = false; touchDown = false; }
   updateInput(touchDown, physX / 2, physY / 2);
   if (in.down || in.released) wake();
@@ -720,7 +759,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   updatePower();
 
   if (!screenOn_) {
-    if (dirty_) { autosave(true); dirty_ = false; }
+    if (dirty_) { autosave(true, true); dirty_ = false; }
     return false;
   }
   dirty_ = true;
@@ -798,16 +837,10 @@ void Game::drawGameBack(Frame& f) {
   f.text(BACK_X + 8, BACK_Y + 4, "BACK", sh);
 }
 
-// LOCK: on or off. (Unlocking just lets time run on again from where it stopped.)
+// LOCK: on or off. Unlocking just lets time run on again from where it stopped: health, trust, weight and sadness
+// are left exactly as they were. (It used to top a neglected fella up, which made lock-then-unlock a free rescue.)
 void Game::setLocked(bool on) {
-  PetData& d = pet.d;
-  d.pad0[1] = on ? 1 : 0;
-  if (!on) {   // unlocking a neglected fella: a little room to put things right before anything can end
-    if (d.health < 30) d.health = 30;
-    if (d.resent > 80) d.resent = 80;
-    if (d.chonk > CHONK_LIMIT - 10) d.chonk = CHONK_LIMIT - 10;
-    d.sadness = 0;
-  }
+  pet.d.pad0[1] = on ? 1 : 0;
   autosave(true);
 }
 

@@ -216,8 +216,9 @@ back straight away. Lost trust also makes them age faster (up to 80% faster at t
 **What it does:** they don't age, don't grow into the next stage and can't die, of anything. Everything else carries
 on: they still get hungry, messy, sick and sleepy, and still call for you. The padlock stays lit.
 
-**How to clear it:** tap the padlock again (`UNLOCK?`). Life goes on from where it stopped. A badly neglected fella
-gets a little health and trust back at that moment, so nothing ends the second you unlock.
+**How to clear it:** tap the padlock again (`UNLOCK?`). Life goes on from where it stopped: health, trust,
+weight and sadness are exactly as they were. A badly neglected fella is still in trouble when you unlock, so look after
+them first.
 
 ## Exploring, and gifts
 
@@ -263,5 +264,6 @@ Each ending starts with a caption, then they melt into a puddle and the dropper 
 | `OVERFED` | Weight reached its limit | [Overfed](#overfed-hidden) |
 | `THANK YOU` | Old age, about a month (sooner with poor care) | None: a good life |
 
-None of these can happen while they're [locked](#locked), while they're asleep (health and sadness only build
-awake), or while the device is off.
+None of these can happen while they're [locked](#locked) or while they're asleep (health and sadness only build
+awake). They can happen while the device is off: time passes for them at the same rate, and the ending plays when the
+device is next switched on.

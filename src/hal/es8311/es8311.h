@@ -114,6 +114,12 @@ esp_err_t es8311_init(es8311_handle_t dev, const es8311_clock_config_t *const cl
 esp_err_t es8311_voice_volume_set(es8311_handle_t dev, int volume, int *volume_set);
 
 /**
+ * @brief Power the DAC, the output driver and the analog circuitry down (added for Lil Fella: the chip idles between
+ * sounds). Bring it back with es8311_init() and es8311_voice_volume_set(), exactly as at start-up.
+ */
+esp_err_t es8311_suspend(es8311_handle_t dev);
+
+/**
  * @brief Get output volume
  *
  * @param dev ES8311 handle

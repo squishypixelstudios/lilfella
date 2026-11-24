@@ -88,7 +88,7 @@ def ell(g,x0,y0,w,h,ch='X',fill=False):
 def big_blobbert():
     g=grid(36,25); ell(g,0,0,36,25)
     put(g,11,10,['E','E','E']); put(g,24,10,['E','E','E'])
-    put(g,5,5,['GG','G ']); return out(g)
+    put(g,8,6,['GG','G ']); return out(g)   # the shine: well inside the outline (against it, he looked like a cracked egg)
 def big_ballboi():
     g=grid(27,27); ell(g,0,0,27,27)
     ell(g,5,6,5,5); ell(g,17,6,5,5)                       # ears

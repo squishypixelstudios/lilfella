@@ -24,4 +24,4 @@ This is not a play game but it works like one. Rub your finger back and forth ov
 
 ## Orbit Catch (Big Blorbus)
 
-ORBIT CATCH is Big Blorbus's game: in the Play menu it takes the place of MOVE. Eat the planets and dodge the spiky ones. Each round starts with a how-to card (tap to hop orbits, eat the planets, avoid the spiky ones) that goes after 4 seconds or at a tap; the round's clock waits for it. Each Big Blorbus plays it its own way: Big Blob is a wobbly chomper, Big Ballboi rolls round in his hamster ball and the Alien Cat flies a little UFO. Three or more hearts earns a snack.
+ORBIT CATCH is Big Blorbus's game: in the Play menu it takes the place of MOVE. Eat the planets and dodge the spiky ones. A perfect round (four hearts) needs 26 planets and no spiky ones at all. Each round starts with a how-to card (tap to hop orbits, eat the planets, avoid the spiky ones) that goes after 4 seconds or at a tap; the round's clock waits for it. Each Big Blorbus plays it its own way: Big Blob is a wobbly chomper, Big Ballboi rolls round in his hamster ball and the Alien Cat flies a little UFO.

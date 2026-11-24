@@ -235,7 +235,7 @@ const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: 
 enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF };
 // (TR_FEATHER is not a look's trail: it's the burst when a bird is hit)
 enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER };
-enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP };
+enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH };
 struct Style { uint8_t fly, trail, land; const char* cry; };
 const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment names the Form, then the look)
   {FL_STRETCH, TR_GOO, LD_SPLAT, "WHEE!"},      // F_DROPPER: (the dropper: never plays)
@@ -253,7 +253,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_FLAIL, TR_LEAF, LD_FACE, "SPROING"},      // F_TN_SPROUT: Sprout: leaves everywhere
   {FL_STIFF, TR_LINES, LD_HOP, "BOING!"},       // F_AD_DANGO: SpikyBoi (drawn his own way: his head on its spring)
   {FL_PUFF, TR_PUFF, LD_SPLAT, "POOF!"},        // F_AD_PUFF: Puff
-  {FL_WOBBLE, TR_GOO, LD_PUDDLE, "SLOSH!"},     // F_TN_SLOSH: Slosh
+  {FL_WOBBLE, TR_GOO, LD_SLOSH, "SLOSH!"},      // F_TN_SLOSH: Slosh: sloshes about, doesn't flatten
   {FL_WOBBLE, TR_STAR, LD_DIZZY, "WOBBLE"},     // F_TN_WOBBLES: Wobbles
   {FL_PUFF, TR_HEART, LD_HOP, "MALLOW"},        // F_TN_MALLOW: Mallow
   {FL_SPINB, TR_CRUMB, LD_FACE, "TOAST!"},      // F_TN_TOASTY: Toasty
@@ -524,12 +524,8 @@ void Game::yeetStep(float dtReal) {
 
 void Game::screenYeet() {
   Yeet& Y = yt_;
-  int ic;
-  if (iconTapped(ic)) {
-    if (ic == IC_PLAY) { sound(SND_BACK); setScreen(S_MAIN); }
-    else { setScreen(S_MAIN); doIcon(ic); }
-    return;
-  }
+  // (No icons here: the game has the whole screen, and BACK leaves it. The icons used to stay live where they'd be on
+  // the home screen, unseen: a tap or a short pull near the top or bottom fed them, switched the light or quit.)
   char b[16];
   const Form f = form();
   const Style& st = STYLE[f < F_COUNT ? f : 0];
@@ -654,6 +650,7 @@ void Game::screenYeet() {
   float sxs = 1, sys = 1;
   int rot = 0, mode = 0;
   bool flip = Y.phase >= 2 && Y.vx < -1.0f;
+  if (f == F_AD_LOAF) flip = !flip;   // (his head is at the left of his picture: turned, he faces the way he flies)
   float bob = 0;
   if (Y.phase == 2) {
     const float sp = sqrtf(Y.vx * Y.vx + Y.vy * Y.vy);
@@ -672,6 +669,9 @@ void Game::screenYeet() {
       default: break;
     }
     if (Y.squash > 0) { sxs *= 1.3f; sys *= 0.7f; }
+    // Ballboi is a ball, but his picture is wider than it is tall: turned on its side it stood taller, and when he
+    // stopped and turned upright he seemed to squash down. Turned, he's drawn to his upright size.
+    if (f == F_AD_BALLBOI && (rot & 1)) { sxs *= (float)sh / sw; sys *= (float)sw / sh; }
     Y.rot = rot;
   } else if (Y.phase == 3) {   // landed: their own landing
     const float t = Y.landT;
@@ -684,6 +684,7 @@ void Game::screenYeet() {
       }
       case LD_FACE: if (t < 1.2f) { rot = 2; fx += ((int)(t * 12) & 1) ? 0.5f : -0.5f; } break;
       case LD_POSE: bob = -fabsf(sinf(t * 6.0f)) * 2.0f * clampFloat(1 - t / 1.2f, 0, 1); if ((int)(t * 5) & 1) m_.sprite(SXo(fx + sw * 0.5f), SYo(fy - sh * 0.5f - 2), SPR_SPARK); break;
+      case LD_SLOSH: fx += sinf(t * 11.0f) * 1.2f * clampFloat(1 - t / 1.4f, 0, 1); break;   // sways side to side as he settles, never flattening
       case LD_PUDDLE: { const float k = t < 0.6f ? t / 0.6f : t < 1.2f ? 1 : clampFloat(1 - (t - 1.2f) / 0.5f, 0, 1); sxs = 1 + 0.5f * k; sys = 1 - 0.65f * k; break; }
       case LD_SPINOUT: { rot = t < 1.2f ? (int)((1.2f * t - 0.5f * t * t) * 6.0f) & 3 : 0; break; }   // (a spin that slows, then stops upright)
       case LD_HOP: bob = -fabsf(sinf(t * 9.0f)) * 2.5f * clampFloat(1 - t / 1.5f, 0, 1); break;
@@ -697,7 +698,8 @@ void Game::screenYeet() {
     if (Y.squash > 0 || (Y.phase == 3 && Y.landT < 0.05f)) s_jig = 1;
     if (s_jig > 0) { const float k = 0.22f * s_jig * sinf(Y.t * 24.0f); sxs *= 1 + k; sys *= 1 - k; s_jig -= dt * 1.8f; }
   }
-  if (f == F_BB_BALLBOI) { rot = 0; sxs = sys = 1; }   // (Y.rot, which the physics reads, stays as it was set)
+  if (f == F_BB_BALLBOI || f == F_BB_ALIEN) { rot = 0; sxs = sys = 1; }   // (Y.rot, which the physics reads, stays as it was set)
+  if (f == F_BB_ALIEN) { flip = false; bob = 0; }   // the saucer: always level, never turned over
   // never drawn into the ground: turned on its side, stretched or puffed up, the picture can be taller than the body
   // the physics knows about (that cut their bottom rows off). On the ground they stand on it; in the air, just above it.
   const bool odd = rot & 1;
@@ -746,17 +748,33 @@ void Game::screenYeet() {
     float roll = Y.x / (R > 1 ? R : 1);
     if (Y.phase == 2 && !Y.onGround) roll += Y.t * 9.0f;
     if (Y.phase == 3) roll += 4.0f * (1 - expf(-Y.landT * 2.5f));
-    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, roll, Y.phase == 3 && ((int)(Y.landT * 8) & 1) && Y.landT < 1.0f ? -1 : 0);
-  } else drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode);
-  if (f == F_BB_ALIEN) {   // the Alien Cat rides a little UFO: a saucer under its feet that tips toward the way it's flying, a light blinking under it
-    const int cxs = (int)lroundf(fx - cx0), yb = (int)lroundf(fy - cy0 + bob + RH * 0.5f) - 1, hw = (int)lroundf(sw * 0.5f * sxs) + 1;
-    const int tilt = Y.phase == 2 && !Y.onGround ? (Y.vx > 4 ? 1 : Y.vx < -4 ? -1 : 0) : 0;
-    for (int i = -hw; i <= hw; i++) m_.set(cxs + i, yb + (i > hw / 2 ? tilt : i < -hw / 2 ? -tilt : 0), SH_INK);
-    if (Y.phase <= 2 && !Y.onGround) {
-      for (int i = -hw + 2; i <= hw - 2; i++) m_.set(cxs + i, yb + 1, SH_MID);
-      if ((int)(Y.t * 5) & 1) m_.set(cxs, yb + 2, SH_INK);
+    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, roll, 0);   // (the hamster sits still: no bobbing into the bottom of the shell as it stops)
+  } else if (f == F_BB_ALIEN) {
+    // The Alien Cat: his flying saucer, thrown like a frisbee. It stays level the whole way (no tumbling, no turning
+    // over) and spins flat: the lights run round the rim, faster the faster it goes. The cat looks out of the dome.
+    const int cxs = (int)lroundf(fx - cx0), yb = (int)lroundf(fy - cy0 + RH * 0.5f) - 1;   // yb: the lowest row
+    const int hw = sw / 2 + 1;                                  // half the disc
+    const int dw = hw * 2 / 3 < 2 ? 2 : hw * 2 / 3;             // half the dome
+    const int dh = sh - 4 < 3 ? 3 : sh - 4 > dw + 3 ? dw + 3 : sh - 4;   // the dome's height
+    const int top = yb - 2 - dh;
+    for (int y = 0; y < dh; y++) {                               // the dome: a half oval of glass
+      const float k = 1.0f - (y + 0.5f) / dh;
+      const int half = (int)lroundf(dw * sqrtf(1.0f - k * k));
+      for (int x = -half; x <= half; x++) m_.set(cxs + x, top + y, abs(x) == half || y == 0 ? SH_MID : 0);
     }
-  }
+    const int ey = top + dh - (dh >= 5 ? 3 : 2), eg = dw >= 4 ? 2 : 1;
+    m_.set(cxs - eg, ey, SH_INK); m_.set(cxs + eg, ey, SH_INK);                      // the cat's eyes
+    if (dh >= 5) { m_.set(cxs - eg - 1, ey - 2, SH_INK); m_.set(cxs + eg + 1, ey - 2, SH_INK); }   // and ears
+    if (mode == 1) { m_.set(cxs - eg, ey, SH_MID); m_.set(cxs + eg, ey, SH_MID); }   // (eyes shut)
+    for (int x = -hw + 1; x <= hw - 1; x++) m_.set(cxs + x, yb - 2, SH_INK);          // the disc: three rows
+    for (int x = -hw; x <= hw; x++) m_.set(cxs + x, yb - 1, SH_INK);
+    for (int x = -hw + 2; x <= hw - 2; x++) m_.set(cxs + x, yb, SH_MID);
+    const float sp2 = Y.phase == 2 ? sqrtf(Y.vx * Y.vx + Y.vy * Y.vy) : 0;
+    static float s_lights = 0;
+    s_lights += dt * (Y.phase == 1 ? 3.0f : 2.0f + sp2 * 0.35f);                      // the spin (a slow turn while it waits)
+    const int ph = (int)s_lights % 3;
+    for (int x = -hw + ph; x <= hw; x += 3) m_.set(cxs + x, yb - 1, 0);               // the lights, running round the rim
+  } else drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode);
   if (!spk) { Y.drawBot = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1; Y.gyScr = gy; }   // (tests: the lowest row drawn, the ground's row)
   // the band, from the prongs to their back, while aiming (and the dotted line where they'll go)
   if (Y.phase == 1) {

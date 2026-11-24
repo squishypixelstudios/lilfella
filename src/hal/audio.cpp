@@ -5,6 +5,7 @@
 namespace hal {
 void audioBegin() {}
 void audioPlay(lf::Sound, uint8_t) {}
+bool audioIdle() { return true; }
 }  // namespace hal
 #else
 #include <Arduino.h>
@@ -24,6 +25,17 @@ namespace hal {
 static I2SClass i2s;
 static QueueHandle_t q = nullptr;
 static bool ready = false;
+static volatile bool parked = false;   // the task is waiting for a sound with nothing playing (see audioIdle)
+static es8311_handle_t codec = nullptr;
+static bool codecUp() {   // the codec set up from scratch: at start, and again after es8311_suspend
+  static const es8311_clock_config_t clk = {
+    .mclk_inverted = false,
+    .sclk_inverted = false,
+    .mclk_from_mclk_pin = true,
+    .mclk_frequency = 16000 * 256,
+    .sample_frequency = 16000};
+  return es8311_init(codec, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) == ESP_OK && es8311_voice_volume_set(codec, 85, NULL) == ESP_OK;
+}
 static constexpr int SR = 16000;
 #ifndef LF_AUDIO_LOG
 #define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
@@ -50,14 +62,28 @@ static void audioTask(void*) {
     // so a silent game costs the audio task nothing).
     const bool idle = !any && quietBlocks >= 20;
     if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; offAt = millis(); }
-    TickType_t wait = idle ? portMAX_DELAY : 0;
-    while (xQueueReceive(q, &m, wait) == pdTRUE) {
-      wait = 0;
+    // Nothing to play: wait for a sound. After 3 quiet seconds the task is "parked": the codec is powered down
+    // (LF_CODEC_SUSPEND: it was left running all day for a few seconds of sound) and the processor may sleep (audioIdle).
+    bool have = false;
+    if (idle) {
+      have = xQueueReceive(q, &m, pdMS_TO_TICKS(3000)) == pdTRUE;
+      if (!have) {
+        if (LF_CODEC_SUSPEND) es8311_suspend(codec);
+        parked = true;
+        xQueueReceive(q, &m, portMAX_DELAY);
+        parked = false;
+        have = true;
+        if (LF_CODEC_SUSPEND && !codecUp()) Serial.println("[audio] codec did not come back");   // (set up from scratch, whatever state the power-down left it in)
+        offAt = millis() - 60001;   // (treated as a long quiet spell: the amp gets the longer run-in below)
+      }
+    }
+    while (have || xQueueReceive(q, &m, 0) == pdTRUE) {
+      have = false;
       if (m.snd < lf::SND_COUNT) {
         int pick = 0;
         for (int i = 0; i < VOICES; i++) { if (voice[i].v.done()) { pick = i; break; } if (voice[i].born < voice[pick].born) pick = i; }
         // volume settings 0..5. Speaker power goes with the square of the gain, so each step is a gentle rise.
-        static const float g[6] = {0.0f, 0.01f, 0.025f, 0.05f, 0.1f, 0.3f};
+        static const float g[6] = {0.0f, 0.01f, 0.0178f, 0.0316f, 0.0562f, 0.1f};   // 5 dB apart (0.3 at 5 crackled)
         voice[pick].gain = g[m.vol > 5 ? 5 : m.vol];
         voice[pick].born = ++serial;
         voice[pick].v.start((lf::Sound)m.snd, SR, esp_random());
@@ -101,16 +127,10 @@ void audioBegin() {
     Serial.println("[audio] i2s begin failed");
     return;
   }
-  es8311_handle_t h = es8311_create(0, ES8311_ADDRESS_0);
-  if (!h) { Serial.println("[audio] es8311 create failed"); return; }
-  const es8311_clock_config_t clk = {
-    .mclk_inverted = false,
-    .sclk_inverted = false,
-    .mclk_from_mclk_pin = true,
-    .mclk_frequency = SR * 256,
-    .sample_frequency = SR};
-  if (es8311_init(h, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK ||
-      es8311_voice_volume_set(h, 85, NULL) != ESP_OK) {
+  codec = es8311_create(0, ES8311_ADDRESS_0);
+  if (!codec) { Serial.println("[audio] es8311 create failed"); return; }
+  static_assert(SR == 16000, "codecUp() sets the codec's clocks for 16 kHz");
+  if (!codecUp()) {
     Serial.println("[audio] es8311 config failed");
     return;
   }
@@ -119,6 +139,8 @@ void audioBegin() {
   ready = true;
   Serial.println("[audio] ok");
 }
+
+bool audioIdle() { return !ready || (parked && uxQueueMessagesWaiting(q) == 0); }
 
 void audioPlay(lf::Sound s, uint8_t volume) {
   if (!ready || volume == 0) { if (LF_AUDIO_LOG) Serial.printf("[audio] skip %d (%s)\n", (int)s, ready ? "vol 0" : "not ready"); return; }

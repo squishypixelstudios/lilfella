@@ -376,6 +376,16 @@ esp_err_t es8311_voice_volume_set(es8311_handle_t dev, int volume, int *volume_s
     return es8311_write_reg(dev, ES8311_DAC_REG32, reg32);
 }
 
+esp_err_t es8311_suspend(es8311_handle_t dev)
+{
+    ESP_RETURN_ON_ERROR(es8311_write_reg(dev, ES8311_DAC_REG32, 0x00), TAG, "I2C read/write error");    // DAC volume to nothing (no pop)
+    ESP_RETURN_ON_ERROR(es8311_write_reg(dev, ES8311_SYSTEM_REG13, 0x00), TAG, "I2C read/write error"); // output drive off
+    ESP_RETURN_ON_ERROR(es8311_write_reg(dev, ES8311_SYSTEM_REG12, 0x02), TAG, "I2C read/write error"); // DAC powered down
+    ESP_RETURN_ON_ERROR(es8311_write_reg(dev, ES8311_SYSTEM_REG0E, 0xFF), TAG, "I2C read/write error"); // PGA and ADC modulator off
+    ESP_RETURN_ON_ERROR(es8311_write_reg(dev, ES8311_SYSTEM_REG0D, 0xFC), TAG, "I2C read/write error"); // analog circuitry powered down
+    return ESP_OK;
+}
+
 esp_err_t es8311_voice_volume_get(es8311_handle_t dev, int *volume)
 {
     uint8_t reg32;

@@ -46,6 +46,7 @@ struct SaveData {
 };
 constexpr uint8_t FIX_SICK = 1;   // v0.07: sickness reworked, bubbles gone
 constexpr uint8_t FIX_LOCK = 2;   // v0.08: training gone; its save byte (PetData::pad0[1]) is the LOCK now
+constexpr uint8_t FIX_BODY = 8;      // the body clock uses bytes that held energy before v0.10: cleared once
 constexpr uint8_t FIX_AUTOOFF = 4;   // v1.0.1: Auto off no longer waits for the device to lie flat; the old default (5 Sec) becomes 30 Sec
 static_assert(offsetof(SaveData, mode) == 12 && offsetof(SaveData, clockSet) == 18 && offsetof(SaveData, unused0) == 24 &&
               offsetof(SaveData, hasBlob) == 33 && offsetof(SaveData, eq) == 56 && offsetof(SaveData, lastSeen) == 68 &&

@@ -37,6 +37,10 @@ class Platform {
   // Battery-backed clock. Returns false if the clock lost power / was never set.
   virtual bool rtcGet(DateTime& dt) = 0;
   virtual void rtcSet(const DateTime& dt) = 0;
+  // True where the clock is the host's and not the player's to set (the browser page reads the computer's on every
+  // load): the game then never shows the clock page. (Set there, the game's clock and the computer's came apart, and
+  // time away could be skipped or made up.)
+  virtual bool clockFromHost() { return false; }
   // Whether the Auto off timer (Settings) may turn the screen off after a few untouched seconds. The device says
   // yes. The browser page and the simulator's scripted tests say no: they leave the screen alone for long
   // stretches (the screen still goes off after 3 untouched minutes).

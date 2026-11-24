@@ -29,7 +29,7 @@ static void waitPollingTouch(uint32_t ms, bool wasDown, uint32_t every) {
   const uint32_t t0 = millis();
   while (millis() - t0 < ms) {
     int x, y;
-    if (!wasDown && !tapLatched && hal::readTouch(x, y)) { tapLatched = true; latchX = x; latchY = y; }
+    if (!wasDown && !tapLatched && game.touchWakes() && hal::readTouch(x, y)) { tapLatched = true; latchX = x; latchY = y; }
     const uint32_t left = ms - (millis() - t0);
     delay(left < every ? (left ? left : 1) : every);
   }
@@ -48,6 +48,18 @@ void loop() {
   if (refresh) hal::flush(frame.px, game.palette().c);   // flush first, then brightness: no flash of a stale image on wake
   hal::setBrightness(game.brightness());
   if (!game.displayOn() && game.brightness() == 0) hal::screenPower(false);   // dark: the panel sleeps
+  // Screen off: the processor sleeps 2 seconds at a time (hal::lightNap), woken early by a touch or BOOT; the game is
+  // run once each time it wakes (it takes the whole 2 seconds in one step). The PWR key is read at each wake-up, so it
+  // answers within 2 s. Where that isn't allowed (on USB power, a
+  // sound still playing, a board without it) it's the old 10 Hz loop.
+  if (!game.displayOn() && game.brightness() == 0) {
+    const int nap = hal::lightNap(2000, game.touchWakes());   // (every 2 s: half the wake-ups of once a second)   // (put out with the button: a touch doesn't even wake the processor)
+    if (nap == 2) {   // the touch chip called: if the finger is already gone, the game still gets one frame of touch (it wakes the screen)
+      int x, y;
+      if (!hal::readTouch(x, y)) { tapLatched = true; latchX = 184; latchY = 224; }
+    }
+    if (nap) return;
+  }
   const uint32_t target = game.displayOn() ? 33 : 100;   // ~30 fps awake, 10 Hz while the screen is off
   const uint32_t el = millis() - t0;
   if (el < target) waitPollingTouch(target - el, down, game.displayOn() ? 8 : 25);

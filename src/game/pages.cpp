@@ -37,13 +37,18 @@ bool Game::pageButton(Frame& f, int x, int y, int w, int h, const char* label, b
 // ---------------------------------------------------------------------------------------------
 void Game::pageClock(Frame& f) {
   f.textCenter(W / 2, 16, "SET CLOCK", SH_INK, 2);
+  // (The clock chip keeps two digits of the year: set to the last minutes of 2099 it rolled over to a date the game
+  // rejects, and with no clock, time off cost nothing. The page stops well short of that.)
+  constexpr int CLOCK_YEAR_MAX = 2089;
   int* c = clockSel_;
+  if (c[0] > CLOCK_YEAR_MAX) c[0] = CLOCK_YEAR_MAX;
+  if (c[0] < 2025) c[0] = 2025;
   char b[24];
   // field boxes: {x, y, w, h, index, min, max}
   struct Fld { int x, y, w, h, i, lo, hi; };
   const int dy = 62, ty = 126;
   const Fld flds[5] = {
-    {32, dy, 47, 14, 0, 2025, 2099}, {92, dy, 23, 14, 1, 1, 12}, {128, dy, 23, 14, 2, 1, 31},
+    {32, dy, 47, 14, 0, 2025, CLOCK_YEAR_MAX}, {92, dy, 23, 14, 1, 1, 12}, {128, dy, 23, 14, 2, 1, 31},
     {48, ty, 35, 21, 3, 0, 23}, {102, ty, 35, 21, 4, 0, 59}};
   snprintf(b, sizeof b, "%04d-%02d-%02d", c[0], c[1], c[2]);
   f.text(32, dy, b, SH_INK, 2);
@@ -96,6 +101,13 @@ void Game::pageClock(Frame& f) {
     turboOffset_ = 0;
     sv.fallbackClock = toEpoch(d) - nowMs / 1000;
     updateClock();
+    // The clock was lost while the device was off (battery out, or a date the clock chip can't hold): the time away
+    // couldn't be worked out at the start, so it is now, from the time just given. (It used to cost nothing.)
+    if (catchUpOwed_) {
+      catchUpOwed_ = false;
+      applyOfflineCatchUp();
+      if (offlineEnding_) { const int e = offlineEnding_; offlineEnding_ = 0; endLife(e); return; }
+    }
     autosave(true);
     if (clockNext_ == S_SETUP_NAME) { titleBar_ = -1; setScreen(S_TITLE); }   // a brand new device: the title comes first
     else setScreen(clockNext_);
@@ -273,7 +285,7 @@ void Game::pageSettings(Frame& f) {
       case A_MORE: lab = "More"; snprintf(val, sizeof val, ">"); break;
       case A_FRIENDS: lab = "Old friends"; snprintf(val, sizeof val, "%d >", sv.hallCount); break;
       case A_JOURNAL: { int tot = 0; const int got = journalCount(-1, &tot); lab = "Journal"; snprintf(val, sizeof val, "%d/%d >", got, tot); break; }
-      case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, "%02d:%02d", hour, minute); break;
+      case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, plat->clockFromHost() ? "%02d:%02d AUTO" : "%02d:%02d", hour, minute); break;
       case A_TOUCH: lab = "Touch"; snprintf(val, sizeof val, "%s", showTouch ? "DEBUG" : "OFF"); break;
       case A_SPEED: lab = "Speed"; snprintf(val, sizeof val, "x%d", timeScale); break;
       case A_STAGE: lab = "Stage select"; snprintf(val, sizeof val, ">"); break;
@@ -301,6 +313,7 @@ void Game::pageSettings(Frame& f) {
       case A_FRIENDS: friendsPage_ = 0; setScreen(S_FRIENDS); return;
       case A_JOURNAL: stageSelect_ = false; journalSel_ = -1; setScreen(S_JOURNAL); return;
       case A_CLOCK: {
+        if (plat->clockFromHost()) { sound(SND_NOPE); break; }   // (the computer's clock: nothing to set)
         DateTime d = fromEpoch(epoch);
         clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
         clockNext_ = S_SETTINGS; setScreen(S_SETUP_CLOCK); return;
@@ -355,9 +368,10 @@ void Game::pageFriends(Frame& f) {
     if (i >= n) break;
     const HallEntry& e = sv.hall[i];
     const int y = Y0 + r * ROW;
-    if (e.look) {   // their look, at 2x, standing on the row's floor
-      const int spr = lookSprite(e.look - 1), sw = spriteW(spr) * 2, sh = spriteH(spr) * 2;
-      f.sprite(14 + (40 - sw) / 2, y + ROW - 6 - sh, spr, SH_INK, 2);
+    if (e.look) {   // their look, standing on the row's floor: at 2x, or 1x for a Big Blorbus (at 2x it covered the name and the row above)
+      const int spr = lookSprite(e.look - 1);
+      const int k = spriteW(spr) * 2 <= 40 && spriteH(spr) * 2 <= ROW - 8 ? 2 : 1, sw = spriteW(spr) * k, sh = spriteH(spr) * k;
+      f.sprite(14 + (40 - sw) / 2, y + ROW - 6 - sh, spr, SH_INK, k);
     }
     char nm[13]; memcpy(nm, e.name, 12); nm[12] = 0;
     f.text(60, y + 3, nm, SH_INK);

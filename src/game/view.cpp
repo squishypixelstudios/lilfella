@@ -206,8 +206,11 @@ void Game::updateBall() {
 uint8_t Game::sickShade() const { return pet.sick() ? (coatFill() == SH_MID ? SH_FAINT : SH_MID) : 0; }
 
 // mode: 0 awake, 1 eyes closed, 2 mouth open, 3 asleep. alt: second frame (walk / hop)
+// flip: facing left. The looks are drawn facing right (or straight on), except Loaf: his head is at the left of his
+// picture, so he's mirrored the other way (he used to walk, run and fly tail first).
 void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
   const Form f = form();
+  if (f == F_AD_LOAF) flip = !flip;
   int idle, a2, sl;
   blobSprite(f, idle, a2, sl);
   const uint8_t sk = sickShade();
@@ -249,6 +252,10 @@ int Game::gameSprite() const {
 }
 // A Big Blorbus is too big to play (Big Blob is 36 dots across a 40-dot screen), so the games keep the size of the Lil
 // Fella it grew from (gameSprite: the hit box, the jumps, everything) and draw its own look shrunk into that box.
+int Game::jumpSprite() const {
+  const int sp = gameSprite();
+  return sp == lookSprite(F_AD_PUFF) ? SPR_MINI_PUFF : sp == lookSprite(F_AD_LOAF) ? SPR_MINI_LOAF : sp == lookSprite(F_AD_PUDDLE) ? SPR_MINI_PUDDLE : sp;
+}
 int Game::gameArtSprite() const { return stageOfForm(form()) == 4 ? lookSprite(form()) : gameSprite(); }
 float Game::gameFit() const {
   const int art = gameArtSprite(), box = gameSprite();
@@ -286,19 +293,41 @@ void Game::drawRollBall(float cx, float cy, int d, float roll, int hamDy) {
     if (d2 >= (R - 1) * (R - 1)) { m_.set(x0 + xx, y0 + yy, SH_INK); continue; }   // the shell
     if (d2 > hr * hr && (fabsf(-sn * px + cs * py) < 0.55f || fabsf(cs * px + sn * py) < 0.55f)) m_.set(x0 + xx, y0 + yy, SH_MID);   // its seams, turning
   }
-  drawSquish(x0 + (d - hs) / 2, y0 + d - hs - 1 + hamDy, SPR_BB_BALL_HAM, hs, hs, false, sickShade());
+  // The hamster: drawn by hand for this size. (His big picture shrunk to a few dots lost its eyes and half its outline.)
+  const int hx = x0 + (d - hs) / 2, hy = y0 + d - hs - 1 + hamDy;
+  auto dot = [&](int x, int y, uint8_t s) { m_.set(hx + x, hy + y, s); };
+  for (int y = 0; y < hs; y++) for (int x = 0; x < hs; x++) dot(x, y, 0);   // (clear of the seams)
+  if (hs < 5) {   // a tiny one: two eyes over a chin
+    dot(0, hs - 2, SH_INK); dot(hs - 1, hs - 2, SH_INK);
+    for (int x = 0; x < hs; x++) dot(x, hs - 1, SH_INK);
+    return;
+  }
+  const int in = hs >= 7 ? 1 : 0;   // ears: set in a dot on the bigger heads
+  dot(in, 0, SH_INK); dot(hs - 1 - in, 0, SH_INK);
+  for (int x = 1; x < hs - 1; x++) { dot(x, 1, SH_INK); dot(x, hs - 1, SH_INK); }   // the head: a rounded box under the ears
+  for (int y = 2; y < hs - 1; y++) { dot(0, y, SH_INK); dot(hs - 1, y, SH_INK); }
+  const int g = hs >= 9 ? 2 : 1, ey = hs >= 7 ? 3 : 2, cl = (hs - 1) / 2, cr = hs / 2;
+  dot(cl - g, ey, SH_INK); dot(cr + g, ey, SH_INK);                           // eyes
+  if (hs >= 8) { dot(cl - g, ey + 1, SH_INK); dot(cr + g, ey + 1, SH_INK); }   // (tall ones on a big head)
+  if (hs >= 6) { dot(cl, hs - 3, SH_MID); dot(cr, hs - 3, SH_MID); }          // nose
+  if (sickShade()) { dot(1, hs - 2, SH_MID); dot(hs - 2, hs - 2, SH_MID); }    // poorly: green about the cheeks
 }
 
-// JUMP: the fella at (x, y) in gameSprite()'s box. A Big Blorbus gets its own way of moving (drawing only: the box, the
+// JUMP: the fella at (x, y) in jumpSprite()'s box. A Big Blorbus gets its own way of moving (drawing only: the box, the
 // jumps and the hits are the Lil Fella's): Big Blob is jelly (stretched going up, squashed and wobbling after a landing),
-// Big Ballboi rolls (the shell turns with the distance, the hamster bobs), the Alien Cat hovers on a little saucer.
+// Big Ballboi rolls (the shell turns with the distance, the hamster bobs), the Alien Cat runs in jet boots.
 static float s_runPrevY = 0, s_runJig = 0;
 void Game::drawJumpFella(int x, int y, int mode, bool alt) {
   const Form f = form();
-  if (stageOfForm(f) != 4) { drawGameBlob(x, y, false, mode, alt); return; }
+  const int sp = jumpSprite();
+  if (stageOfForm(f) != 4) {
+    if (sp != gameSprite()) m_.sprite(x, y - (alt ? 1 : 0), sp, f == F_AD_LOAF, mode);   // (a smaller Puff, Loaf or Puddle; Loaf turned to face the way he runs)
+    else drawGameBlob(x, y, false, mode, alt);
+    return;
+  }
   const Jump& r = jp_;
-  const int sp = gameSprite(), art = gameArtSprite(), bw = spriteW(sp), bh = spriteH(sp);
-  const float k = gameFit();
+  const int art = gameArtSprite(), bw = spriteW(sp), bh = spriteH(sp);
+  const float k = fminf((float)bw / spriteW(art), (float)bh / spriteH(art));   // (gameFit(), but into JUMP's box)
   const int w0 = (int)lroundf(spriteW(art) * k), h0 = (int)lroundf(spriteH(art) * k);
   if (s_runPrevY > 0 && r.y <= 0) s_runJig = 0.45f;   // just landed
   s_runPrevY = r.y;
@@ -322,22 +351,26 @@ void Game::drawJumpFella(int x, int y, int mode, bool alt) {
     if (d > bw) d = bw;
     if (d > bh) d = bh;
     const float R = d * 0.5f;
-    drawRollBall(x + bw * 0.5f, y + bh - R, d, -r.dist / (R > 1 ? R : 1), (r.y <= 0 && ((int)(r.t * 10) & 1)) ? -1 : 0);
+    drawRollBall(x + bw * 0.5f, y + bh - R, d, r.dist / (R > 1 ? R : 1),   // (clockwise: he's rolling to the right)
+                 (r.y <= 0 && ((int)(r.t * 10) & 1)) ? -1 : 0);
     return;
   }
-  // the Alien Cat: drawn a little smaller to sit in its saucer, floating up and down
-  float k2 = (float)(bh - 2) / spriteH(art);
-  if ((float)bw / spriteW(art) < k2) k2 = (float)bw / spriteW(art);
-  int w = (int)lroundf(spriteW(art) * k2), h = (int)lroundf(spriteH(art) * k2);
-  if (w < 3) w = 3;
-  if (h < 3) h = 3;
-  const int bob = (int)lroundf(sinf(r.t * 5.0f) * 0.8f) - 1;   // never quite touching the ground
-  const int ax = x + (bw - w) / 2, sy = y + bh - 2 + bob;       // the saucer's top row
-  drawSquish(ax, sy - h + 1, art, w, h, false, sickShade());
-  for (int i = -1; i <= w; i++) m_.set(ax + i, sy, SH_INK);       // the saucer
-  for (int i = 1; i < w - 1; i++) m_.set(ax + i, sy + 1, SH_MID);
-  if ((int)(r.t * 4) & 1) m_.set(ax + w / 2, sy + 2, SH_INK);   // its blinking light
-  (void)mode;
+  // the Alien Cat: a small one drawn for this game, running in his jet boots. They fire when he jumps: a long flame
+  // on the way up (longer still for the second jump), a flicker on the way down, nothing on the ground.
+  (void)art; (void)k; (void)w0; (void)h0;
+  const int w = spriteW(SPR_MINI_ALIEN) < bw ? spriteW(SPR_MINI_ALIEN) : bw, h = spriteH(SPR_MINI_ALIEN) < bh ? spriteH(SPR_MINI_ALIEN) : bh;
+  const int ax = x + (bw - w) / 2, top = y + bh - h - (alt ? 1 : 0);
+  if (w == spriteW(SPR_MINI_ALIEN) && h == spriteH(SPR_MINI_ALIEN)) m_.sprite(ax, top, SPR_MINI_ALIEN, false, mode, 0, SH_INK, sickShade());
+  else drawSquish(ax, top, SPR_MINI_ALIEN, w, h, false, sickShade());   // (a Lil Fella's box smaller than he is: squeezed to fit)
+  if (r.phase == 1 && r.y > 0) {
+    const int flick = (int)(r.t * 22) & 1;
+    const int len = r.vy > 0 ? (r.air2 ? 4 : 3) + flick : flick;
+    for (int side = 0; side < 2; side++) {
+      const int bx = side ? ax + w - 2 : ax + 1;
+      for (int i = 0; i < len; i++) m_.set(bx, top + h + i, i == len - 1 ? SH_MID : SH_INK);
+      if (r.vy > 0 && len > 2) { m_.set(bx - 1, top + h, SH_MID); m_.set(bx + 1, top + h, SH_MID); }   // the flame's flare at the boot
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -737,7 +770,19 @@ void Game::drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sic
       // (end points map to end points, so squashing never drops the bottom row of the outline)
       const int mx = flip ? w - 1 - dx : dx;
       const int sx = w > 1 ? mx * (sp.w - 1) / (w - 1) : 0, sy = h > 1 ? dy * (sp.h - 1) / (h - 1) : 0;
-      const uint8_t v = sp.px[sy * sp.w + sx];
+      // Drawn smaller than it is, each dot stands for a little block of the picture: it's lit if any dot of the block
+      // is (grey only if grey is all there is). Taking one dot of the block dropped the rest: squashed against a
+      // wall, Big Blobbert's outline came out with gaps.
+      uint8_t v = sp.px[sy * sp.w + sx];
+      if (v != 1 && (w < sp.w || h < sp.h)) {
+        const int ax = w < sp.w ? mx * sp.w / w : sx, bx = w < sp.w ? (mx + 1) * sp.w / w : sx + 1;   // (blocks side by side, none shared: nothing is drawn twice as thick)
+        const int ay = h < sp.h ? dy * sp.h / h : sy, by = h < sp.h ? (dy + 1) * sp.h / h : sy + 1;
+        for (int yy = ay; yy < by && yy < sp.h && v != 1; yy++) for (int xx = ax; xx < bx && xx < sp.w; xx++) {
+          const uint8_t q = sp.px[yy * sp.w + xx];
+          if (q && q != 4) { v = 1; break; }
+          if (q == 4 && !v) v = 4;
+        }
+      }
       if (v) m_.set(x + dx, y + dy, v == 4 ? SH_MID : SH_INK);
       else if (spans && !((x + dx + y + dy) & 1) && sx > rmin[sy] && sx < rmax[sy] && sy > cmin[sx] && sy < cmax[sx]) m_.set(x + dx, y + dy, sick);
     }
@@ -1085,7 +1130,7 @@ void Game::screenAnim() {
     case AN_LOCK: say(anArg_ ? "LOCKED" : "UNLOCKED", 2.0f); break;
     case AN_SQUEEZE: case AN_GROW: say(lifeStageName(), 3.0f); sound(SND_LEVEL); break;   // the stage name ("LIL BLOB" etc.); the fanfare lands with the title
     case AN_LEVELUP:
-      if (pendingEvolution()) {   // now the picker
+      if (pendingEvolution() && !pet.sleeping) {   // now the picker (not if they've fallen asleep since: it comes back when they're up)
         an_ = AN_NONE;
         evoSel_ = 0; sound(SND_WIN); setScreen(S_EVOLVE);
         if (in.down) swallow_ = true;   // a finger that was already down doesn't pick a look
@@ -1303,7 +1348,7 @@ static constexpr int JUMP_FX = 3;
 static constexpr float JUMP_DOTS_PER_M = 4.0f;   // the distance counter is in dots; the score is in metres
 
 void Game::jumpStep(float dtReal, bool press, bool sim) {
-  const int sp = gameSprite();
+  const int sp = jumpSprite();
   const int w = spriteW(sp), h = spriteH(sp);
   Jump& r = jp_;
   const float dtw = dtReal * (r.boost > 0 ? JUMP_BOOST : 1.0f);   // while boosted the whole world runs faster
@@ -1398,7 +1443,7 @@ void Game::jumpStep(float dtReal, bool press, bool sim) {
 }
 
 void Game::screenJump() {
-  const int sp = gameSprite();
+  const int sp = jumpSprite();
   const int FLOOR = GFLOOR;   // (the tall game LCD's bottom row)
   const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h, fx = JUMP_FX;
   Jump& r = jp_;
@@ -1491,7 +1536,9 @@ void Game::screenJump() {
 // wobbly chomper, Big Ballboi rolls round in his hamster ball, the Alien Cat flies a little UFO with a tractor beam.
 // (o.stars counts the planets eaten, o.hits the tummy aches.)
 // ---------------------------------------------------------------------------------------------
-static int orbitHearts(int stars) { return heartsFor(stars, ORBIT_HEART_AT); }
+// PERFECT (the 4th heart) is 26 planets and not one spiky one: a round with a tummy ache in it tops out at GREAT.
+static int orbitHearts(int stars, int hits) { const int n = heartsFor(stars, ORBIT_HEART_AT); return n == 4 && hits > 0 ? 3 : n; }
+int Game::orbitResultHearts() const { return orbitHearts(orb_.stars, orb_.hits); }
 static constexpr float ORB_SLOT = 0.5236f;   // 30 degrees
 static constexpr int ORB_CX = 19, ORB_CY = GAME_MH / 2;   // (centred in the tall game LCD)
 static constexpr float ORB_RX[2] = {12.0f, 17.0f}, ORB_RY[2] = {8.0f, 13.0f};   // (room for the chomper at its fattest; eating is by angle and lane, not by distance)
@@ -1549,7 +1596,7 @@ void Game::orbitStep(float dtReal, bool tap, bool sim) {
   if (o.phase == 1 && (o.t >= 30.0f || o.hits >= 3)) {
     o.phase = 3; o.t = 0;
     if (!sim) {
-      const int hs = orbitHearts(o.stars);
+      const int hs = orbitHearts(o.stars, o.hits);
       pet.exercise(5.0f + 5.0f * hs, 0.2f * hs);
       sv.lifeGames++;
       if (o.stars > orbitBest_) orbitBest_ = o.stars;
@@ -1629,19 +1676,23 @@ void Game::screenOrbit() {
       drawRollBall(cx, cy, 2 * ri + 2, o.th * rr / (ri + 1.0f), o.gulp > 0 ? -1 : (((int)(o.t * 8)) & 1) ? -1 : 0);
     } else if (show && ff == F_BB_ALIEN) {   // the Alien Cat: in a little UFO that tilts toward the way it's going
       const float vx = -sinf(o.th) * rx;   // which way it's moving across the screen
-      const float tilt = vx > 2 ? 0.34f : vx < -2 ? -0.34f : vx * 0.17f;   // (nose down toward the way it's going)
+      const float tilt = 0; (void)vx;   // (level: tipped, at this size, the disc turned into a diagonal smear)
+      (void)0;   // (nose down toward the way it's going)
       auto put = [&](int dx, int dy, uint8_t s) { m_.set(ix + dx, iy + dy + (int)lroundf(tilt * dx), s); };
-      for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 0; dy++) put(dx, dy, 0);   // (the dome's glass: clear behind it)
-      static const char* DOME[4] = {".MMM.", "MI.IM", "MIIIM", "IIIII"};   // the cat's ears and head under the glass, then the rim
-      for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 5; dx++) {
-        const char c = DOME[dy][dx];
-        if (c != '.') put(dx - 2, dy - 3, c == 'M' ? SH_MID : SH_INK);
+      // A flying saucer: a glass dome with the cat's eyes in it, on a wide disc with a row of lights that run round it.
+      static const char* UFO[4] = {
+        "..IIIII..",    // the dome
+        ".I.I.I.I.",    // (the cat's eyes, looking out)
+        "IIIIIIIII",    // the disc
+        ".MMMMMMM."};   // its underside
+      for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 9; dx++) {
+        const char c = UFO[dy][dx];
+        if (c != '.' || (dy == 1 && dx > 0 && dx < 8)) put(dx - 4, dy - 2, c == 'M' ? SH_MID : c == 'I' ? SH_INK : 0);   // (the glass is clear behind)
       }
       if (sick) put(0, -1, SH_MID);   // a tummy ache: green in the face
-      for (int dx = -3; dx <= 3; dx++) put(dx, 1, SH_INK);   // the saucer
-      for (int dx = -2; dx <= 2; dx++) put(dx, 2, SH_MID);
-      if (o.gulp > 0) { for (int k = 3; k <= 5; k++) for (int dx = -(k - 2); dx <= k - 2; dx += 2) put(dx, k, SH_MID); }   // a tractor beam: in it goes
-      else if (((int)(o.t * 4)) & 1) put(0, 3, SH_INK);                                                                 // its blinking light
+      { const int ph = (int)(o.t * 10) % 7; put(-3 + ph, 1, SH_INK); }   // a light running along its underside: the disc spinning
+      if (o.gulp > 0) { for (int k = 2; k <= 4; k++) for (int dx = -(k - 1); dx <= k - 1; dx += 2) put(dx, k, SH_MID); }   // a tractor beam: in it goes
+      else if (((int)(o.t * 4)) & 1) put(0, 2, SH_INK);                                                                 // its blinking light
     } else if (show) {
       // the chomper; Big Blob's wobbles like jelly as it goes, and squashes wide as it gulps
       float ax = r, ay = r;
@@ -1678,16 +1729,12 @@ void Game::screenOrbit() {
   m_.clear();
   snprintf(b, sizeof b, "%d", o.stars);
   m_.textCenter(GOY, b);
-  const int hs = orbitHearts(o.stars);
+  const int hs = orbitHearts(o.stars, o.hits);
   m_.hearts(GOY + 9, hs);
   m_.smallCenter(GOY + 17, resultWord(hs));
-  const bool snack = hs >= 3 && eatRoutine() != 0;   // a good round earns a snack
-  snprintf(b, sizeof b, "BEST %d", orbitBest_);
-  m_.smallCenter(GOY + MH - 5, snack && ((int)(o.t * 1.5f) & 1) ? "SNACK!" : b, SH_MID);
-  if (o.t > 0.6f && in.tap && !onBack()) {
-    if (snack) startAnim(AN_EAT_SNACK, eatSecs());
-    else setScreen(S_MAIN);
-  }
+  snprintf(b, sizeof b, "BEST %d", orbitBest_);   // (no SNACK! any more: the game is for fun, it doesn't feed them)
+  m_.smallCenter(GOY + MH - 5, b, SH_MID);
+  if (o.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
 }
 
 // ---------------------------------------------------------------------------------------------

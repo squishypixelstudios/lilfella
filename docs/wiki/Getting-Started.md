@@ -25,7 +25,9 @@ After "Let's goo!" the opening scene shows a lab eyedropper. Tap the screen once
 ## Turning the screen on and off
 
 - The screen turns off when the device is left untouched (see [Settings](Settings.md) for how long).
-- Turn it back on with a tap, or with the PWR or BOOT button. Picking the device up does not wake it.
+- If it went off by itself, turn it back on with a tap, or with the PWR or BOOT button.
+- If you turned it off with the PWR or BOOT button, only a button turns it back on. Touching the screen does nothing, so it stays off in a pocket or bag.
+- Picking the device up does not wake it.
 - Things that happen while the screen is off (a poop, growing up, an ending) wait for you when you look.
 
 ## Starting over

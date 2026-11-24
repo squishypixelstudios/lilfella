@@ -17,7 +17,7 @@ Everything else carries on. They still get hungry, messy, sick and sleepy, and t
 
 ## Unlocking
 
-Tap the padlock again. The screen asks **UNLOCK?**. Choose YES. Time carries on from where it stopped.
+Tap the padlock again. The screen asks **UNLOCK?**. Choose YES. Time carries on from where it stopped. Unlocking changes nothing else: health, trust, weight and sadness are exactly as they were, so a neglected fella should be looked after before you unlock.
 
 ## Note
 

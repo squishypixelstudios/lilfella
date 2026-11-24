@@ -77,7 +77,9 @@ struct PetData {
   uint8_t pad0[2];            // [0] picked looks, [1] LOCK (packing notes at the top of game.cpp)
   float age;                  // fella-seconds
   float hunger, fun;          // 0..100
-  float unused1;              // (was energy, until v0.10: there is no energy any more. Kept so saves keep their layout)
+  uint16_t restU, upU;        // the body clock (see Pet::tick): sleep in the bank, time awake in the bank, in 2-second
+                              // units (the low 15 bits); the top bit of each is its flag, slept out / worn out.
+                              // (These 4 bytes were energy until v0.10: FIX_BODY clears what an old save left there.)
   float health;               // 0..100
   float chonk;                // 0..100 (35 = ideal); 100 -> they dissolve
   float resent;               // 0..100; 100 -> they dissolve (END_RAN_AWAY, "Lost trust")
@@ -97,15 +99,17 @@ struct PetData {
   uint16_t cleanActs;
   uint16_t sleepyMin;         // age in minutes of the one daytime sleepy nap (the light lesson); 0 = not set
 };
+constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's: up far too long (asleep, whatever it says)
 constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2;   // the starter bug has happened; hunger hit 0 (re-armed once fed)
 enum EvoAcc { ACC_SPEED, ACC_CLEAN, ACC_WEIGHT, ACC_STRENGTH, ACC_NEGLECT, ACC_LOVE };
 
 struct SimCtx {
   bool night;             // their bedtime (depends on the life stage)
   bool lightOff;          // lights off (what a sleeper wants; a nap passes quicker)
-  bool away;              // offline catch-up: gentler, never ends the game
+  bool away;              // offline catch-up: the same rates as awake play, and a life can end (the ending is shown when the game next opens)
   bool newborn = false;   // just out of the dropper: stays awake (even at bedtime) so you can look after them
   bool locked = false;    // LOCK: they don't age (so never grow up) and nothing ends their life; every need carries on
+  float nightLen = 10 * 3600.0f;   // how long their night is (seconds; it depends on the life stage): the body clock's measure
 };
 
 // Upkeep that eases off as they grow up (all by age in seconds)
@@ -126,6 +130,7 @@ class Pet {
   float nap = 0;              // seconds left of a daytime nap (only the Lil Blob's test nap starts one)
   bool ended = false;         // an ending event has been emitted
   float sadAcc = 0;           // seconds toward the next sadness unit (or back off one)
+  float restAcc = 0, upAcc = 0;   // the body clock's odd seconds (under one saved unit)
   uint32_t rng = 12345;
 
   void newPet(uint32_t seed, int breed, const char* name);

@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.6)
+# Lil Fella (v1.0.7)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.6-amoled18-merged.bin` | `lil-fella-v1.0.6-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.6-amoled18-merged.bin` | `lil-fella-v1.0.7-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -78,7 +78,7 @@ the serial monitor open, check these in order:
 ## How to play
 | icon | does |
 | --- | --- |
-| **Feed** (fish + bowl) | serves a meal (refused when completely full). Lil Blob absorbs its food; every other look has its own eating routine. Big Blorbus eats too; their Play menu has ORBIT CATCH in place of MOVE (eat the planets, dodge the spiky ones; 3+ hearts earns a snack) |
+| **Feed** (fish + bowl) | serves a meal (refused when completely full). Lil Blob absorbs its food; every other look has its own eating routine. Big Blorbus eats too; their Play menu has ORBIT CATCH in place of MOVE (eat the planets, dodge the spiky ones) |
 | **Light** (bulb) | a switch: tap to turn the light off or on. They sleep at bedtime (see below) and want the light off; Leave it on for more than 15% of their night's sleep and they wake up **sick**. Turning it off in the day just makes it dark (a tap on the LCD shows the time) |
 | **Play** (yarn) | four games. **MOVE**: things fall from the ceiling; slide your finger anywhere to move them (one hit ends it; 27-30 s is perfect). **JUMP**: a side-scroller; tap to jump (and again in the air for a double jump: a card says so before the run starts). Power-ups turn up at a different height and distance every time. **YEET**: press anywhere and drag back to stretch the sling (a dotted line shows the way), let go: trampolines, springs, bumpers and gusts help, rocks, birds, clouds and mud don't; score in metres, best saved. **POP**: a bubble shooter after Puzzle Bobble: slide a finger to aim, let go to fire, match three of a kind (X, triangle, diamond, empty, black) to pop them; clear the field before the ceiling pushes it over the line. POP has the whole screen: the icons are put away, the LCD is taller, and BACK (top right) leaves ([how to play](docs/wiki/POP.md)). Each raises happiness by how well it went (up to 4 hearts) |
 | **Medicine** (hollow +, bottom row, second from the left) | one dose cures one sickness (they stack: "1 MORE" until the last). The dose works the moment you give it and the animation can't be cut short. Refused when they're not sick |
@@ -99,9 +99,11 @@ the serial monitor open, check these in order:
   **erase everything** (every fella, old friends and settings, back to the first-start clock page) and touch debug.
   The **Journal** marks every look you've raised, by stage.
 - **Auto off:** left untouched, the screen turns off after **5 Sec**, **15 Sec**, **30 Sec** (default) or **1 Min**; **Never**
-  keeps it on (it dims after 45 s untouched). Never during setup, a game or the look picker; a game left untouched
+  keeps it on (it dims after 20 s untouched). Never during setup, a game or the look picker; a game left untouched
   for 30 s goes back home.
-- **Turning the screen on** takes a tap or the PWR / BOOT button; picking the device up doesn't. The waking tap only
+- **Turning the screen on:** gone off by itself (Auto off), it comes back with a tap or the PWR / BOOT button. Turned off
+  with PWR / BOOT, only a button brings it back: touches are ignored (in a pocket, say). Picking the device up doesn't wake
+  it. The waking tap only
   turns the screen on (it doesn't also press anything). Things that happen while it's off (a poop, growing up, an
   ending) are waiting when you look.
 - A new blob gets a random name from the list in `src/game/game.cpp` (NEW NAME for another, or keep it).
@@ -132,7 +134,8 @@ fastest) need the most looking after.
 Poops need something in the tummy, and at night they hold it until morning.
 
 **Bedtime:** Lil Blob 8pm-10am, Lil Blub 9pm-9am, Lil Blunkus 9:30pm-8:30am, Lil Fella 10pm-8am. Overnight their needs
-barely drop. A brand new Lil Blob's bedtime waits 30 minutes: one made during sleep time falls asleep 30 minutes afterwards (its test nap still comes at 6-9 minutes, and can run on into the night). When they fall asleep they want the light off (the SLEEPY call); leaving it on for 15 minutes is a care
+barely drop. (They also keep a body clock, so setting the clock can't buy sleep: slept a night and 2 hours more, they're up whatever
+the clock says until most of a day has gone by; up a day and 4 hours more, they sleep whatever it says.) A brand new Lil Blob's bedtime waits 30 minutes: one made during sleep time falls asleep 30 minutes afterwards (its test nap still comes at 6-9 minutes, and can run on into the night). When they fall asleep they want the light off (the SLEEPY call); leaving it on for 15 minutes is a care
 mistake, and for more than 15% of the night, a sickness. They wake in the morning and the light comes back on (woken in
 the night to be fed, it stays off).
 
@@ -169,7 +172,10 @@ First the caption (BYE BYE / THANK YOU with sparkles when recycled; otherwise OH
 dissolve into a puddle. The dropper comes down over it and waits, with PUSH blinking: **press to squeeze the bulb, let go
 and it sucks the puddle up** (a tap does both). It rises and the name page opens: name the new blob and push the
 dropper again to squeeze them out.
-Health only drops while they're awake, so a night's sleep is always safe, and being away (device off) never ends a life.
+Health only drops while they're awake, so a night's sleep is always safe. Being away (device off) is not safe: time passes
+for them at the same rate, and a fella left without care can die while the device is off (in the simulator, a full,
+healthy one left off is gone in under two days). The ending doesn't play until you're back: it's the first thing shown
+when the device is next switched on. LOCK holds while the device is off too: a locked fella never ages or dies.
 In the simulator a player who checks in every 4 hours (or every 7 hours in the day) gets a full life; once or twice a
 day isn't enough for a young fella.
 

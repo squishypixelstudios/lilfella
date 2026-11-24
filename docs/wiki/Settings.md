@@ -6,10 +6,10 @@ Open Settings by holding the screen for about one second. This works on the home
 
 | Setting | What it does |
 | --- | --- |
-| **Sound** | The volume, from **0** (off) to **5** (max). Each tap is one step quieter (2, 1, 0 OFF), then round to 5 MAX. A new save starts at 3. |
-| **Brightness** | Cycles through five levels. A new save starts at 3. |
+| **Sound** | The volume, from **0** (off) to **5** (max). Each tap is one step quieter (2, 1, 0 OFF), then round to 5 MAX. A new save starts at 2. |
+| **Brightness** | Cycles through five levels: 20, 50, 100, 150 and 220 out of 255. A new save starts at 2. |
 | **Screen** | Switches between **LCD** (the classic grey) and **NIGHT** (inverted colours). |
-| **Auto off** | How long the screen waits before turning off when untouched. The steps are 5 Sec, 15 Sec, 30 Sec (the default), 1 Min, and Never. An animation is never cut off part-way. Never keeps the screen on, but it dims after 45 seconds untouched. |
+| **Auto off** | How long the screen waits before turning off when untouched. The steps are 5 Sec, 15 Sec, 30 Sec (the default), 1 Min, and Never. An animation is never cut off part-way. Never keeps the screen on, but it dims after 20 seconds untouched. |
 | **More** | Goes to page 2. |
 
 ## Page 2
@@ -18,7 +18,7 @@ Open Settings by holding the screen for about one second. This works on the home
 | --- | --- |
 | **Old friends** | The fellas you have raised before. See [Old Friends and Journal](Old-Friends-and-Journal.md). |
 | **Journal** | Every look you have raised, by stage. See [Old Friends and Journal](Old-Friends-and-Journal.md). |
-| **Clock** | Sets the date and time. |
+| **Clock** | Sets the date and time (years 2025 to 2089). On the web page the clock is your computer's and cannot be set: the row shows the time with AUTO. If the device's clock was lost while it was off (a flat or removed battery), you are asked to set it at start, and the time you were away is counted from what you enter. |
 | **Speed** | A developer option that speeds up time for testing: x1, x1000, x3000. The code marks it for removal before the final version. |
 | **More** | Goes to page 3. |
 

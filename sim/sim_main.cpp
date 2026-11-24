@@ -702,11 +702,11 @@ static int cmdGrowth() {
     p.setClock(13, 0); g.pet.nap = 600; run(g, p, 1.5f);   // daytime nap: worn out
     g.pet.d.pad1[1] = 0; g.pet.sleeping = true; g.pet.nap = 600;
     int asleepFrames = 0;
-    for (int i = 0; i < 90; i++) { g.idleSec = 100; step(g, p); if (g.pet.sleeping) asleepFrames++; if ((g.scr == S_EVOLVE || g.anim() == AN_LEVELUP) && g.pet.sleeping) opened = true; }
+    for (int i = 0; i < 90; i++) { g.idleSec = 60; step(g, p); if (g.pet.sleeping) asleepFrames++; if ((g.scr == S_EVOLVE || g.anim() == AN_LEVELUP) && g.pet.sleeping) opened = true; }
     if (asleepFrames < 80) printf("    (nap only lasted %d frames)\n", asleepFrames);
     snprintf(b, sizeof b, "stage %d: no picker during a nap", st + 1); check(!opened, b);
     // wakes up: now it opens
-    g.pet.sleeping = false; g.idleSec = 0;
+    g.pet.sleeping = false; g.pet.nap = 0; g.idleSec = 0;   // (the nap is over: the picker waits for them to be really awake)
     // first the level-up: they pulse small-big three times with sounds, and only then the picker
     const int boing0 = p.soundCount[SND_BOING], coin0 = p.soundCount[SND_COIN], win0 = p.soundCount[SND_WIN];
     int frames = 0, lvl = 0, minLit = 9999, maxLit = 0; bool pickerEarly = false;
@@ -1194,7 +1194,7 @@ static int cmdEat() {
   d.pad0[0] = 0; d.age = DROP_AGE + 10; eat(0);   // Lil Blob: still the absorb
   for (int f = F_BABY; f < F_COUNT; f++) { char b[64]; snprintf(b, sizeof b, "%s was fed", Game::lookName(f)); check(seen[f], b); }
   check(marshyWalls[0] > 0 && marshyWalls[1] > 0, "Marshy: both walls get picked");
-  // Big Blorbus: Feed is Orbit Catch; a good round (3+ hearts) ends in a snack, a poor one doesn't
+  // Big Blorbus: Orbit Catch ends on its score, good round or poor: no snack afterwards
   for (int good = 0; good < 2; good++) {
     d.pad0[0] = Game::packLooks(1, 1, 1); d.age = AGE_BLORBUS + 100; d.pad1[1] &= ~(7 << 2);
     for (int c = 0; c < 3; c++) for (int t = 0; t < 4; t++) for (int a = 0; a < 4; a++) {
@@ -1205,11 +1205,14 @@ static int cmdEat() {
     d.age = AGE_BLORBUS + 100; g.evoSetChoice(4, 1); calm(); step(g, p); if (g.scr != S_MAIN) run(g, p, 2.4f); calm();
     check(stageOfForm(g.form()) == 4, "orbit test: a Big Blorbus");
     memset(&g.orb_, 0, sizeof g.orb_); g.scr = S_ORBIT; run(g, p, 0.2f);
+    if (good) { const Game::Orbit o0 = g.orb_; int hs[3];
+      for (int k = 0; k < 3; k++) { g.orb_.stars = 30; g.orb_.hits = k; hs[k] = g.orbitResultHearts(); }
+      g.orb_ = o0;
+      check(hs[0] == 4 && hs[1] == 3 && hs[2] == 3, "Orbit Catch: PERFECT is 26+ planets with no spiky one (one hit: GREAT at most)"); }
     g.orb_.phase = 3; g.orb_.t = 0; g.orb_.stars = good ? 20 : 6; run(g, p, 1.0f);
     check(g.orb_.t > 0.6f, "the Orbit Catch result screen's clock runs (so a tap can leave it)");
     tapDot(g, p, 20, 14); run(g, p, 0.1f);
-    check(good ? g.scr == S_ANIM : g.scr == S_MAIN, good ? "a good Orbit Catch round: a snack" : "a poor round: straight back home");
-    if (good) { run(g, p, g.eatSecs() + 0.5f); check(g.scr == S_MAIN, "after the snack: home"); }
+    check(g.scr == S_MAIN, good ? "a good Orbit Catch round: straight back home (no snack: the game is for fun, not food)" : "a poor round: straight back home");
   }
   return fails ? (printf("eat: %d FAILED\n", fails), 1) : (printf("eat: all ok (every look, meal and snack)\n"), 0);
 }
@@ -1493,6 +1496,203 @@ struct NewTests {
     }
     char b[80]; snprintf(b, sizeof b, "every look, 12 flights each (%d frames): never below the ground line", frames); check(!bad, b);
   }
+  // What the chaos testing found (wild taps, clock cheats, damaged saves): each fix, held in place.
+  void chaos() {
+    printf("chaos fixes\n");
+    {   // the button puts the screen out: a touch doesn't bring it back, a button does; gone out by itself, a touch does
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      g.pet.d.digestTimer = 1e6f;
+      p.button = true; run(g, p, 0.3f);
+      check(!g.displayOn(), "(the button puts the screen out)");
+      tap(g, p, 92, 120); run(g, p, 0.5f); tapIcon(g, p, IC_FEED); run(g, p, 0.5f);
+      check(!g.displayOn() && g.scr == S_MAIN && g.anim() == AN_NONE, "put out with the button: taps leave it out, and do nothing");
+      p.button = true; run(g, p, 0.3f);
+      check(g.displayOn(), "a button turns it back on");
+      p.autoOff = true; run(g, p, 40.0f); p.autoOff = false;
+      check(!g.displayOn(), "(left alone, the screen goes out by itself)");
+      tap(g, p, 92, 120); run(g, p, 0.3f);
+      check(g.displayOn(), "gone out by itself: a touch turns it back on");
+    }
+    auto setup = [](Game& g, SimPlat& p, bool squeeze) {   // clock OK, title, Let's goo!, (push the dropper)
+      tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182);
+      if (squeeze) { tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f); }
+    };
+    {   // Erase everything, a new fella, a restart: its LOCK and its sicknesses are still there
+      SimPlat p; Game g(&p); g.begin(); setup(g, p, true);
+      g.eraseAll(); run(g, p, 0.3f); setup(g, p, true);
+      g.pet.d.age = 2 * DAY; g.pet.getSick(SICK_LIGHT); g.pet.getSick(SICK_HUNGER); g.setLocked(true);
+      const int st = g.pet.sickStack();
+      Game h(&p); h.begin();
+      check(h.locked() && h.pet.sickStack() == st && st == 2, "after Erase everything, a restart keeps the new fella's LOCK and sicknesses");
+      // and a save already made that way (the newest upgrade marked done, the old ones not) is left alone too
+      h.sv.fixes = FIX_AUTOOFF; h.autosave(true);
+      Game k(&p); k.begin();
+      check(k.locked() && k.pet.sickStack() == 2, "a save from before that fix loads with them too");
+    }
+    {   // named but not squeezed out: the dropper waits while the game is closed
+      SimPlat p; Game g(&p); g.begin(); setup(g, p, false);
+      check(g.form() == F_DROPPER, "(named, still in the dropper)");
+      const float hu = g.pet.d.hunger;
+      p.button = true; run(g, p, 0.3f);
+      p.epochOffset += 3 * 86400;
+      Game h(&p); h.begin(); run(h, p, 1.0f);
+      check(h.sv.hasBlob && h.form() == F_DROPPER && h.pet.d.age == 0 && h.pet.d.hunger == hu && h.scr == S_MAIN && !h.sv.hallCount, "3 days off with a blob still in the dropper: it has waited, untouched");
+    }
+    {   // YEET: nothing but BACK outside the play
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      PetData& d = g.pet.d; d.hunger = 50; d.digestTimer = 1e6f; g.pet.getSick(SICK_HUNGER);
+      bool stayed = true; const int meals = d.pad2;
+      static const int at[6][2] = {{30, 12}, {75, 12}, {150, 40}, {30, 185}, {75, 185}, {110, 185}};
+      for (int ph = 0; ph < 2; ph++) for (auto& q : at) {
+        g.startYeet(); run(g, p, 0.4f);
+        if (ph) { tapDot(g, p, 20, 14); run(g, p, 0.3f); }   // (past the how-to card)
+        tap(g, p, q[0], q[1]); run(g, p, 0.3f);
+        if (g.scr != S_YEET) { stayed = false; printf("    tap (%d,%d) left YEET for screen %d\n", q[0], q[1], (int)g.scr); }
+        g.setScreen(S_MAIN); g.an_ = AN_NONE;
+      }
+      check(stayed && d.hunger <= 50 && !g.lightOff() && g.pet.sickStack() == 1 && d.pad2 == meals, "YEET: taps where the icons would be do nothing (no feeding, light, medicine or quitting)");
+      g.startYeet(); run(g, p, 0.4f); tap(g, p, 145, 15); run(g, p, 0.2f);
+      check(g.scr == S_MAIN, "YEET: BACK still leaves");
+    }
+    {   // a save that fails its check is not written over by leaving the device alone
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0)); g.autosave(true);
+      p.store[300] ^= 0x10;
+      const std::vector<uint8_t> bad = p.store;
+      Game h(&p); h.begin();
+      check(!h.sv.hasBlob && h.scr == S_SETUP_CLOCK, "(a damaged save: the game starts as new)");
+      p.autoOff = true; run(h, p, 400.0f); p.button = true; run(h, p, 0.5f); p.button = true; run(h, p, 0.5f); p.autoOff = false;
+      check(p.store == bad, "left alone for minutes, screen off and on: the damaged save is still what's stored");
+      Game k(&p); k.begin(); run(k, p, 0.3f);
+      tap(k, p, 92, 195); run(k, p, 0.3f);   // OK on the clock page: the player has started over
+      check(p.store != bad && p.store.size() == sizeof(SaveData), "OK on the clock page: now the new game is saved");
+      SimPlat q; Game n(&q); n.begin(); run(n, q, 200.0f);
+      check(q.store.empty(), "a new device left on the clock page stores nothing");
+    }
+    {   // a gift left on the floor waits while the game is closed
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; d.digestTimer = 1e6f; d.exploreTimer = 1e9f; d.nextSick = 1e9f;
+      p.setClock(9, 0); run(g, p, 1.5f);
+      d.giftOnFloor = GIFT_SHELL; d.giftAge = 60; p.button = true; run(g, p, 0.3f);
+      p.epochOffset += 5 * 3600;
+      Game h(&p); h.begin(); run(h, p, 5.0f);
+      check(h.sv.hasBlob && h.pet.d.giftOnFloor == GIFT_SHELL && h.pet.d.giftAge < 120, "5 hours off: the gift on the floor is still there when they're back");
+      h.pet.sleeping = false; h.simulate(900, false);
+      check(h.pet.d.giftOnFloor == GIFT_NONE, "(and it still goes after its 15 minutes with the game open)");
+    }
+    {   // Old friends: a Big Blorbus fits its row
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      int ink[2] = {0, 0}; std::vector<uint8_t> name[2];
+      for (int k = 0; k < 2; k++) {
+        g.sv.hallCount = 2;
+        for (int i = 0; i < 2; i++) { HallEntry& e = g.sv.hall[i]; memset(&e, 0, sizeof e); strcpy(e.name, "Wwwwwwwwww"); e.age = 30; e.flags = HE_HOURS; e.look = (uint8_t)((k && i ? F_BB_BLOBBERT : F_S0) + 1); }   // (the second row: a Lil Blub, then Big Blobbert)
+        g.friendsPage_ = 0; g.setScreen(S_FRIENDS); step(g, p);
+        for (int y = 26 + 40; y < 26 + 80; y++) for (int x = 0; x < 14; x++) if (fb.px[y * W + x] == SH_INK) ink[k]++;        // left of the picture column
+        for (int y = 26 + 40 + 2; y < 26 + 40 + 12; y++) for (int x = 56; x < W; x++) name[k].push_back(fb.px[y * W + x]);      // the second row's name
+        for (int y = 26; y < 26 + 40; y++) for (int x = 0; x < W; x++) name[k].push_back(fb.px[y * W + x]);                    // and all of the row above it
+      }
+      check(!ink[1] && name[0] == name[1], "Old friends: a Big Blorbus's picture stays in its own space (the names and the row above are untouched)");
+    }
+    {   // a night switched off: the light is on in the morning, as when the game is left open
+      for (int k = 0; k < 2; k++) {
+        SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+        PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; d.digestTimer = 1e6f; d.exploreTimer = 1e9f; d.nextSick = 1e9f;
+        p.setClock(22, 30); run(g, p, 2.5f);
+        g.setLight(true); run(g, p, 1.0f);
+        p.button = true; run(g, p, 0.3f);
+        p.epochOffset += (k ? 4 : 14) * 3600 + 1800;   // back at 13:00 the next day, or at 03:00 that night
+        Game h(&p); h.begin(); run(h, p, 1.5f);
+        if (!k) check(h.sv.hasBlob && !h.lightOff(), "off for the night, on at 13:00: they're up and the light is on");
+        else check(h.lightOff(), "off at bedtime, on again at 03:00: the light is still off");
+      }
+    }
+  }
+  // The clock cheats the chaos testing found: the body clock, a lost clock, the browser page's clock, a hidden tab.
+  void clockCheats() {
+    printf("clock cheats\n");
+    auto flags = [](const PetData& d) { return ((d.restU | d.upU) & BODY_FLAG) != 0; };
+    auto cared = [](PetData& d) { d.hunger = d.fun = 90; d.health = 100; d.resent = 0; d.chonk = 35; d.droppings = d.floorMess = 0; memset(d.sick, 0, 3); d.exploreTimer = 1e9f; d.exploring = 0; };
+    auto setGameClock = [](Game& g, SimPlat& p, int h, int m) { g.turboOffset_ = 0; p.setClock(h, m); g.updateClock(); };
+    static const float AGES[3] = {BABY_END + 600, CHILD_END + 600, TEEN_END + 600};
+    static const char* const WHO[3] = {"Lil Blub", "Lil Blunkus", "Lil Fella"};
+    for (int st = 0; st < 3; st++) {
+      const float nl = st == 0 ? 12.0f : st == 1 ? 11.0f : 10.0f;   // hours of night at each stage
+      float frac[3] = {0, 0, 0}; bool flagged = false, wrongSide = false;
+      for (int mode = 0; mode < 3; mode++) {   // 0: the clock left alone; 1: set to night every 9 hours; 2: set to noon every 9 hours
+        SimPlat p; Game g(&p); g.begin(); grown(g, p, AGES[st], Game::packLooks(1, 1, st == 2 ? 1 : 0));
+        PetData& d = g.pet.d; g.setLocked(true);   // (locked: they stay this stage for the whole run)
+        setGameClock(g, p, 10, 0);
+        long asleep = 0, total = 0;
+        for (int h = 0; h < 24 * 21; h++) {
+          if (mode && h % 9 == 0) setGameClock(g, p, mode == 1 ? 22 : 12, 5);
+          for (int m = 0; m < 60; m++) {
+            cared(d); g.simulate(60, false);
+            if (h >= 24) { total++; if (g.pet.sleeping) asleep++; }   // (the first day settles in)
+            if (!mode) { if (flags(d)) flagged = true; if (h >= 24 && g.pet.sleeping != g.isNight(g.hour, g.minute) && g.pet.grump <= 0) wrongSide = true; }
+          }
+        }
+        frac[mode] = (float)asleep / (float)total;
+      }
+      char b[128];
+      snprintf(b, sizeof b, "%s, clock left alone for 3 weeks: asleep at night, up in the day, body clock never steps in", WHO[st]);
+      check(!flagged && !wrongSide && fabsf(frac[0] - nl / 24.0f) < 0.02f, b);
+      snprintf(b, sizeof b, "%s, clock set to night every 9 h: no more sleep than an honest day (%.0f%% asleep, honest %.0f%%)", WHO[st], frac[1] * 100, frac[0] * 100);
+      check(frac[1] < frac[0] + 0.04f, b);
+      snprintf(b, sizeof b, "%s, clock set to noon every 9 h: no less sleep than an honest day (%.0f%% asleep)", WHO[st], frac[2] * 100);
+      check(frac[2] > frac[0] - 0.06f, b);   // (a few minutes of night at the end of each 9 hours buys a Lil Blub about an hour a day: no more)
+    }
+    {   // the body clock is saved: a restart doesn't give a slept-out fella a fresh night
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
+      PetData& d = g.pet.d; g.setLocked(true); setGameClock(g, p, 22, 5);
+      for (int m = 0; m < 60 * 13; m++) { cared(d); if (m % 300 == 0) setGameClock(g, p, 22, 5); g.simulate(60, false); }
+      const bool out = (d.restU & BODY_FLAG) && !g.pet.sleeping;
+      g.autosave(true);
+      Game h(&p); h.begin(); h.turboOffset_ = 0; p.setClock(22, 5); h.updateClock();
+      for (int m = 0; m < 30; m++) { cared(h.pet.d); h.simulate(60, false); }
+      check(out && !h.pet.sleeping && (h.pet.d.restU & BODY_FLAG), "slept out, then switched off and on: still slept out (the body clock is saved)");
+    }
+    {   // an old save's energy bytes are not a body clock
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
+      g.pet.d.restU = 0xFFFF; g.pet.d.upU = 0xC2C8; g.sv.fixes &= (uint8_t)~FIX_BODY; g.autosave(true);
+      Game h(&p); h.begin();
+      check(!h.pet.d.restU && !h.pet.d.upU && (h.sv.fixes & FIX_BODY), "a save from before the body clock: its old bytes are cleared once");
+    }
+    {   // the clock lost while off (battery out): the time away is charged when the clock is set again
+      struct LostPlat : SimPlat { bool lost = false; bool rtcGet(DateTime& dt) override { return lost ? false : SimPlat::rtcGet(dt); } void rtcSet(const DateTime& dt) override { lost = false; SimPlat::rtcSet(dt); } };
+      LostPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
+      PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; setGameClock(g, p, 9, 0);
+      g.autosave(true);
+      const float age0 = d.age; const uint32_t seen = g.sv.lastSeen;
+      p.lost = true;
+      Game h(&p); h.begin(); run(h, p, 0.5f);
+      check(h.scr == S_SETUP_CLOCK && h.pet.d.age == age0, "(no clock at the start: the clock page, nothing charged yet)");
+      const DateTime t = fromEpoch(seen + 10 * 3600);
+      h.clockSel_[0] = t.year; h.clockSel_[1] = t.month; h.clockSel_[2] = t.day; h.clockSel_[3] = t.hour; h.clockSel_[4] = t.minute;
+      tap(h, p, 92, 195); run(h, p, 0.5f);
+      check(h.scr == S_MAIN && h.pet.d.age > age0 + 9 * 3600 && h.pet.d.hunger < 60, "the clock set 10 hours on: those 10 hours are charged (they used to cost nothing)");
+      h.clockSel_[0] = 2099; h.setScreen(S_SETUP_CLOCK); step(h, p);
+      check(h.clockSel_[0] <= 2089, "the clock page stops at 2089 (2099 rolled the clock chip over to a date it rejects)");
+    }
+    {   // the browser page: the computer's clock, not the player's
+      struct HostPlat : SimPlat { bool clockFromHost() override { return true; } };
+      HostPlat p; Game g(&p); g.begin(); run(g, p, 0.3f);
+      check(g.scr == S_TITLE, "the computer's clock: a new game starts at the title, no clock page");
+      tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
+      check(g.sv.hasBlob && g.scr == S_MAIN, "(and plays on from there)");
+      g.setPage_ = 1; g.setScreen(S_SETTINGS); run(g, p, 0.3f);
+      tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); run(g, p, 0.3f);
+      check(g.scr == S_SETTINGS, "the computer's clock: Settings' Clock row opens nothing");
+    }
+    {   // frames that stop (a tab in the background): the gap is time away
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
+      PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; setGameClock(g, p, 9, 0); run(g, p, 2.0f);
+      const float a0 = d.age;
+      p.ms += 60 * 1000; step(g, p);
+      check(d.age < a0 + 5, "a one-minute stall is just a stall");
+      d.hunger = d.fun = 100;
+      p.ms += 6 * 3600 * 1000; step(g, p); run(g, p, 0.5f);
+      check(d.age > a0 + 5.5f * 3600 && d.hunger < 70 && g.sv.hasBlob, "no frames for 6 hours: 6 hours have passed for them (it used to be a free pause)");
+    }
+  }
   void lock() {
     printf("LOCK\n");
     SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
@@ -1542,9 +1742,12 @@ struct NewTests {
     // unlock: life goes on
     g.setScreen(S_MAIN); tapIcon(g, p, IC_LOCK); run(g, p, 0.3f);
     check(g.scr == S_LOCK, "locked: the icon asks about unlocking");
+    d.health = 2; d.resent = 97; d.sadness = 70; d.chonk = CHONK_LIMIT - 2;
+    g.setLocked(false);   // (the unlocking itself, with no frames of play around it)
+    check(d.health == 2 && d.resent == 97 && d.sadness == 70 && d.chonk == CHONK_LIMIT - 2, "unlocking changes nothing: health, trust, sadness and weight are as they were (no free rescue)");
+    g.setLocked(true); d.health = 60; d.resent = 20; d.sadness = 0; d.chonk = 40;
     tapDot(g, p, 10, 23); step(g, p);
     check(!g.locked() && g.anim() == AN_LOCK, "YES: unlocked");
-    check(d.health >= 30 && d.resent <= 80 && d.sadness == 0, "unlocking a neglected fella leaves room to put things right");
     run(g, p, 4.5f);
     check(!g.pet.ended && g.scr == S_MAIN, "and they are still here after the padlock opens");
     d.hunger = d.fun = 90; d.health = 100; d.resent = 0; d.sadness = 0;
@@ -1556,7 +1759,7 @@ struct NewTests {
     check(g.pet.ended || g.scr == S_ENDING, "unlocked: endings are back");
     // an old save's training bar is not a lock
     { SimPlat q; Game h(&q); h.begin(); grown(h, q, CHILD_END + 60, Game::packLooks(1, 1, 0));
-      h.pet.d.pad0[1] = 1; h.sv.fixes &= ~FIX_LOCK; h.autosave(true);
+      h.pet.d.pad0[1] = 1; h.sv.fixes = FIX_SICK; h.autosave(true);   // (all a v0.07 save had done)
       SimPlat r; r.store = q.store; Game k(&r); k.begin();
       check(!k.locked(), "a v0.07 save with 1 training point: loads unlocked"); }
     // lessons: 7 icons, LOCK is not one of them
@@ -1669,9 +1872,9 @@ struct NewTests {
       if (f == F_BB_BLOBBERT || f == F_BB_BALLBOI) continue;   // (the two giants nearly fill the screen: they lean on the box)
       if (!setLook(g, (Form)f)) continue;
       g.scr = S_MAIN; g.an_ = AN_NONE; g.pet.sleeping = false; d.exploring = 0; d.droppings = 3; d.floorMess = 0; d.hunger = d.fun = 80;
-      run(g, p, 3.0f); g.scr = S_MAIN; g.an_ = AN_NONE;
+      g.idleSec = 0; run(g, p, 3.0f); g.scr = S_MAIN; g.an_ = AN_NONE;
       int idle, alt, sl; g.blobSprite((Form)f, idle, alt, sl);
-      for (int i = 0; i < 30 * 25; i++) { step(g, p); d.droppings = 3; if (g.scr == S_MAIN && (int)g.blobX() + spriteW(idle) > BOX_X) { bad++; printf("    look %d stands on the box (x %d w %d)\n", f, (int)g.blobX(), spriteW(idle)); break; } }
+      for (int i = 0; i < 30 * 25; i++) { g.idleSec = 0; step(g, p); d.droppings = 3; if (g.scr == S_MAIN && (int)g.blobX() + spriteW(idle) > BOX_X) { bad++; printf("    look %d stands on the box (x %d w %d)\n", f, (int)g.blobX(), spriteW(idle)); break; } }
     }
     check(!bad, "no look ever stands on the box");
   }
@@ -1779,7 +1982,7 @@ struct NewTests {
 }  // namespace lf
 static int cmdNew() {
   lf::NewTests t;
-  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.lock(); t.sounds();
+  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.lock(); t.chaos(); t.clockCheats(); t.sounds();
   return t.fails ? (printf("new: %d FAILED\n", t.fails), 1) : (printf("new: all ok\n"), 0);
 }
 

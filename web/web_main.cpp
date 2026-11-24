@@ -9,6 +9,7 @@ struct WebPlat : Platform {
   uint32_t ms = 0;
   int64_t epochOffset = 0;
   bool idleAutoOff() override { return false; }   // the page stays lit while you watch (off after 3 untouched minutes)
+  bool clockFromHost() override { return true; }   // the computer's clock, read on every load: not the player's to set
   uint8_t store[2048]; uint32_t storeLen = 0; bool storeDirty = false;
   int16_t sndq[32]; int sh = 0, st = 0;
   uint32_t seed = 1;

@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.6";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.0.7";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -168,9 +168,12 @@ class Game {
   float simAccum_ = 0, clockT_ = 0, saveT_ = 0, saveCool_ = 0;
   uint32_t turboOffset_ = 0;
   bool screenOn_ = true;
+  bool offByButton_ = false;   // the screen was put out with PWR / BOOT: only a button turns it back on (a timeout: a touch does too)
   uint8_t bright_ = 200;
   float anim_ = 0, scrT_ = 0;
   bool dirty_ = false;
+  bool catchUpOwed_ = false;   // started with no clock: the time away is charged when the clock page's OK gives one
+  bool holdSave_ = false;   // started from defaults: nothing is written until the player does something to keep (autosave)
 
   // screens
   Screen prev_ = S_MAIN;
@@ -254,6 +257,7 @@ private:
   void scheduledTick();       // the timed events of growing up: the starter bug, the sleepy nap
   void bedtime(int& startMin, int& endMin) const;   // their sleep hours (minutes of the day) by life stage
   bool isNight(int h, int m) const;
+  float nightSecs() const;   // how long their night is, in seconds (the body clock's measure: pet.cpp)
   bool lessonsOn() const { return (pet.d.pad2 & 0x8000) && !(pet.d.pad2 & 0x4000); }
   static constexpr uint16_t LESSON_MASK = 0xFF & ~(1u << IC_LOCK);   // the 7 icons that have a lesson (LOCK has none)
   bool lessonsDone() const { return (pet.d.pad2 & LESSON_MASK) == LESSON_MASK; }
@@ -349,12 +353,15 @@ private:
   void handleEvents();
   void updatePower();
   void backHomeForSleep();
-  void wake() { idleSec = 0; screenOn_ = true; }      // only for a tap, the button or power-on
+  void wake() { idleSec = 0; screenOn_ = true; offByButton_ = false; }      // only for a tap, the button or power-on
+public:
+  bool touchWakes() const { return !offByButton_; }   // screen off: does a touch turn it back on? (not after the button put it out)
+private:
   void stayAwake() { if (screenOn_) idleSec = 0; }   // something happened: keep a lit screen lit, never switch it on
   void setScreen(Screen s);
   void sound(Sound s);
   bool tapPending_ = false;   // a plain tap sounds only if nothing else did that frame (see sound())
-  void autosave(bool force);
+  void autosave(bool force, bool passive = false);   // passive: nobody asked for it (the screen going off)
   void applyOfflineCatchUp();
   int offlineEnding_ = 0;     // an ending that happened while the game was closed (Ending); shown when it next opens
   void newPet();
@@ -418,7 +425,9 @@ private:
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
   int gameSprite() const;     // the fella's size in the games (a smaller one for the young; a Big Blorbus plays at its Lil Fella's size)
   int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)
-  float gameFit() const;      // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
+  float gameFit() const;
+  int orbitResultHearts() const;   // ORBIT CATCH: the hearts for the round so far (view.cpp)      // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
+  int jumpSprite() const;     // JUMP's box: gameSprite(), but Puff, Loaf and Puddle (19-20 dots, too wide to clear things with one jump) get hand-drawn 13-dot ones
   void drawGameBlob(int x, int y, bool flip, int mode, bool alt);
   void drawJumpFella(int x, int y, int mode, bool alt);   // JUMP: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)
   void drawRollBall(float cx, float cy, int d, float roll, int hamDy);   // Big Ballboi in the games: a d-dot ball whose shell turns by roll (radians), the hamster inside
