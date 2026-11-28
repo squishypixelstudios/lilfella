@@ -77,9 +77,7 @@ struct PetData {
   uint8_t pad0[2];            // [0] picked looks, [1] LOCK (packing notes at the top of game.cpp)
   float age;                  // fella-seconds
   float hunger, fun;          // 0..100
-  uint16_t restU, upU;        // the body clock (see Pet::tick): sleep in the bank, time awake in the bank, in 2-second
-                              // units (the low 15 bits); the top bit of each is its flag, slept out / worn out.
-                              // (These 4 bytes were energy until v0.10: FIX_BODY clears what an old save left there.)
+  uint16_t restU, upU;        // unused (they were the body clock, removed in v1.0.9): always 0
   float health;               // 0..100
   float chonk;                // 0..100 (35 = ideal); 100 -> they dissolve
   float resent;               // 0..100; 100 -> they dissolve (END_RAN_AWAY, "Lost trust")

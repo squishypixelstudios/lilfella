@@ -231,37 +231,12 @@ void Pet::tick(float dt, const SimCtx& cx) {
   // (a newborn's first 30 minutes: bedtime doesn't count yet, so one made at night stays up to be looked after. Naps
   // still happen: the test nap that teaches the light comes inside those 30 minutes.)
   const bool night = cx.night && !cx.newborn;
-  // The body clock. Bedtime follows the clock on the wall, but a clock can be set: held at night they slept for ever
-  // (asleep, hunger barely falls and health never does), held at noon they never slept. So they also keep count:
-  //   rested: sleep in the bank. A second asleep puts one in; awake it drains so a whole day empties a whole night.
-  //   up:     time awake in the bank, the mirror: a second awake puts one in, a whole night's sleep empties a whole day.
-  // Slept a night and 2 hours more: they're SLEPT OUT, up whatever the clock says, until most of a day has gone by.
-  // Up a day and 4 hours more: they're WORN OUT, asleep whatever the clock says, until most of a night's sleep is had.
-  // Someone whose clock is right never gets near either (a clock put right by an hour or two is inside the slack),
-  // and whatever the clock is set to, sleep and waking keep the proportions of an honest day.
-  const float NL = cx.nightLen >= HOUR && cx.nightLen <= 23 * HOUR ? cx.nightLen : 10 * HOUR, DL = DAY - NL;
-  float rested = (d.restU & BODY_UNITS) * 2.0f + restAcc, up = (d.upU & BODY_UNITS) * 2.0f + upAcc;
-  bool sleptOut = d.restU & BODY_FLAG, wornOut = d.upU & BODY_FLAG;
-  if (sleptOut) { if (rested <= 0.25f * NL) sleptOut = false; }
-  else if (sleeping && rested >= NL + 2 * HOUR) sleptOut = true;
-  if (wornOut) { if (up <= 0.25f * DL) wornOut = false; }
-  else if (!sleeping && !cx.newborn && up >= DL + 4 * HOUR) wornOut = true;
-  const bool want = !d.exploring && ((night && !sleptOut) || nap > 0 || wornOut);
+  // Bedtime simply follows the clock (there was a body clock here that stopped a changed clock from skipping or
+  // forcing sleep; it was taken out: setting the clock does move their sleep). Its two save fields stay, at 0.
+  const bool want = !d.exploring && (night || nap > 0);
   if (!sleeping && want && grump <= 0) { sleeping = true; push(EV_SLEEP); }
-  else if (sleeping && !want) {
-    sleeping = false; push(EV_WAKE);
-    // morning after a proper night: whatever little is left over (woken for a feed, say) is forgotten, so broken
-    // nights never add up to a worn-out day. (Only a little, and only after real sleep: a doze doesn't wipe a day awake.)
-    if (!cx.night && !sleptOut && rested >= 0.6f * NL && up > HOUR && up <= 3 * HOUR) up = HOUR;
-  }
-  if (sleeping) { rested += dt; up -= dt * DL / NL; }
-  else { rested -= dt * NL / DL; up += dt; }
-  const float capR = NL + 2.25f * HOUR, capU = DL + 4.25f * HOUR;   // (just past each limit; under 18.2 hours, all 15 bits hold)
-  rested = rested < 0 ? 0 : rested > capR ? capR : rested;
-  up = up < 0 ? 0 : up > capU ? capU : up;
-  const uint16_t ru = (uint16_t)(rested * 0.5f), uu = (uint16_t)(up * 0.5f);
-  restAcc = rested - ru * 2.0f; upAcc = up - uu * 2.0f;
-  d.restU = (uint16_t)(ru | (sleptOut ? BODY_FLAG : 0)); d.upU = (uint16_t)(uu | (wornOut ? BODY_FLAG : 0));
+  else if (sleeping && !want) { sleeping = false; push(EV_WAKE); }
+  d.restU = d.upU = 0;
 
   // ---- needs ----
   float hungerRate, funRate;

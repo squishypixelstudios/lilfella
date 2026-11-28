@@ -1607,56 +1607,13 @@ struct NewTests {
       }
     }
   }
-  // The clock cheats the chaos testing found: the body clock, a lost clock, the browser page's clock, a hidden tab.
+  // The clock cheats the chaos testing found: a lost clock, the browser page's clock, a hidden tab.
   void clockCheats() {
     printf("clock cheats\n");
-    auto flags = [](const PetData& d) { return ((d.restU | d.upU) & BODY_FLAG) != 0; };
     auto cared = [](PetData& d) { d.hunger = d.fun = 90; d.health = 100; d.resent = 0; d.chonk = 35; d.droppings = d.floorMess = 0; memset(d.sick, 0, 3); d.exploreTimer = 1e9f; d.exploring = 0; };
     auto setGameClock = [](Game& g, SimPlat& p, int h, int m) { g.turboOffset_ = 0; p.setClock(h, m); g.updateClock(); };
     static const float AGES[3] = {BABY_END + 600, CHILD_END + 600, TEEN_END + 600};
     static const char* const WHO[3] = {"Lil Blub", "Lil Blunkus", "Lil Fella"};
-    for (int st = 0; st < 3; st++) {
-      const float nl = st == 0 ? 12.0f : st == 1 ? 11.0f : 10.0f;   // hours of night at each stage
-      float frac[3] = {0, 0, 0}; bool flagged = false, wrongSide = false;
-      for (int mode = 0; mode < 3; mode++) {   // 0: the clock left alone; 1: set to night every 9 hours; 2: set to noon every 9 hours
-        SimPlat p; Game g(&p); g.begin(); grown(g, p, AGES[st], Game::packLooks(1, 1, st == 2 ? 1 : 0));
-        PetData& d = g.pet.d; g.setLocked(true);   // (locked: they stay this stage for the whole run)
-        setGameClock(g, p, 10, 0);
-        long asleep = 0, total = 0;
-        for (int h = 0; h < 24 * 21; h++) {
-          if (mode && h % 9 == 0) setGameClock(g, p, mode == 1 ? 22 : 12, 5);
-          for (int m = 0; m < 60; m++) {
-            cared(d); g.simulate(60, false);
-            if (h >= 24) { total++; if (g.pet.sleeping) asleep++; }   // (the first day settles in)
-            if (!mode) { if (flags(d)) flagged = true; if (h >= 24 && g.pet.sleeping != g.isNight(g.hour, g.minute) && g.pet.grump <= 0) wrongSide = true; }
-          }
-        }
-        frac[mode] = (float)asleep / (float)total;
-      }
-      char b[128];
-      snprintf(b, sizeof b, "%s, clock left alone for 3 weeks: asleep at night, up in the day, body clock never steps in", WHO[st]);
-      check(!flagged && !wrongSide && fabsf(frac[0] - nl / 24.0f) < 0.02f, b);
-      snprintf(b, sizeof b, "%s, clock set to night every 9 h: no more sleep than an honest day (%.0f%% asleep, honest %.0f%%)", WHO[st], frac[1] * 100, frac[0] * 100);
-      check(frac[1] < frac[0] + 0.04f, b);
-      snprintf(b, sizeof b, "%s, clock set to noon every 9 h: no less sleep than an honest day (%.0f%% asleep)", WHO[st], frac[2] * 100);
-      check(frac[2] > frac[0] - 0.06f, b);   // (a few minutes of night at the end of each 9 hours buys a Lil Blub about an hour a day: no more)
-    }
-    {   // the body clock is saved: a restart doesn't give a slept-out fella a fresh night
-      SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
-      PetData& d = g.pet.d; g.setLocked(true); setGameClock(g, p, 22, 5);
-      for (int m = 0; m < 60 * 13; m++) { cared(d); if (m % 300 == 0) setGameClock(g, p, 22, 5); g.simulate(60, false); }
-      const bool out = (d.restU & BODY_FLAG) && !g.pet.sleeping;
-      g.autosave(true);
-      Game h(&p); h.begin(); h.turboOffset_ = 0; p.setClock(22, 5); h.updateClock();
-      for (int m = 0; m < 30; m++) { cared(h.pet.d); h.simulate(60, false); }
-      check(out && !h.pet.sleeping && (h.pet.d.restU & BODY_FLAG), "slept out, then switched off and on: still slept out (the body clock is saved)");
-    }
-    {   // an old save's energy bytes are not a body clock
-      SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
-      g.pet.d.restU = 0xFFFF; g.pet.d.upU = 0xC2C8; g.sv.fixes &= (uint8_t)~FIX_BODY; g.autosave(true);
-      Game h(&p); h.begin();
-      check(!h.pet.d.restU && !h.pet.d.upU && (h.sv.fixes & FIX_BODY), "a save from before the body clock: its old bytes are cleared once");
-    }
     {   // the clock lost while off (battery out): the time away is charged when the clock is set again
       struct LostPlat : SimPlat { bool lost = false; bool rtcGet(DateTime& dt) override { return lost ? false : SimPlat::rtcGet(dt); } void rtcSet(const DateTime& dt) override { lost = false; SimPlat::rtcSet(dt); } };
       LostPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));

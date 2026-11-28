@@ -1,5 +1,11 @@
 # Lil Fella: changes
 
+## v1.0.9 the body clock is gone (2026-11-28)
+
+- The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed; not yet played on a device. The AMOLED-2.16 image and the web page stay at v1.0.6 (paused).
+
+- **The body clock is gone.** Bedtime simply follows the clock again, so changing the clock in Settings can skip sleep (or bring it on). The v1.0.7 rule that kept sleep and waking in honest proportions whatever the clock said (slept out after a night and 2 hours, worn out after a day and 4 hours) is removed; its two save fields stay in the save, at 0. The other clock fixes are unchanged: a lost clock is still charged when it is set again, and the clock page still stops at 2089.
+
 ## v1.0.8 more battery savers, the AMOLED-1.8 is back, sayings, REPLAY / QUIT (2026-11-28)
 
 - The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed. **This release is for the LCD-1.83 and the AMOLED-1.8:** the AMOLED-2.16 and the web page are still paused, so `firmware/lil-fella-v1.0.6-amoled216-merged.bin` and `web/lil-fella.html` stay at v1.0.6. Battery drain was measured on the LCD-1.83 (about 2% an hour in v1.0.7; 1.1% with the screen put out by a button, 1.4% timed out before the lighter touch scan); the newest game changes (icon highlights, sayings, REPLAY / QUIT, the litter box's flies) have not been played on a device yet.

@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.8)
+# Lil Fella (v1.0.9)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.8-amoled18-merged.bin` | `lil-fella-v1.0.8-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.9-amoled18-merged.bin` | `lil-fella-v1.0.9-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -134,8 +134,7 @@ fastest) need the most looking after.
 Poops need something in the tummy, and at night they hold it until morning.
 
 **Bedtime:** Lil Blob 8pm-10am, Lil Blub 9pm-9am, Lil Blunkus 9:30pm-8:30am, Lil Fella 10pm-8am. Overnight their needs
-barely drop. (They also keep a body clock, so setting the clock can't buy sleep: slept a night and 2 hours more, they're up whatever
-the clock says until most of a day has gone by; up a day and 4 hours more, they sleep whatever it says.) A brand new Lil Blob's bedtime waits 30 minutes: one made during sleep time falls asleep 30 minutes afterwards (its test nap still comes at 6-9 minutes, and can run on into the night). When they fall asleep they want the light off (the SLEEPY call); leaving it on for 15 minutes is a care
+barely drop. (Bedtime simply follows the clock: setting the clock to daytime wakes them, and setting it to night puts them to sleep.) A brand new Lil Blob's bedtime waits 30 minutes: one made during sleep time falls asleep 30 minutes afterwards (its test nap still comes at 6-9 minutes, and can run on into the night). When they fall asleep they want the light off (the SLEEPY call); leaving it on for 15 minutes is a care
 mistake, and for more than 15% of the night, a sickness. They wake in the morning and the light comes back on (woken in
 the night to be fed, it stays off).
 

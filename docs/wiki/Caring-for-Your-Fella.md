@@ -45,7 +45,7 @@ Your fella goes to bed at night. The times are:
 | Lil Blunkus | 9:30pm | 8:30am |
 | Lil Fella | 10pm | 8am |
 
-Bedtime follows the clock, but they also have a body clock of their own, so changing the clock does not buy extra sleep or extra waking hours. A fella who has slept a full night and two hours more gets up, whatever the clock says, and will not sleep again until most of a day has passed. A fella kept up four hours past a full day falls asleep, whatever the clock says, and sleeps most of a night. With the clock left alone you will never see either. After a big change to the clock (a new time zone, say) they can be out of step for a day.
+Bedtime follows the clock. If you change the clock (Settings), their sleep moves with it: set it to daytime and they wake up, set it to night and they fall asleep.
 
 When they fall asleep they want the light off (the SLEEPY call). Leaving the light on for 15 minutes is a care mistake. Leaving it on for more than 15% of the night's sleep makes them sick when they wake.
 
