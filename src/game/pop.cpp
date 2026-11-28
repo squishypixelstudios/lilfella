@@ -253,7 +253,7 @@ void Game::screenPop() {
     snprintf(b, sizeof b, "%d POPPED", P.popped);
     m_.smallCenter(OY + 21, b, SH_MID);
     P.overT += dt;
-    if (P.overT > RESULT_TAP_SECS && in.tap) setScreen(S_MAIN);
+    endChoice_ = P.overT > RESULT_TAP_SECS;
     return;
   }
   if (P.card > 0) {   // the card: how to play, with the five kinds along the bottom (a tap starts it, or it starts by itself)

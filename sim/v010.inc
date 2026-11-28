@@ -88,7 +88,7 @@ struct V010 {
       check(P.phase == 3 && P.won && P.hearts == 4, "the field is clear: won, 4 hearts (the ceiling never moved)");
       check(g.pet.d.fun > fun0 + 20 && g.sv.lifeGames == games0 + 1, "a win makes them happy, and counts as one game");
       run(g, p, 2.6f); check(g.scr == S_POP && P.phase == 4, "then the result card");
-      tapDot(g, p, 20, 14); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts the result away");
+      tap(g, p, 133, 214); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts the result away");
     }
     {   // a different kind doesn't pop
       popOpen(g, p, true); P.g[0][3] = P.g[0][4] = PK_X; P.cur = PK_BLACK;
@@ -153,7 +153,7 @@ struct V010 {
       check(P.phase == 3 && !P.won && P.hearts == 0, "a bubble below the line ends the game: lost, no hearts");
       check(g.pet.d.fun > fun0 && g.pet.d.fun < fun0 + 6, "a loss is still a little fun");
       run(g, p, 2.6f); check(P.phase == 4, "then the result card");
-      tapDot(g, p, 20, 14); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts it away");
+      tap(g, p, 133, 214); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts it away");
     }
     {   // hearts
       popOpen(g, p, true); P.g[0][3] = P.g[0][4] = PK_X; P.cur = PK_X; P.drops = 1; P.phase = 2; g.popLand(1, 3);

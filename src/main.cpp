@@ -44,16 +44,17 @@ void loop() {
     tapLatched = false;
   }
   bool refresh = game.frame(frame, down, tx, ty);
-  if (game.displayOn()) hal::screenPower(true);           // waking: panel and CPU back up before the picture goes out
+  if (game.displayOn() && hal::screenPower(true)) refresh = true;   // waking: panel and CPU back up before the picture goes out
+                                                                    // (a panel started from scratch needs the whole picture)
   if (refresh) hal::flush(frame.px, game.palette().c);   // flush first, then brightness: no flash of a stale image on wake
   hal::setBrightness(game.brightness());
-  if (!game.displayOn() && game.brightness() == 0) hal::screenPower(false);   // dark: the panel sleeps
-  // Screen off: the processor sleeps 2 seconds at a time (hal::lightNap), woken early by a touch or BOOT; the game is
-  // run once each time it wakes (it takes the whole 2 seconds in one step). The PWR key is read at each wake-up, so it
-  // answers within 2 s. Where that isn't allowed (on USB power, a
+  if (!game.displayOn() && game.brightness() == 0) hal::screenPower(false, !game.touchWakes());   // dark: the panel sleeps (and the touch chip, if a button put it out)
+  // Screen off: the processor sleeps 3 seconds at a time (hal::lightNap), woken early by a touch or BOOT; the game is
+  // run once each time it wakes (it takes the whole 3 seconds in one step). The PWR key is read at each wake-up, so it
+  // answers within 3 s. Where that isn't allowed (on USB power, a
   // sound still playing, a board without it) it's the old 10 Hz loop.
   if (!game.displayOn() && game.brightness() == 0) {
-    const int nap = hal::lightNap(2000, game.touchWakes());   // (every 2 s: half the wake-ups of once a second)   // (put out with the button: a touch doesn't even wake the processor)
+    const int nap = hal::lightNap(3000, game.touchWakes());   // (every 3 s: each wake-up costs ~40 ms awake; it was 2 s)   // (put out with the button: a touch doesn't even wake the processor)
     if (nap == 2) {   // the touch chip called: if the finger is already gone, the game still gets one frame of touch (it wakes the screen)
       int x, y;
       if (!hal::readTouch(x, y)) { tapLatched = true; latchX = 184; latchY = 224; }

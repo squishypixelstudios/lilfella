@@ -86,6 +86,25 @@ static uint8_t touchAddr = ADDR_CST816;
 #endif
 
 #if HAS_IO_EXPANDER
+#ifdef EXIO_TP_RESET
+// Just the touch chip's reset line (the display's is left alone): low, then high, and a moment for it to start.
+static void expanderTouchReset() {
+  uint8_t cfg = 0xFF, out = 0xFF;
+  if (!rd(ADDR_TCA9554, 0x03, &cfg, 1)) return;
+  rd(ADDR_TCA9554, 0x01, &out, 1);
+  wr(ADDR_TCA9554, 0x03, cfg & ~EXIO_TP_RESET);
+  wr(ADDR_TCA9554, 0x01, out & ~EXIO_TP_RESET); delay(20);
+  wr(ADDR_TCA9554, 0x01, out | EXIO_TP_RESET); delay(50);
+}
+#endif
+// Set (high) or clear (low) some of the IO expander's pins, making them outputs.
+static void expanderSet(uint8_t mask, bool high) {
+  uint8_t cfg = 0xFF, out = 0xFF;
+  if (!rd(ADDR_TCA9554, 0x03, &cfg, 1)) return;
+  rd(ADDR_TCA9554, 0x01, &out, 1);
+  wr(ADDR_TCA9554, 0x01, high ? (out | mask) : (out & ~mask));
+  wr(ADDR_TCA9554, 0x03, cfg & ~mask);
+}
 static void expanderReset() {
   // TCA9554: EXIO0..2 are reset lines for display / touch / peripherals. Pulse them low, then high.
   uint8_t cfg = 0xFF, out = 0xFF;
@@ -225,6 +244,19 @@ void begin() {
     wr(imuAddr, 0x02, 0x41);  // CTRL1: bit 0 = sensor disable (its internal oscillator stops)
   }
   Serial.printf("[hal] imu %s\n", id == 0x05 ? "off" : "missing");
+#if LF_RAILS_OFF
+  {   // the ES7210 microphone chip (I2C 0x40): never used by the game, so powered down (Espressif's es7210 stop sequence)
+    uint8_t m = 0;
+    const bool mic = rd(0x40, 0x06, &m, 1);
+    if (mic) {
+      wr(0x40, 0x4B, 0xFF); wr(0x40, 0x4C, 0xFF);   // mic 1-2 / 3-4 power off
+      wr(0x40, 0x40, 0xC0);                         // analog off
+      wr(0x40, 0x01, 0x7F);                         // clocks off
+      wr(0x40, 0x06, 0x07);                         // power down
+    }
+    Serial.printf("[hal] mic chip %s\n", mic ? "off" : "missing");
+  }
+#endif
 
   // Power manager AXP2101: turn on battery detection + voltage measuring so the fuel gauge works
   {
@@ -233,7 +265,19 @@ void begin() {
     if (haveAxp && rd(ADDR_AXP2101, 0x30, &v, 1)) wr(ADDR_AXP2101, 0x30, v | 0x01);
     if (haveAxp && rd(ADDR_AXP2101, 0x41, &v, 1)) wr(ADDR_AXP2101, 0x41, v | 0x08);   // PWR key short-press flag
     if (haveAxp) wr(ADDR_AXP2101, 0x49, 0x08);                                          // clear any stale press
+#if LF_RAILS_OFF
+    // Of the AXP2101's outputs this board only uses DCDC1 (VCC3V3: processor, screen, touch, speaker amp) and ALDO1
+    // (A3V3: the ES8311 and ES7210 sound chips); per Waveshare's schematic the rest go nowhere (ALDO4 only to an
+    // unfitted resistor), but may be on from power-up, each wasting a little. Off: DCDC2-4 (reg 0x80 bits 1-3; DCDC1
+    // and DCDC5 untouched), ALDO2-4, BLDO1-2, CPUSLDO, DLDO1 (reg 0x90 bits 1-7; ALDO1 kept), DLDO2 (reg 0x91 bit 0).
+    if (haveAxp) {
+      if (rd(ADDR_AXP2101, 0x80, &v, 1)) wr(ADDR_AXP2101, 0x80, v & ~0x0E);
+      if (rd(ADDR_AXP2101, 0x90, &v, 1)) wr(ADDR_AXP2101, 0x90, v & 0x01);
+      if (rd(ADDR_AXP2101, 0x91, &v, 1)) wr(ADDR_AXP2101, 0x91, v & ~0x01);
+    }
+#endif
     Serial.printf("[hal] power chip %s\n", haveAxp ? "ok" : "missing");
+    { lf::Platform::PowerStats ps; static EspPlatform probe; probe.powerStats(ps); }   // (notes the battery at start)
   }
 
   // RTC: PCF85063 - make sure it is running in 24h mode
@@ -254,29 +298,109 @@ void begin() {
 // Screen off: the panel controller is put to sleep too (brightness 0 alone leaves it scanning its memory), and the
 // processor drops to 80 MHz, plenty for the screen-off loop (160 MHz with the screen on). (The APB bus stays at 80 MHz, so I2S, SPI and
 // I2C keep their speeds.) Waking reverses both before the next picture is sent.
-void screenPower(bool on) {
+static int pwTouchLp = -1;   // (POWER page) the touch chip's doze scan window << 8 | frequency, read back
+static int pwTouch = 0;   // (POWER page) the touch chip with the screen off: 0 not yet, 1 dozing (confirmed), 2 told to doze but
+                          // didn't answer, 3 powered down
+static bool shownValid = false;   // (flush: false makes the next one send the whole picture)
+bool screenPower(bool on, bool touchOff) {
   static bool isOn = true;
-  if (!gfx || on == isOn) return;
+  if (!gfx || on == isOn) return false;
   isOn = on;
+  bool restarted = false;
+#if HAS_IO_EXPANDER && LF_PANEL_POWER_OFF
+  // AMOLED-1.8: dark, the panel's own power (DSI_PWR_EN) is switched off after it's put to sleep, and its reset held
+  // low. Waking: power on, a reset, and the panel's whole start-up again (its picture memory is gone, so the next
+  // flush sends everything, and the brightness is set again).
+  if (on) {
+    setCpuFrequencyMhz(LF_CPU_MHZ_ON);
+    expanderSet(EXIO_PANEL_PWR, true); delay(20);
+    expanderSet(EXIO_LCD_RESET, true); delay(20);
+    expanderSet(EXIO_LCD_RESET, false); delay(20);
+    expanderSet(EXIO_LCD_RESET, true); delay(50);
+    gfx->begin(GFX_SKIP_DATABUS_BEGIN);
+    gfx->setBrightness(0); lastBright = 0;
+    shownValid = false; restarted = true;
+  } else {
+    gfx->displayOff();
+    expanderSet(EXIO_LCD_RESET, false);
+    expanderSet(EXIO_PANEL_PWR, false);
+    setCpuFrequencyMhz(80);
+  }
+#else
   if (on) { setCpuFrequencyMhz(LF_CPU_MHZ_ON); gfx->displayOn(); }
   else { gfx->displayOff(); setCpuFrequencyMhz(80); }
+#endif
 #if TOUCH_KEEP_AWAKE && TOUCH_SLEEP_SCREEN_OFF
   // The touch chip: with the screen off it only has to notice a touch, so it's allowed to fall asleep (it wakes
   // itself when touched). Screen on, it's told to stay awake again; woken by a button it's asleep and won't answer,
   // so then it's reset first, as at start-up.
-  if (!on) wr(ADDR_CST816, 0xFE, 0x00);
+  if (!on) {
+#if LF_TOUCH_DEEP
+    if (touchOff) { wr(ADDR_CST816, 0xE5, 0x03); pwTouch = 3; }   // deep sleep: only a reset brings it back (below)
+    else
+#endif
+    {
+#if defined(LF_TOUCH_LP_WIN) && LF_TOUCH_LP_WIN
+      wr(ADDR_CST816, 0xF6, LF_TOUCH_LP_WIN);    // LpScanWin: doze scan window
+#endif
+#if defined(LF_TOUCH_LP_FREQ) && LF_TOUCH_LP_FREQ
+      wr(ADDR_CST816, 0xF7, LF_TOUCH_LP_FREQ);   // LpScanFreq: doze scan rate
+#endif
+      uint8_t w = 0, f = 0;
+      pwTouchLp = rd(ADDR_CST816, 0xF6, &w, 1) && rd(ADDR_CST816, 0xF7, &f, 1) ? (w << 8 | f) : -1;
+      uint8_t v = 0xFF; wr(ADDR_CST816, 0xFE, 0x00); pwTouch = rd(ADDR_CST816, 0xFE, &v, 1) && v == 0x00 ? 1 : 2;
+    }
+  }
   else if (!touchStayAwake(2)) {
     digitalWrite(TP_RST, LOW); delay(20);
     digitalWrite(TP_RST, HIGH); delay(50);
     if (!touchStayAwake(5)) Serial.println("[hal] touch stay-awake NOT SET after waking");
   }
+#elif HAS_IO_EXPANDER && defined(EXIO_TP_RESET) && TOUCH_SLEEP_SCREEN_OFF && !TOUCH_CST92XX
+  // AMOLED-1.8: the touch chip runs at its defaults and dozes by itself, and a dozing chip doesn't answer, so it's
+  // reset first (awake for a moment) to be told anything. Put out with a button: powered right down (CST816 0xE5,
+  // FT3168 0xA5), and reset again when the screen comes back. Timed out: a CST816's doze scan is made lighter.
+  static bool deep = false;
+  if (!on) {
+    expanderTouchReset();
+#if LF_TOUCH_DEEP
+    if (touchOff) {
+      wr(touchAddr, touchAddr == ADDR_CST816 ? 0xE5 : 0xA5, 0x03);
+      deep = true; pwTouch = 3;
+    } else
+#endif
+    {
+      pwTouch = 1; pwTouchLp = -1;
+      if (touchAddr == ADDR_CST816) {
+#if defined(LF_TOUCH_LP_WIN) && LF_TOUCH_LP_WIN
+        wr(ADDR_CST816, 0xF6, LF_TOUCH_LP_WIN);
+#endif
+#if defined(LF_TOUCH_LP_FREQ) && LF_TOUCH_LP_FREQ
+        wr(ADDR_CST816, 0xF7, LF_TOUCH_LP_FREQ);
+#endif
+        uint8_t w = 0, f = 0;
+        const bool got = rd(ADDR_CST816, 0xF6, &w, 1) && rd(ADDR_CST816, 0xF7, &f, 1);
+        pwTouchLp = got ? (w << 8 | f) : -1;
+        pwTouch = got ? 1 : 2;
+      }
+    }
+  } else if (deep) {
+    expanderTouchReset();
+    deep = false;
+  }
 #endif
   Serial.printf("[hal] screen %s, cpu %lu MHz\n", on ? "on" : "off (panel asleep)", (unsigned long)getCpuFrequencyMhz());
+  return restarted;
 }
 
 // Screen off: the processor sleeps (light sleep: everything is kept, it carries on where it stopped) until `ms` have
 // passed, the touch chip pulls its line low, or BOOT is pressed. Not on USB power (the battery isn't in use, and
 // sleeping drops the USB serial port, which gets in the way of flashing), nor while a sound is playing.
+// (counted for the POWER page: EspPlatform::powerStats)
+static uint64_t pwAsleepUs = 0;
+static uint32_t pwNaps = 0, pwNapsTouch = 0, pwNapsButton = 0, pwSkipUsb = 0, pwSkipSound = 0, pwSkipButton = 0;
+static bool pwUsb = false;
+static int pwPmu = -1;
 int lightNap(uint32_t ms, bool touchWakes) {
 #if LF_LIGHT_SLEEP
   static uint32_t lastChk = 0;
@@ -284,9 +408,14 @@ int lightNap(uint32_t ms, bool touchWakes) {
   if (!lastChk || ::millis() - lastChk > 5000) {   // AXP2101 status 1, bit 5: power is coming in over USB
     lastChk = ::millis() | 1;
     uint8_t st = 0;
-    onUsb = !haveAxp || !rd(ADDR_AXP2101, 0x00, &st, 1) || (st & 0x20);
+    const bool got = haveAxp && rd(ADDR_AXP2101, 0x00, &st, 1);
+    pwPmu = got ? st : -1;
+    onUsb = !got || (st & 0x20);
+    pwUsb = onUsb;
   }
-  if (onUsb || !audioIdle() || digitalRead(0) == LOW) return 0;
+  if (onUsb) { pwSkipUsb++; return 0; }
+  if (!audioIdle()) { pwSkipSound++; return 0; }
+  if (digitalRead(0) == LOW) { pwSkipButton++; return 0; }
   // (the touch line is only listened to if it's resting high now: one stuck low would wake the processor for ever)
   const bool armTouch = touchWakes && digitalRead(TP_INT) == HIGH;
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
@@ -294,12 +423,16 @@ int lightNap(uint32_t ms, bool touchWakes) {
   gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);
   if (armTouch) gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);
   esp_sleep_enable_gpio_wakeup();
+  const int64_t sleptAt = esp_timer_get_time();
   esp_light_sleep_start();
+  pwAsleepUs += (uint64_t)(esp_timer_get_time() - sleptAt); pwNaps++;
   const esp_sleep_wakeup_cause_t why = esp_sleep_get_wakeup_cause();
   gpio_wakeup_disable(GPIO_NUM_0);
   if (armTouch) gpio_wakeup_disable((gpio_num_t)TP_INT);
   if (why != ESP_SLEEP_WAKEUP_GPIO) return 1;
-  return digitalRead(0) == LOW ? 3 : armTouch ? 2 : 1;
+  if (digitalRead(0) == LOW) { pwNapsButton++; return 3; }
+  if (armTouch) { pwNapsTouch++; return 2; }
+  return 1;
 #else
   (void)ms; (void)touchWakes;
   return 0;
@@ -334,7 +467,6 @@ static inline uint16_t pack565(uint32_t v) { v &= 0x07E0F81Fu; return (uint16_t)
 // it is a few memcmp calls, far cheaper than fingerprinting every byte, and much less goes over the bus.
 static uint8_t shown[LW * LH];
 static uint16_t shownPal[4];
-static bool shownValid = false;
 
 void flush(const uint8_t* frame, const uint16_t* pal) {
   if (!gfx || !chunk) return;
@@ -540,6 +672,23 @@ static void battPoll() {
   battChg = rd(ADDR_AXP2101, 0x01, &chg, 1) && ((chg >> 5) & 3) == 1;
 }
 int EspPlatform::batteryPercent() { battPoll(); return battPct; }
+bool EspPlatform::nightByDefault() { return PANEL_CO5300 != 0; }   // an AMOLED lights only what's bright: NIGHT (black background) is the cheap one
+bool EspPlatform::powerStats(lf::Platform::PowerStats& s) {
+  static int battStart = -1; static uint32_t battStartS = 0;
+  battPoll();
+  const uint32_t up = (uint32_t)(esp_timer_get_time() / 1000000);
+  if (battStart < 0 && battPct >= 0) { battStart = battPct; battStartS = up; }
+  s.upS = up; s.asleepS = (uint32_t)(pwAsleepUs / 1000000);
+  s.naps = pwNaps; s.napsTouch = pwNapsTouch; s.napsButton = pwNapsButton;
+  s.skipUsb = pwSkipUsb; s.skipSound = pwSkipSound; s.skipButton = pwSkipButton;
+  { uint8_t a = 0, b = 0; s.rails = haveAxp && rd(ADDR_AXP2101, 0x80, &a, 1) && rd(ADDR_AXP2101, 0x90, &b, 1) ? (a << 8 | b) : -1; }
+  { uint8_t m = 0; s.dcdcMode = haveAxp && rd(ADDR_AXP2101, 0x81, &m, 1) ? m : -1; }
+  { uint8_t h = 0, l = 0; s.battMv = haveAxp && rd(ADDR_AXP2101, 0x34, &h, 1) && rd(ADDR_AXP2101, 0x35, &l, 1) ? ((h & 0x3F) << 8 | l) : -1; }
+  s.touch = pwTouch; s.touchLp = pwTouchLp;
+  s.usb = pwUsb; s.pmuStatus = pwPmu; s.cpuMhz = (int)getCpuFrequencyMhz();
+  s.battStart = battStart; s.battStartS = battStartS;
+  return true;
+}
 bool EspPlatform::batteryCharging() { battPoll(); return battChg; }
 
 static Preferences prefs;

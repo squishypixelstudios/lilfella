@@ -235,11 +235,11 @@ const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: 
 enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF };
 // (TR_FEATHER is not a look's trail: it's the burst when a bird is hit)
 enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER };
-enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH };
+enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH, LD_STILL };   // (LD_STILL: no landing of their own, they just stop)
 struct Style { uint8_t fly, trail, land; const char* cry; };
 const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment names the Form, then the look)
   {FL_STRETCH, TR_GOO, LD_SPLAT, "WHEE!"},      // F_DROPPER: (the dropper: never plays)
-  {FL_STRETCH, TR_GOO, LD_SPLAT, "WHEE!"},      // F_BABY: Lil Blob: a teardrop of goo
+  {FL_STRETCH, TR_GOO, LD_STILL, "WHEE!"},      // F_BABY: Lil Blob: a teardrop of goo (stopped, it just sits there: so small, the splat was a jumble)
   {FL_SPIN, TR_STAR, LD_DIZZY, "WOO!"},         // F_S0: Blobbert: round, so it spins
   {FL_FLAT, TR_PUFF, LD_HOP, "MOCHI!"},         // F_S0B: Mochi: a frisbee
   {FL_PUFF, TR_BUBBLE, LD_POSE, "PFFT!"},       // F_S0C: Cheeks: puffs up
@@ -313,7 +313,12 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
   sx *= gameFit(); sy *= gameFit();
   const Sprite& sp = SPRITES[id];
   const int w = sp.w, h = sp.h;
-  const int W2 = (int)lroundf(w * sx) < 1 ? 1 : (int)lroundf(w * sx), H2 = (int)lroundf(h * sy) < 1 ? 1 : (int)lroundf(h * sy);
+  int W2 = (int)lroundf(w * sx) < 1 ? 1 : (int)lroundf(w * sx), H2 = (int)lroundf(h * sy) < 1 ? 1 : (int)lroundf(h * sy);
+  // A tiny picture (Lil Blob's 7x5) has no dot to spare: scaled, a row or a column always went, and with it an ear or
+  // the top of the head. So it is never drawn smaller than it is, and made wider by repeating its middle column
+  // (forehead, middle and chin get longer; ears, eyes and sides stay exactly as drawn). Taller: rows repeat as usual.
+  const bool tiny = w <= 8 && h <= 6;
+  if (tiny) { if (W2 < w) W2 = w; if (H2 < h) H2 = h; }
   rot &= 3;
   const int RW = rot & 1 ? H2 : W2, RH = rot & 1 ? W2 : H2;
   const int x0 = (int)lroundf(cx - RW / 2.0f), y0 = (int)lroundf(cy - RH / 2.0f);
@@ -344,12 +349,22 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
         default: u = rx; v = ry; break;
       }
       int c = W2 > 1 ? (u * (w - 1) * 2 + (W2 - 1)) / ((W2 - 1) * 2) : (w - 1) / 2;   // (columns end to end too)
+      if (tiny) { const int mid = w / 2, extra = W2 - w; c = u < mid ? u : u <= mid + extra ? mid : u - extra; }
       const int r = rowOf[v < HR ? v : HR - 1];
       if (flip) c = w - 1 - c;
       const uint8_t p = sp.px[r * w + c];
       if (!p) continue;
+      if (tiny && p == 2 && W2 > w) continue;   // (widened: the eyes are put back together in the middle, below)
       if (p == 2 && mode == 1 && r + 1 < h && sp.px[(r + 1) * w + c] == 2) continue;   // eyes squeezed shut
       m_.set(x0 + rx, y0 + ry, p == 4 ? SH_MID : SH_INK);
+    }
+  if (tiny && W2 > w && rot == 0)   // a widened tiny one: its eyes as drawn, side by side in the middle of the wider face
+    for (int v = 0; v < H2; v++) {
+      const int r = rowOf[v < HR ? v : HR - 1];
+      for (int c = 0; c < w; c++) if (sp.px[r * w + c] == 2) {
+        const int u = c + (W2 - w) / 2;
+        m_.set(x0 + (flip ? W2 - 1 - u : u), y0 + v, SH_INK);
+      }
     }
 }
 
@@ -573,7 +588,7 @@ void Game::screenYeet() {
     m_.hearts(YOY + 11, Y.hearts);
     if (Y.best) m_.smallCenter(YOY + 21, ((int)(anim_ * 3) & 1) ? "NEW BEST!" : "", SH_INK);
     else { snprintf(b, sizeof b, "BEST %uM", (unsigned)sv.yeetBest); m_.smallCenter(YOY + 21, b, SH_MID); }
-    if (Y.landT > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
+    endChoice_ = Y.landT > 0.6f;
     return;
   }
   if (Y.phase == 3 && Y.landT > 1.8f) { Y.phase = 4; Y.landT = 0; sound(Y.hearts >= 3 ? SND_WIN : Y.hearts ? SND_COO : SND_SAD); return; }

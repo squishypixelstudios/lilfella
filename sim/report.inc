@@ -391,12 +391,12 @@ struct TouchMap {
       sweep(page == 2 ? "settings page 3" : page ? "settings page 2" : "settings page 1", 92, S_SETTINGS,
         [&] { g->setPage_ = page; return SS{g->sv.volume, g->sv.brightness, g->sv.eq[0], g->sv.eq[2], g->showTouch, g->timeScale}; },
         [&](const SS& a) {
-          return g->scr == S_SETUP_CLOCK ? 5 : g->scr == S_CONFIRM ? (g->confirm_ == CF_ERASE ? 11 : 8) : g->scr == S_MAIN ? 9 : g->scr == S_FRIENDS ? 10 : g->scr == S_JOURNAL ? 12 : g->scr == S_ABOUT ? 13
+          return g->scr == S_SETUP_CLOCK ? 5 : g->scr == S_CONFIRM ? (g->confirm_ == CF_ERASE ? 11 : 8) : g->scr == S_MAIN ? 9 : g->scr == S_FRIENDS ? 10 : g->scr == S_JOURNAL ? 12 : g->scr == S_ABOUT ? 13 : g->scr == S_POWER ? 6
                : g->setPage_ > page ? 4 : g->setPage_ < page ? 9
                : g->sv.volume != a.vol ? 0 : g->sv.brightness != a.br ? 1 : g->sv.eq[0] != a.e0 ? 2
                : g->sv.eq[2] != a.e2 ? 3 : g->showTouch != a.st ? 6 : g->timeScale != a.ts ? 7 : -1; },
         [&](const SS& a) { g->sv.volume = a.vol; g->sv.brightness = a.br; g->sv.eq[0] = a.e0; g->sv.eq[2] = a.e2; g->showTouch = a.st; g->timeScale = a.ts; g->setPage_ = page; g->setScreen(S_MAIN); },
-        page == 2 ? 6 : 6, 2);   // (page 3: New blob, Erase, Touch, Stage select, About, Back)
+        page == 2 ? 6 : 6, 2);   // (page 3: New blob, Erase, Battery, Stage select, About, Back)
     }
     // old friends: 8 entries = 2 pages; Back in the middle, page arrows either side
     for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.hall[i]; memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }

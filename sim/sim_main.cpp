@@ -357,7 +357,8 @@ static int cmdFlows() {
   tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); expect(S_CONFIRM, "erase everything row");
   tap(g, p, 50, 124); expect(S_SETTINGS, "erase everything no");
   if (!g.sv.hasBlob) { printf("FAIL erase NO still erased\n"); bad++; }
-  { const bool t0 = g.showTouch; tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); if (g.showTouch == t0) { printf("FAIL touch row (page 3)\n"); bad++; } tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); }
+  tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_POWER, "battery row (page 3)");
+  tap(g, p, 92, 209); expect(S_SETTINGS, "battery page back");
   tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3 back");
   tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 2 back");
   tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_MAIN, "back");
@@ -441,7 +442,7 @@ static int cmdFlows() {
   popPlay(g, p);
   run(g, p, 2.6f); expect(S_POP, "POP: the score");
   if (g.pop_.phase != 4) { printf("FAIL POP: no result card (phase %d)\n", g.pop_.phase); bad++; }
-  tapDot(g, p, 20, 14); expect(S_MAIN, "POP: tap the score away");
+  tap(g, p, 133, 214); expect(S_MAIN, "POP: tap the score away");
   tapIcon(g, p, IC_LITTER); expect(S_MAIN, "nothing to scoop");
   // a poop while you're in a menu still plays the litter box animation when you come back
   g.pet.d.digestTimer = 2.5f; g.pet.d.resent = 0;
@@ -1211,7 +1212,7 @@ static int cmdEat() {
       check(hs[0] == 4 && hs[1] == 3 && hs[2] == 3, "Orbit Catch: PERFECT is 26+ planets with no spiky one (one hit: GREAT at most)"); }
     g.orb_.phase = 3; g.orb_.t = 0; g.orb_.stars = good ? 20 : 6; run(g, p, 1.0f);
     check(g.orb_.t > 0.6f, "the Orbit Catch result screen's clock runs (so a tap can leave it)");
-    tapDot(g, p, 20, 14); run(g, p, 0.1f);
+    tap(g, p, 133, 214); run(g, p, 0.1f);
     check(g.scr == S_MAIN, good ? "a good Orbit Catch round: straight back home (no snack: the game is for fun, not food)" : "a poor round: straight back home");
   }
   return fails ? (printf("eat: %d FAILED\n", fails), 1) : (printf("eat: all ok (every look, meal and snack)\n"), 0);
@@ -1862,10 +1863,10 @@ struct NewTests {
           while (g.an_ == AN_POTTY && frames < 30 * 15) { step(g, p); frames++; }
           const int plops = p.soundCount[SND_PLOP] - plops0;
           ran++;
-          if (!started || g.an_ == AN_POTTY || plops < n || d.droppings != n) { badTrip++; printf("    look %d, %d poops, from x %d: started %d frames %d plops %d droppings %d\n", f, n, x0, (int)started, frames, plops, (int)d.droppings); }
+          if (!started || g.an_ == AN_POTTY || plops < n || d.droppings != (f == F_S1C ? 0 : n)) {   /* (Dapper flushes: his box is left empty) */ badTrip++; printf("    look %d, %d poops, from x %d: started %d frames %d plops %d droppings %d\n", f, n, x0, (int)started, frames, plops, (int)d.droppings); }
         }
       }
-      check(!badTrip && ran > 100, "every look's trip to the box runs to the end, with a plop for every poop");
+      check(!badTrip && ran > 100, "every look's trip to the box runs to the end, with a plop for every poop (and Dapper flushes them away)");
     }
     int bad = 0;
     for (int f = F_BABY; f < F_COUNT; f++) {
@@ -1945,7 +1946,7 @@ struct NewTests {
       check(g.yt_.phase == 4, "they land, then the score");
       check(g.sv.yeetBest == g.yt_.meters && g.yt_.meters > 0, "the best is saved");
       check(g.pet.d.fun > 30 || g.yt_.hearts == 0, "fun goes up");
-      run(g, p, 0.7f); tapDot(g, p, 20, 14); run(g, p, 0.2f);
+      run(g, p, 0.7f); tap(g, p, 133, 214); run(g, p, 0.2f);
       check(g.scr == S_MAIN, "tap the score away");
       // a tiny pull just snaps back
       g.startYeet(); run(g, p, 0.4f); tapDot(g, p, 20, 14); run(g, p, 0.3f);

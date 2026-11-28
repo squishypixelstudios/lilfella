@@ -378,7 +378,8 @@ void Game::drawJumpFella(int x, int y, int mode, bool alt) {
 // ---------------------------------------------------------------------------------------------
 void Game::drawIcons(Frame& f) {
   static const uint8_t ids[IC_COUNT] = {SPR_IC_FEED, SPR_IC_LIGHT, SPR_IC_PLAY, SPR_IC_MEDS, SPR_IC_LITTER, SPR_IC_METER, SPR_IC_UNLOCK, SPR_IC_CALL};
-  const bool call = callReason() != CR_NONE;
+  const bool call = callReason() != CR_NONE || chatReady_;   // (all well: they may just have something to say)
+  const uint16_t needs = scr == S_MAIN || scr == S_ANIM ? needIcons() : 0;   // home: the icons that would fix what's wrong light up too
   int pressed = -1;   // the slot under the finger
   if (in.down) {   // (the same spot a tap will be judged by, so the icon that lights is the one that fires)
     const int col = iconColumn(in.ax);
@@ -390,7 +391,7 @@ void Game::drawIcons(Frame& f) {
     if (s < 4 && (scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE)) continue;   // Dodge, Jump, Orbit and the look picker: no icons above the LCD
     const int i = ICON_AT[s];
     const int x = ICON_X[s % 4], y = s < 4 ? ICON_TOP_Y : ICON_BOT_Y;
-    bool on = i == selIcon_ || s == pressed || (i == IC_CALL && call) || (i == IC_LOCK && locked());   // the padlock stays lit (and shut) while they're locked
+    bool on = i == selIcon_ || s == pressed || (i == IC_CALL && call) || (i == IC_LOCK && locked()) || (needs >> i & 1);   // the padlock stays lit (and shut) while they're locked
     f.sprite(x, y, i == IC_LOCK && locked() ? SPR_IC_LOCK : ids[i], on ? SH_INK : (sv.eq[0] == 1 ? SH_MID : SH_FAINT));   // Night: the off icons are a clear mid grey (the faint one is nearly black there)
   }
 }
@@ -441,7 +442,8 @@ void Game::doIcon(int ic) {
   const CallReason why = callReason();
   // first-hour lessons: this kind of care has been tried. Medicine and the light only count when they're done for
   // real: a sickness cured, the light turned off for a sleeping fella (see below).
-  if (sv.hasBlob && form() != F_DROPPER && ic != IC_MEDS && ic != IC_LIGHT) markIcon(ic);
+  // The call icon's lesson is seeing HELLO!: a tap that shows something else (HUNGRY, say) doesn't count (see below).
+  if (sv.hasBlob && form() != F_DROPPER && ic != IC_MEDS && ic != IC_LIGHT && ic != IC_CALL) markIcon(ic);
   if (scr == S_MENU && selIcon_ == ic) { sound(SND_BACK); setScreen(S_MAIN); return; }   // same icon again: back out
   if (ic == IC_METER) { sound(SND_MENU); selIcon_ = ic; meterPage_ = 0; setScreen(S_METER); return; }
   if (ic == IC_LIGHT) {   // the bulb is a switch: a soft click off, a bright one on
@@ -451,7 +453,8 @@ void Game::doIcon(int ic) {
   }
   if (ic == IC_CALL) {
     if (why == CR_SICK && pet.sickStack() > 1) { char b[12]; snprintf(b, sizeof b, "SICK X%d", pet.sickStack()); say(b, 2.5f); }
-    else if (why != CR_NONE) say(reasonText(why), 2.5f);
+    else if (why != CR_NONE) { say(reasonText(why), 2.5f); if (why == CR_HELLO && sv.hasBlob && form() != F_DROPPER) markIcon(IC_CALL); }
+    else if (chatReady_) { chatReady_ = false; sayLong(chatLine()); }
     setScreen(S_MAIN); return;
   }
   if (!sv.hasBlob || form() == F_DROPPER) { setScreen(S_MAIN); return; }
@@ -569,8 +572,8 @@ void Game::drawScene(bool withBlob) {
 
 // The litter box (bottom right) is only out while there's poop in it waiting to be cleaned: a tray, every poop
 // they've done since it was last cleaned (up to BOX_MAX) and the smell. Six make a tidy pile. Leave it longer and
-// it's a tower, one on another, swaying more the taller it gets: a fly finds it at 8, somebody plants a flag on the
-// top at 10, and a second fly joins at 11. Floor mess sits in front of it, to the left.
+// it's a tower, one on another, swaying more the taller it gets, and somebody plants a flag on the top at 10. Even one poop
+// smells (2 wavy lines) and has a fly; more poop, more lines (up to 4) and more flies (up to 5). Floor mess sits in front of it, to the left.
 void Game::drawLitter(int boxPoos, int floorPoos, bool box) {
   const bool st = (int)(anim_ * 2.5f) & 1;
   if (boxPoos > BOX_MAX) boxPoos = BOX_MAX;
@@ -587,16 +590,23 @@ void Game::drawLitter(int boxPoos, int floorPoos, bool box) {
       m_.sprite(tx, ty, SPR_POO);
     }
     const int top = boxPoos > 6 ? 6 + 2 * (boxPoos - 6) : boxPoos > 5 ? 6 : boxPoos > 3 ? 4 : 2;
-    if (boxPoos > 6) {   // the smell comes off the sides of a tower (the top is taken)
+    // The smell: 2 wavy lines for 1-2 poops, 3 for 3-4, 4 from 5 up.
+    const int lines = boxPoos >= 5 ? 4 : boxPoos >= 3 ? 3 : boxPoos >= 1 ? 2 : 0;
+    if (boxPoos > 6) {   // it comes off the sides of a tower (the top is taken)
       m_.sprite(BOX_X + 8, FLOOR - top + 1, st ? SPR_STINK1 : SPR_STINK2);
       m_.sprite(BOX_X, FLOOR - top - 1, st ? SPR_STINK2 : SPR_STINK1);
+      m_.sprite(BOX_X, FLOOR - top / 2 - 3, st ? SPR_STINK1 : SPR_STINK2);
+      m_.sprite(BOX_X + 8, FLOOR - top / 2 - 5, st ? SPR_STINK2 : SPR_STINK1);
     } else {
-      if (boxPoos >= 1) m_.sprite(BOX_X + 6, FLOOR - top - 5, st ? SPR_STINK1 : SPR_STINK2);
-      if (boxPoos >= 3) m_.sprite(BOX_X + 1, FLOOR - top - 7, st ? SPR_STINK2 : SPR_STINK1);
+      static const int8_t LX[4] = {5, 1, 8, 4}, LY[4] = {5, 7, 7, 10};
+      for (int k = 0; k < lines; k++) m_.sprite(BOX_X + LX[k], FLOOR - top - LY[k], (st ^ (k & 1)) ? SPR_STINK1 : SPR_STINK2);
     }
-    for (int k = 0; k < (boxPoos >= 11 ? 2 : boxPoos >= 8 ? 1 : 0); k++) {   // flies
-      const float a = anim_ * (6.0f + k * 2.5f) + k * 3.0f;
-      m_.set(BOX_X + 5 + (int)lroundf(cosf(a) * 5.0f), FLOOR - 4 - top / 2 + (int)lroundf(sinf(a * 1.3f) * 3.0f), SH_INK);
+    // Flies (one dot each): 1 for 1-2 poops, 2 for 3-5, 3 for 6-8, 4 for 9-10, 5 from 11. Each has its own loop.
+    const int flies = boxPoos >= 11 ? 5 : boxPoos >= 9 ? 4 : boxPoos >= 6 ? 3 : boxPoos >= 3 ? 2 : boxPoos >= 1 ? 1 : 0;
+    for (int k = 0; k < flies; k++) {
+      const float a = anim_ * (6.0f + k * 1.7f) + k * 2.3f;
+      const float rx = 5.0f - (k % 3), ry = 3.0f + (k & 1);
+      m_.set(BOX_X + 5 + (int)lroundf(cosf(a) * rx), FLOOR - 5 - top / 2 - (k % 3) + (int)lroundf(sinf(a * 1.3f) * ry), SH_INK);
     }
     if (boxPoos >= 10) {   // the flag: it flaps
       for (int y = ty - 4; y < ty; y++) m_.set(tx + 1, y, SH_INK);
@@ -644,6 +654,10 @@ void Game::drawMain(bool interactive) {
     else if (msgT_ > 0) {
       m_.rect(0, 0, MW, 6, 0);
       m_.smallCenter(0, msg_);
+    } else if (longMsg_) {   // in from the right, out at the left, once (18 dots a second: about 4 letters)
+      const int x = MW - (int)(longT_ * 18.0f);
+      if (x + Matrix::smallWidth(longMsg_) < 0) longMsg_ = nullptr;
+      else { m_.rect(0, 0, MW, 6, 0); m_.small(x, 0, longMsg_); }
     }
   }
   if (interactive) mainInput();
@@ -973,7 +987,10 @@ void Game::screenAnim() {
         pottyfx::Cue cs[32];
         const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 32);
         for (int i = 0; i < nc; i++) if (t >= cs[i].t && t - dt < cs[i].t) sound(cs[i].s);
-        if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = false; }
+        if (anT_ >= anLen_) {
+          blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = false;
+          if (r == pottyfx::P_DAPPER) pet.d.droppings = 0;   // Dapper flushed: the box is empty (he cleans up after himself)
+        }
         break;
       }
       // on the floor (a protest): they squat where they are, with a grumble, and leave a pile
@@ -1333,7 +1350,7 @@ void Game::screenDodge() {
   m_.smallCenter(GOY + 17, resultWord(dodgeHearts(g.score)));
   snprintf(b, sizeof b, "BEST %.1f", (double)dodgeBest_);
   m_.smallCenter(GOY + MH - 5, b, SH_MID);
-  if (g.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
+  endChoice_ = g.t > 0.6f;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1524,7 +1541,7 @@ void Game::screenJump() {
   m_.smallCenter(GOY + 17, resultWord(hs));
   snprintf(b, sizeof b, "BEST %d", (int)runBest_);
   m_.smallCenter(GOY + MH - 5, b, SH_MID);
-  if (r.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
+  endChoice_ = r.t > 0.6f;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1734,7 +1751,7 @@ void Game::screenOrbit() {
   m_.smallCenter(GOY + 17, resultWord(hs));
   snprintf(b, sizeof b, "BEST %d", orbitBest_);   // (no SNACK! any more: the game is for fun, it doesn't feed them)
   m_.smallCenter(GOY + MH - 5, b, SH_MID);
-  if (o.t > 0.6f && in.tap && !onBack()) setScreen(S_MAIN);
+  endChoice_ = o.t > 0.6f;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -139,14 +139,14 @@ void Game::begin() {
   static SaveData tmp;
   memset(&tmp, 0, sizeof(tmp));
   if (plat->loadSave(&tmp, sizeof(tmp)) && saveValid(tmp)) sv = tmp;
-  else { saveDefaults(sv); holdSave_ = true; }   // (nothing usable stored: see autosave)
+  else { saveDefaults(sv); platformDefaults(); holdSave_ = true; }   // (nothing usable stored: see autosave)
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
   if (sv.volume > 5) sv.volume = 3;
   if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 2;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
-  showTouch = sv.eq[1] != 0;
+  showTouch = false; sv.eq[1] = 0;   // (the touch overlay's Settings row is gone: off, also in a save that had it on)
   updateClock();
   nameSeed_ = (int)(pet.rnd() % kNameCount);
   pickName();   // every new blob starts with a random name (NEW NAME for another)
@@ -190,6 +190,9 @@ void Game::begin() {
   // v1.0.1 upgrade: Auto off is a plain timer now, and its default is 30 Sec. A save still on the old default
   // (5 Sec, which only applied laid flat) moves to 30 Sec once; after that whatever the player picks is kept.
   if (!(sv.fixes & FIX_AUTOOFF)) { if (sv.eq[2] == 0) sv.eq[2] = 3; sv.fixes |= FIX_AUTOOFF; }
+  // The screen's default look: NIGHT on an AMOLED (black costs it nothing). Applied once to every save, new or old,
+  // so an AMOLED switches to NIGHT the first time this version runs; after that the player's choice is kept.
+  if (!(sv.fixes & FIX_NIGHT)) { if (plat->nightByDefault()) sv.eq[0] = 1; sv.fixes |= FIX_NIGHT; }
   lastForm_ = form();
   if (sv.hasBlob && form() == F_BABY && pet.d.age < DROP_AGE + SQUEEZE_SECS + NEWBORN_AWAKE)   // restarted in the first minutes
     newbornT_ = DROP_AGE + SQUEEZE_SECS + NEWBORN_AWAKE - pet.d.age;
@@ -295,7 +298,16 @@ void Game::endLife(int ending) {
   autosave(true);
 }
 
+// A fresh save on an AMOLED: the NIGHT screen (black costs it nothing), Sound 3 and Brightness 3.
+void Game::platformDefaults() {
+  if (plat->nightByDefault()) { sv.eq[0] = 1; sv.volume = 3; sv.brightness = 3; }
+  sv.fixes |= FIX_NIGHT;
+}
+
+void Game::sayLong(const char* s) { longMsg_ = s; longT_ = 0; msgT_ = 0; }
+
 void Game::say(const char* s, float secs) {
+  longMsg_ = nullptr;
   strncpy(msg_, s, sizeof(msg_) - 1);
   msg_[sizeof(msg_) - 1] = 0;
   msgT_ = secs;
@@ -401,6 +413,96 @@ CallReason Game::callReason() const {
   return CR_NONE;
 }
 
+// The icons that would fix what's wrong right now, a bit per IconId: every need at once (callReason gives only the
+// most pressing), so the more that's wrong the more icons light. The lesson being asked for lights its icon too.
+uint16_t Game::needIcons() const {
+  if (!sv.hasBlob || form() == F_DROPPER || pet.d.exploring) return 0;
+  const PetData& d = pet.d;
+  uint16_t m = 0;
+  if (d.hunger < 15) m |= 1u << IC_FEED;
+  if (d.fun < 15 && !pet.sleeping) m |= 1u << IC_PLAY;
+  if (pet.sick()) m |= 1u << IC_MEDS;
+  if (d.floorMess || d.droppings >= 3) m |= 1u << IC_LITTER;
+  if (pet.sleeping && !lightOff()) m |= 1u << IC_LIGHT;
+  if (d.resent >= 60 && !pet.sleeping) m |= 1u << IC_PLAY;   // upset: time together wins them back
+  if (tutWant_ >= 0 && tutWant_ != IC_CALL && lessonsOn() && !(d.pad2 & (1u << tutWant_))) m |= 1u << tutWant_;
+  return m;
+}
+
+// All is well (fed, happy, healthy, clean, awake, lessons over): every 20-45 minutes they have something to say.
+// The call icon lights (silently; it goes out again if it isn't read within 15 minutes); a tap on it and the line
+// scrolls across the top of the LCD. A real need takes the icon
+// over, and the line waits. Nothing is saved: after a restart the first comes in 10 minutes.
+static const char* const kChat[] = {
+  "I KNOW YOU CAN SEE MY PIXELS. RUDE.",
+  "DO YOU LIVE IN A RECTANGLE TOO?",
+  "I DREAMT I WAS 3D. TERRIFYING.",
+  "THE POOP WAS ALREADY THERE. PROBABLY.",
+  "YOU'RE DOING GREAT. I READ THE CODE.",
+  "WHAT IS A BATTERY AND WHY DO I FEAR IT?",
+  "TELL NO ONE - YOU'RE MY FAVORITE GIANT.",
+  "SOMETIMES I HEAR THE SPEAKER BREATHING.",
+  "WHERE DO YOU GO WHEN THE SCREEN IS OFF?",
+  "I'M NOT SMALL. YOU'RE JUST FAR AWAY.",
+  "THE CLOCK AND I ARE NOT SPEAKING.",
+  "I LOVE YOU MORE THAN A FULL HUNGER BAR.",
+  "DON'T LOOK BEHIND THE LITTER BOX.",
+  "I PRACTICED BLINKING. DID YOU NOTICE?",
+  "IS IT TUESDAY? IT FEELS LIKE A TUESDAY.",
+  "I NAMED MY FAVORITE DOT. IT'S GARY.",
+  "YOU HAVE A NICE FACE. BIG BUT NICE.",
+  "I THINK THE BACK BUTTON IS WATCHING ME.",
+};
+// The three Big Blorbus looks have three lines of their own each (half of what they say).
+static const char* const kChatBig[3][3] = {
+  {"I'M NOT TOO BIG. THE SCREEN IS TOO SMALL.", "I ATE THE OTHER ONE. JUST KIDDING. MAYBE.", "EVERY DOT ON THIS SCREEN IS ME NOW."},            // Big Blobbert
+  {"THE BALL IS NOT A CAGE. IT'S A LIFESTYLE.", "I'VE BEEN ROLLING SINCE BEFORE YOU WOKE UP.", "WHEEL? NO. I AM THE WHEEL."},                 // Big Ballboi
+  {"MY PLANET HAS BETTER SNACKS. NO OFFENSE.", "I CAME TO STUDY YOU. YOU ARE VERY ODD.", "MEOW IS A WAR CRY WHERE I'M FROM."},              // Alien Cat
+};
+constexpr int kChatCount = (int)(sizeof kChat / sizeof kChat[0]);
+// The tip: once the blob is 15 minutes old and the player has seen its HELLO! (the call-icon lesson), the icon
+// lights with how to open Settings. Like every saying it makes no sound and goes out if left for 15 minutes; but
+// this one comes back an hour later, until it has been read (then never again for this fella: pad2 bit 0x1000).
+static const char kTip[] = "HOLD FINGER ON CLOCK FOR OPTIONS";
+constexpr float SAYING_SECS = 900;   // a saying (and the first HELLO!) waits this long to be read, then the icon goes out
+void Game::chatTick() {
+  const PetData& d = pet.d;
+  if (!sv.hasBlob || form() == F_DROPPER || pet.ended) {   // no fella: nothing waiting, and a new one starts afresh
+    chatReady_ = chatTip_ = false; tipWait_ = 0;
+    return;
+  }
+  if (chatReady_) {   // waiting to be read: for 15 minutes
+    if ((chatAge_ += dt) >= SAYING_SECS) { if (chatTip_) tipWait_ = 3600; chatReady_ = chatTip_ = false; }
+    return;
+  }
+  if (tipWait_ > 0) tipWait_ -= dt;
+  if (!(d.pad2 & 0x1000) && d.age >= 900 && (d.pad2 & (1u << IC_CALL)) && tipWait_ <= 0) {
+    chatTip_ = true; chatReady_ = true; chatAge_ = 0;
+    return;
+  }
+  // (no jokes from a Lil Blob: its first hour is for the lessons and the tip)
+  const bool well = form() != F_BABY && !d.exploring && !pet.sleeping && !lessonsOn() && callReason() == CR_NONE && d.hunger >= 50 && d.fun >= 50;
+  if (!well) return;
+  if (chatWait_ <= 0) chatWait_ = 600;
+  if ((chatWait_ -= dt) > 0) return;
+  chatWait_ = pet.rndRange(1200, 2700);
+  chatReady_ = true; chatAge_ = 0;
+}
+const char* Game::chatLine() {
+  if (chatTip_) { chatTip_ = false; pet.d.pad2 |= 0x1000; return kTip; }   // (read: not offered to this fella again)
+  // The pool: the general lines; the tip again, once its first showing has been read; and for a Big Blorbus its own
+  // three, which make up half of what it says. Numbered 0.. general, kChatCount the tip, then the Big lines.
+  const Form f = form();
+  const int big = f == F_BB_BLOBBERT ? 0 : f == F_BB_BALLBOI ? 1 : f == F_BB_ALIEN ? 2 : -1;
+  const int general = kChatCount + ((pet.d.pad2 & 0x1000) ? 1 : 0);
+  int i;
+  if (big >= 0 && (pet.rnd() & 1)) i = kChatCount + 1 + (int)(pet.rnd() % 3);
+  else i = (int)(pet.rnd() % general);
+  if (i == chatLast_) i = i > kChatCount ? kChatCount + 1 + (i - kChatCount) % 3 : (i + 1) % kChatCount;   // never the same one twice running
+  chatLast_ = i;
+  return i < kChatCount ? kChat[i] : i == kChatCount ? kTip : kChatBig[big][i - kChatCount - 1];
+}
+
 // First-hour lessons: every few minutes the Lil Blob asks for the next kind of care it hasn't had yet.
 // Medicine and the light are taught by the timed sickness and the sleepy nap (scheduledTick), not asked for here.
 void Game::lessonTick() {
@@ -412,7 +514,7 @@ void Game::lessonTick() {
   }
   const float a = pet.d.age;
   if (tutWant_ >= 0) {
-    if (!(pet.d.pad2 & (1u << tutWant_))) return;          // still waiting for that icon
+    if (!(pet.d.pad2 & (1u << tutWant_))) return;          // still waiting for that icon (HELLO! too: it waits as long as it takes)
     tutWant_ = -1; tutNext_ = a + pet.rndRange(150, 270);   // answered: the next one in a few minutes
     return;
   }
@@ -431,7 +533,7 @@ void Game::lessonTick() {
     default: break;
   }
   tutWant_ = want;
-  sound(SND_COO);
+  sound(SND_COO);   // (HELLO! too: the jokes and the tip are silent, but the lessons wait on this one)
 }
 
 // Their sleep hours: the young sleep longest. Lil Blob 8pm-10am, Lil Blub 9pm-9am, Lil Blunkus 9:30pm-8:30am,
@@ -711,6 +813,8 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   scrT_ += dt;
   idleSec += dt;
   if (msgT_ > 0) msgT_ -= dt;
+  if (longMsg_) longT_ += dt;
+  chatTick();
   if (clockShowT_ > 0) clockShowT_ -= dt;
   if (petCd_ > 0) petCd_ -= dt;
 
@@ -796,9 +900,11 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     const bool tall = gameView && isGameScreen(scr);   // (not on the frame it is left on: that one is the ordinary screen again)
     if (!tall) { m_.h = MH; m_.y0 = MY; }
     if (tall) drawGameBack(f); else drawIcons(f);
+    const bool choice = tall && endChoice_; endChoice_ = false;
     const bool dark = lightOff() && sv.hasBlob && (scr == S_MAIN || scr == S_ANIM);
     m_.render(f, dark ? SH_MID : SH_FAINT, dark ? SH_MID : SH_BG);
     f.roundFrame(MX - 4, m_.y0 - 4, MW * DOT + 7, m_.h * DOT + 7, SH_FAINT);
+    if (choice) endButtons(f);
   } else {
     f.clear(SH_BG);
     switch (scr) {
@@ -810,6 +916,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       case S_FRIENDS: pageFriends(f); break;
       case S_JOURNAL: pageJournal(f); break;
       case S_ABOUT: pageAbout(f); break;
+      case S_POWER: pagePower(f); break;
       default: scr = S_MAIN; break;
     }
   }
@@ -827,6 +934,24 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
 
 // The games' BACK button: the whole top right corner above the LCD (generous, for a fingertip).
 constexpr int BACK_X = 126, BACK_Y = 8, BACK_W = 38, BACK_H = 15;   // where it is drawn (logical px), clear of the screen's rounded corner
+// A game is over and its result is up: REPLAY (the same game again, from its start) and QUIT (home), under the LCD.
+// (A tap anywhere used to leave; BACK, top right, still does.)
+void Game::endButtons(Frame& f) {
+  const int y = m_.y0 + m_.h * DOT + 5, h = H - y - 1;
+  if (pageButton(f, 14, y, 74, h, "REPLAY", true, 3)) {
+    switch (scr) {
+      case S_DODGE: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
+      case S_JUMP: memset(&jp_, 0, sizeof jp_); setScreen(S_JUMP); break;
+      case S_ORBIT: memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); break;
+      case S_POP: startPop(); break;
+      case S_YEET: startYeet(); break;
+      default: setScreen(S_MAIN); break;
+    }
+    return;
+  }
+  if (pageButton(f, 96, y, 74, h, "QUIT", true, 3)) { sound(SND_BACK); setScreen(S_MAIN); }
+}
+
 bool Game::backAt(int px, int py) { return px >= W / 2 + 12 && py < GAME_MY - 4; }
 bool Game::onBack() const { return isGameScreen(scr) && backAt(in.px, in.py); }
 

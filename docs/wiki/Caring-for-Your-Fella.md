@@ -65,7 +65,9 @@ These are the things your fella can ask for:
 - **CHECK ME**: a check-up call.
 - **HELLO!**: a greeting, mostly in the first hour.
 
-Tap the **Attention** icon to see the call, and tap the matching icon to answer it.
+Tap the **Attention** icon to see the call, and tap the matching icon to answer it. The matching icons light up as well (Feed for hungry, Play for bored or upset, Medicine for sick, Clean for a mess, Light for sleepy), so the more that's wrong, the more icons are lit.
+
+When your fella is fed, happy, healthy and clean, the Attention icon still lights now and then (every 20-45 minutes while they're awake): they have something to say. Tap it and the line scrolls across the top of the LCD. Sayings make no sound, and one that isn't read within 15 minutes goes away. A Lil Blob doesn't tell jokes; they start once it has grown. The very first HELLO! comes with a coo and waits until you tap it (it is one of the first-hour lessons). Once you've seen it and your blob is 15 minutes old, a tip about opening the options lights the icon; if you miss it, it comes back an hour later until you read it.
 
 ## Care mistakes
 

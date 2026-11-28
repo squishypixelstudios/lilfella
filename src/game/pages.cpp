@@ -259,10 +259,10 @@ void Game::pageSettings(Frame& f) {
   // (Speed is a developer option: remove it, and A_SPEED, before the final version.)
   // (So is Stage select: remove it, A_STAGE, stageSelect_ and Game::debugSetLook too.)
   // three short pages with tall rows, so each one is easy to hit with a finger; the two that wipe things are on their own page
-  enum Act { A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_FRIENDS, A_JOURNAL, A_CLOCK, A_TOUCH, A_SPEED, A_STAGE, A_NEWBLOB, A_ERASE, A_ABOUT, A_BACK };
+  enum Act { A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_FRIENDS, A_JOURNAL, A_CLOCK, A_POWER, A_SPEED, A_STAGE, A_NEWBLOB, A_ERASE, A_ABOUT, A_BACK };
   static const Act page1[] = {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_BACK};
   static const Act page2[] = {A_FRIENDS, A_JOURNAL, A_CLOCK, A_SPEED, A_MORE, A_BACK};
-  static const Act page3[] = {A_NEWBLOB, A_ERASE, A_TOUCH, A_STAGE, A_ABOUT, A_BACK};   // (Touch, the debug overlay, and Stage select live here; About is the last row)
+  static const Act page3[] = {A_NEWBLOB, A_ERASE, A_POWER, A_STAGE, A_ABOUT, A_BACK};   // (Battery, the power page, and Stage select live here; About is the last row)
   static const char* const vol[6] = {"0 OFF", "1", "2", "3", "4", "5 MAX"};
   static const int speeds[3] = {1, 1000, 3000};
   if (setPage_ < 0 || setPage_ > 2) setPage_ = 0;
@@ -286,7 +286,7 @@ void Game::pageSettings(Frame& f) {
       case A_FRIENDS: lab = "Old friends"; snprintf(val, sizeof val, "%d >", sv.hallCount); break;
       case A_JOURNAL: { int tot = 0; const int got = journalCount(-1, &tot); lab = "Journal"; snprintf(val, sizeof val, "%d/%d >", got, tot); break; }
       case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, plat->clockFromHost() ? "%02d:%02d AUTO" : "%02d:%02d", hour, minute); break;
-      case A_TOUCH: lab = "Touch"; snprintf(val, sizeof val, "%s", showTouch ? "DEBUG" : "OFF"); break;
+      case A_POWER: { lab = "Battery"; const int pc = plat->batteryPercent(); if (pc >= 0) snprintf(val, sizeof val, "%d%%", pc); break; }
       case A_SPEED: lab = "Speed"; snprintf(val, sizeof val, "x%d", timeScale); break;
       case A_STAGE: lab = "Stage select"; snprintf(val, sizeof val, ">"); break;
       case A_NEWBLOB: lab = "New blob"; break;
@@ -318,7 +318,7 @@ void Game::pageSettings(Frame& f) {
         clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
         clockNext_ = S_SETTINGS; setScreen(S_SETUP_CLOCK); return;
       }
-      case A_TOUCH: showTouch = !showTouch; sv.eq[1] = showTouch ? 1 : 0; break;
+      case A_POWER: setScreen(S_POWER); return;
       case A_SPEED: { int k = 0; for (int j = 0; j < 3; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 3]; break; }
       case A_STAGE: stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return;
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
@@ -343,6 +343,47 @@ void Game::pageAbout(Frame& f) {
   f.textCenter(W / 2, 132, "Lil Fella", SH_FAINT);
   char ver[16]; snprintf(ver, sizeof ver, "v%s", LF_VERSION);
   f.textCenter(W / 2, 144, ver, SH_FAINT);
+  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
+}
+
+// The Battery page (Settings page 3): is the processor really sleeping with the screen off, and how fast is the battery going? (For
+// tracking down battery drain on the device: leave it a few hours, then look.) Numbers since the device started.
+void Game::pagePower(Frame& f) {
+  f.textCenter(W / 2, 8, "BATTERY", SH_INK);
+  Platform::PowerStats p;
+  char b[40];
+  if (!plat->powerStats(p)) {
+    f.textCenter(W / 2, 80, "Only on the device.", SH_MID);
+  } else {
+    int y = 26;
+    auto line = [&](const char* s, uint8_t sh) { f.text(10, y, s, sh); y += 12; };
+    snprintf(b, sizeof b, "Up %luh %02lum", (unsigned long)(p.upS / 3600), (unsigned long)(p.upS / 60 % 60)); line(b, SH_INK);
+    snprintf(b, sizeof b, "Asleep %lu%%", (unsigned long)(p.upS ? (uint64_t)p.asleepS * 100 / p.upS : 0)); line(b, SH_INK);
+    snprintf(b, sizeof b, "Naps %lu", (unsigned long)p.naps); line(b, SH_MID);
+    snprintf(b, sizeof b, " woke: touch %lu btn %lu", (unsigned long)p.napsTouch, (unsigned long)p.napsButton); line(b, SH_MID);
+    snprintf(b, sizeof b, "Kept awake: USB %lu", (unsigned long)p.skipUsb); line(b, SH_MID);
+    snprintf(b, sizeof b, " sound %lu btn %lu", (unsigned long)p.skipSound, (unsigned long)p.skipButton); line(b, SH_MID);
+    if (p.pmuStatus >= 0) snprintf(b, sizeof b, "USB power: %s (%02X)", p.usb ? "YES" : "no", p.pmuStatus);
+    else snprintf(b, sizeof b, "USB power: %s (no PMU)", p.usb ? "YES" : "no");
+    line(b, p.usb ? SH_INK : SH_MID);
+    if (p.rails >= 0) snprintf(b, sizeof b, "CPU %d MHz  rails %02X %02X %02X", p.cpuMhz, p.rails >> 8, p.rails & 0xFF, p.dcdcMode & 0xFF);
+    else snprintf(b, sizeof b, "CPU %d MHz", p.cpuMhz);
+    line(b, SH_MID);
+    static const char* const TOUCH[] = {"-", "dozing", "NOT dozing?", "off"};
+    if (p.touch == 1 && p.touchLp >= 0) snprintf(b, sizeof b, "Touch off: dozing (w%d f%d)", p.touchLp >> 8, p.touchLp & 0xFF);
+    else snprintf(b, sizeof b, "Touch off: %s", TOUCH[p.touch >= 0 && p.touch <= 3 ? p.touch : 0]); line(b, p.touch == 2 ? SH_INK : SH_MID);
+    const int pct = plat->batteryPercent();
+    if (pct >= 0 && p.battStart >= 0) {
+      if (p.battMv > 0) snprintf(b, sizeof b, "Battery %d%% > %d%% (%d.%02dV)", p.battStart, pct, p.battMv / 1000, p.battMv % 1000 / 10);
+      else snprintf(b, sizeof b, "Battery %d%% > %d%%", p.battStart, pct);
+      line(b, SH_INK);
+      const uint32_t span = p.upS > p.battStartS ? p.upS - p.battStartS : 0;
+      if (span >= 1800) {
+        const int drop10 = (int)((int64_t)(p.battStart - pct) * 36000 / span);   // tenths of a percent an hour
+        snprintf(b, sizeof b, " %d.%d%% an hour", drop10 / 10, (drop10 < 0 ? -drop10 : drop10) % 10); line(b, SH_INK);
+      } else line(" (rate after 30 min)", SH_MID);
+    } else line("Battery: not read", SH_MID);
+  }
   if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
 }
 
@@ -507,6 +548,7 @@ void Game::pageConfirm(Frame& f) {
 void Game::eraseAll() {
   const uint32_t clock = sv.fallbackClock;
   saveDefaults(sv);
+  platformDefaults();   // (the device's own defaults, as on a new one)
   sv.fallbackClock = clock;   // mode stays MODE_UNSET: a restart now also starts at the clock, like a new device
   pet.ended = false; pet.sleeping = false; pet.nap = 0; pet.sadAcc = 0;
   timeScale = 1; showTouch = false; setPage_ = 0; friendsPage_ = 0; journalSel_ = -1;

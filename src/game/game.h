@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.7";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.0.8";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -81,7 +81,7 @@ constexpr int iconY(int ic) { return iconSlot(ic) < 4 ? ICON_TOP_Y : ICON_BOT_Y;
 enum Screen : uint8_t {
   S_SETUP_CLOCK, S_SETUP_NAME, S_TITLE,
   S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_JUMP, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK, S_ENDING,
-  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_COUNT
+  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_POWER, S_COUNT
 };
 // The games (and POP, YEET, ...) use the whole screen: no icons, a taller LCD (GAME_MH rows), and a BACK button top right.
 constexpr bool isGameScreen(Screen s) { return s == S_DODGE || s == S_JUMP || s == S_ORBIT || s == S_POP || s == S_YEET; }
@@ -199,6 +199,11 @@ class Game {
   Screen clockNext_ = S_SETUP_NAME;
   int selIcon_ = -1;          // icon highlighted (the menu/action in use)
   char msg_[12] = ""; float msgT_ = 0;
+  const char* longMsg_ = nullptr; float longT_ = 0;   // a line scrolling across the top of the LCD (sayLong), and how long it has been
+  float chatAge_ = 0;                  // how long the waiting saying has been lit (it goes out after 15 minutes)
+  bool chatTip_ = false; float tipWait_ = 0;   // the waiting saying is the Settings tip; seconds until it's offered again (left unread)
+  bool chatReady_ = false; float chatWait_ = 0; int chatLast_ = -1;   // something to say when all is well (chatTick)
+  const char* chatLine();
   int titleBar_ = -1;         // title: the bar of the tune that is playing
   bool tuneOn_ = false;       // the title tune is playing on the name page (carried on from the title, or started there)
   float tuneT_ = 0;           // ...and where it has got to (seconds)
@@ -248,7 +253,7 @@ private:
   CallReason lastCall_ = CR_NONE;
 
   // first-hour lessons (like the 2nd-generation Tamagotchi): the Lil Blob asks for each kind of care in turn,
-  // and only grows into a Lil Blub once every icon has been used. pet.d.pad2: bits 0-7 icons used,
+  // and only grows into a Lil Blub once every icon has been used. pet.d.pad2: bit 0x1000 the Settings tip has been read (chatTick); bits 0-7 icons used,
   // bit 14 lessons finished (reward given), bit 15 lessons switched on for this fella.
   int tutWant_ = -1;          // icon the Lil Blob is asking for right now
   float tutNext_ = 0;         // age (s) of the next request
@@ -370,6 +375,12 @@ private:
   const char* randomName();
   void pickName();            // a random name onto the name page
   void say(const char* s, float secs = 2.0f);
+  bool endChoice_ = false;       // this frame is a game's result: REPLAY and QUIT are shown under the LCD (endButtons)
+  void endButtons(Frame& f);     // ...drawn and answered
+  void sayLong(const char* s);   // a line too long for the LCD: it scrolls across the top once
+  void platformDefaults();       // a fresh save's settings that depend on the device (AMOLED: NIGHT, brightness 3)
+  uint16_t needIcons() const;    // the icons that would fix what's wrong now (a bit per IconId)
+  void chatTick();               // all is well: now and then they have something to say (the call icon lights)
   uint32_t autoOffMs() const { return AUTO_OFF_MS[sv.eq[2] < 5 ? sv.eq[2] : 0]; }   // 0 = never
   bool lightOff() const { return pet.d.pad1[1] & 1; }
   void setLight(bool off) { if (off) pet.d.pad1[1] |= 1; else pet.d.pad1[1] &= (uint8_t)~1u; }
@@ -447,6 +458,7 @@ private:
   void pageFriends(Frame& f);
   void pageJournal(Frame& f);
   void pageAbout(Frame& f);
+  void pagePower(Frame& f);   // Settings > About > POWER: how the battery is being looked after
   void eraseAll();            // Settings → Erase everything
   bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true, int reach = 0);   // reach: extra px around it that still count (a lone button; one near the bottom edge also takes everything under it)
   bool tapIn(int x, int y, int w, int h) const;

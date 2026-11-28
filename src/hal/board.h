@@ -97,9 +97,16 @@
 #define TP_RST 39
 #define HAS_IO_EXPANDER 0
 // Battery savers (board.cpp, audio.cpp, main.cpp). Each can be set to 0 on its own to go back to how it was.
-#define LF_LIGHT_SLEEP 1        // screen off: the processor sleeps, woken every 2 s, by a touch or by BOOT
+#define LF_LIGHT_SLEEP 1        // screen off: the processor sleeps, woken every 3 s, by a touch or by BOOT
 #define TOUCH_SLEEP_SCREEN_OFF 1 // screen off: the touch chip may fall asleep (a touch wakes it); told to stay awake again when the screen comes on
 #define LF_CODEC_SUSPEND 1      // no sound for 3 s: the sound chip is powered down until the next sound
+#define LF_TOUCH_DEEP 1         // screen put out with a button: the touch chip powered down (reset to wake it), not just dozing
+// Screen timed out (a tap still wakes it): the touch chip dozes, scanning now and then for a finger. Its doze scan is
+// made lighter than the factory setting (window 3, frequency 7) to save power: a smaller window (0-3) uses less
+// power but is less sensitive; a bigger frequency number (1-255) scans less often (also less sensitive). 0: leave it.
+#define LF_TOUCH_LP_WIN 2
+#define LF_TOUCH_LP_FREQ 14
+#define LF_RAILS_OFF 1          // at start: the power chip's unused outputs off, and the (unused) microphone chip powered down
 
 #define IIC_SDA 15
 #define IIC_SCL 14
@@ -135,6 +142,18 @@
 #define TOUCH_HOLD 0        // every reading is believed as it comes
 #define TP_INT 21
 #define HAS_IO_EXPANDER 1
+#define EXIO_TP_RESET 0x04  // the touch chip's reset line: IO expander pin P2 (schematic: EXIO2 = TP_RESET)
+#define EXIO_LCD_RESET 0x01 // the panel's reset line: P0 (EXIO0 = LCD_RESET)
+#define EXIO_PANEL_PWR 0x02 // the panel's power enable: P1 (EXIO1 = DSI_PWR_EN)
+#define LF_PANEL_POWER_OFF 1   // screen dark: the panel's power is switched off (not just asleep); started from scratch to wake
+// Battery savers, as on the LCD-1.83 (its schematic: the AXP2101 outputs are wired the same, DCDC1 and ALDO1 only).
+#define LF_LIGHT_SLEEP 1        // screen off: the processor sleeps, woken every 3 s, by a touch or by BOOT
+#define TOUCH_SLEEP_SCREEN_OFF 1 // screen off: the touch chip is put to its light doze (CST816) or fully off (button)
+#define LF_CODEC_SUSPEND 1      // no sound for 3 s: the sound chip is powered down until the next sound
+#define LF_TOUCH_DEEP 1         // screen put out with a button: the touch chip powered down (reset to wake it)
+#define LF_TOUCH_LP_WIN 2       // screen timed out: the CST816's doze scan made lighter (see the LCD-1.83)
+#define LF_TOUCH_LP_FREQ 14
+#define LF_RAILS_OFF 1          // at start: the power chip's unused outputs off, and the (unused) microphone chip powered down
 
 #define IIC_SDA 15
 #define IIC_SCL 14

@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.7)
+# Lil Fella (v1.0.8)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.6-amoled18-merged.bin` | `lil-fella-v1.0.7-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.8-amoled18-merged.bin` | `lil-fella-v1.0.8-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -85,7 +85,7 @@ the serial monitor open, check these in order:
 | **Clean** (soap, top right) | scrub it: rub your finger back and forth over the long litter box and the floor mess. The poop nearest your finger wears away; every poop is a different shape and some are stuck-on (crusty, or with flies: up to twice the rubbing). Every poop they've done since the last clean is in there (up to 12 in the box, 4 on the floor), and each one is more to scrub: about 2 s for one, 15-30 s for a box left to fill up; you can't fail. Leave before it's clean and the scrubbing you've done is kept for when you come back |
 | **Meter** (scales, bottom left) | name, age and the battery charge (a percentage), HUNGRY, HAPPY, TRUST, then gifts, sicknesses and stage. Tap the LCD for the next page |
 | **Lock** (padlock) | asks LOCK? (YES / NO). Locked, your Lil Fella stays exactly as they are: they don't age, don't grow into the next stage and can't die. Everything else carries on (they still get hungry, messy, sick and sleepy, and still call for you). The padlock icon stays lit while locked. Tap it again to UNLOCK? and life goes on from where it stopped |
-| **Attention** (blob + !) | lights up when they need something; tap it to see what (nothing shows when they're happy) |
+| **Attention** (blob + !) | lights up when they need something; tap it to see what. The icons that would fix it light up too (Feed for hungry, Play for bored or upset, Medicine for sick, Clean for a mess, Light for sleepy): the more that's wrong, the more icons are lit. When all is well it lights now and then (every 20-45 minutes) because they have something to say: tap it and the line scrolls across the top of the LCD (silent; gone if not read in 15 minutes) |
 
 - **Tap the fella** to pet them. From Lil Blunkus on they sometimes go **exploring** (a goo trail on the floor) and
   come back with a found treasure (a flower, shell, pebble, berry or a rare gem): tap it to take it (THANKS!).
@@ -96,7 +96,7 @@ the serial monitor open, check these in order:
   (germ, crossed-out bowl, lit bulb) and a number when there's more than one.
 - **The litter box** shows up (bottom right) only while there's poop in it waiting to be cleaned. Tap it to clean it. **Tap an empty spot** to see the time (in the dark too: any tap on the LCD). **Hold the LCD** ~1 s for **Settings**: page 1 sound (each tap is one step quieter), brightness, LCD
   or night palette, auto off, More; page 2 old friends, journal, clock, debug speed, More; page 3 new blob,
-  **erase everything** (every fella, old friends and settings, back to the first-start clock page) and touch debug.
+  **erase everything** (every fella, old friends and settings, back to the first-start clock page) and Battery (the level, and a page of battery-use numbers).
   The **Journal** marks every look you've raised, by stage.
 - **Auto off:** left untouched, the screen turns off after **5 Sec**, **15 Sec**, **30 Sec** (default) or **1 Min**; **Never**
   keeps it on (it dims after 20 s untouched). Never during setup, a game or the look picker; a game left untouched
@@ -107,7 +107,7 @@ the serial monitor open, check these in order:
   turns the screen on (it doesn't also press anything). Things that happen while it's off (a poop, growing up, an
   ending) are waiting when you look.
 - A new blob gets a random name from the list in `src/game/game.cpp` (NEW NAME for another, or keep it).
-- When they go to the litter box you see their own trip: every look has one (Mochi squeezes into the box, Loaf sends his long butt over the wall, Nimbus hails them in from up high, the Alien Cat uses a gravity gun...). If you were in a menu, it plays when you're back.
+- When they go to the litter box you see their own trip: every look has one (Mochi squeezes into the box, Loaf sends his long butt over the wall, Nimbus hails them in from up high, the Alien Cat uses a gravity gun...). Dapper flushes when he's done, so his box is always left empty: he's the one look that cleans up after himself (a protest on the floor still needs you). If you were in a menu, it plays when you're back.
 
 ### The first hours
 Like the 2nd-generation Tamagotchi, the Lil Blob teaches you its care. Every few minutes (while awake) it asks for something
