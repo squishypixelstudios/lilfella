@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.0.9";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.0";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -91,7 +91,11 @@ enum AnimId : uint8_t {
   AN_LEVELUP   // about to grow up: they pulse small-big three times among stars, then the look picker opens
 };
 constexpr float LEVELUP_SECS = 2.5f;
-constexpr float MEDS_SECS = 2.2f;   // the medicine: the syringe, then the sparkle (nothing can cut it short)
+// The medicine (nothing can cut it short): the syringe comes in and sticks them at MEDS_JAB; a dose that cures them is
+// followed by MEDS_HEAL seconds of getting better and a moment as their own self again (MEDS_SECS in all). A dose
+// that leaves another sickness to cure is shorter (MEDS_MORE_SECS): they stay sick.
+constexpr float MEDS_JAB = 1.1f, MEDS_HEAL = 3.0f;
+constexpr float MEDS_SECS = MEDS_JAB + MEDS_HEAL + 0.7f, MEDS_MORE_SECS = 2.6f;
 enum ConfirmId : uint8_t { CF_NONE, CF_NEWBLOB, CF_ERASE };
 
 // what the fella looks like right now
@@ -234,6 +238,7 @@ public:   // (the simulator tests the evolution tree)
   int evoCount(int stage) const;                       // how many looks the path so far allows at this stage
   const EvoChoice& evoOption(int stage, int i) const;
   int pendingEvolution() const;
+  float growthCap() const;              // the age they wait at until the next look is picked
   void blobSprite(Form f, int& idle, int& alt, int& sleep) const;
   float ballHx_ = 0;
   // JUMP: a side-scroller, tap to jump the things coming at you
@@ -375,7 +380,7 @@ private:
   const char* randomName();
   void pickName();            // a random name onto the name page
   void say(const char* s, float secs = 2.0f);
-  bool endChoice_ = false;       // this frame is a game's result: REPLAY and QUIT are shown under the LCD (endButtons)
+  bool endChoice_ = false;       // this frame is a game's result: REPLAY is shown top left, opposite BACK (endButtons)
   void endButtons(Frame& f);     // ...drawn and answered
   void sayLong(const char* s);   // a line too long for the LCD: it scrolls across the top once
   void platformDefaults();       // a fresh save's settings that depend on the device (AMOLED: NIGHT, brightness 3)
@@ -418,6 +423,7 @@ private:
   void screenEnding();
   uint8_t coatFill() const;
   uint8_t sickShade() const;   // the sickly speckle shade (0 = not sick)
+  float sickLook() const;      // how sick they look: 1 sick, 0 well, in between while the medicine works
   void drawSickIcon(int cx, int cy, int w);
   int eatSprite(int idle) const;
   bool absorbsFood() const { return form() == F_BABY; }   // Lil Blob absorbs; every other look has its own eating routine (eatfx)

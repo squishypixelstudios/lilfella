@@ -12,8 +12,8 @@ static constexpr int FLOOR = MH - 1;
 // ---------------------------------------------------------------------------------------------
 // CLEAN: scrub it. A long litter box fills the screen, with any mess on the floor at its left. Rub a finger back and
 // forth: suds build up where you rub and the poop nearest your finger wears away. Every poop is different - its
-// shape, where it lies, and how stuck-on it is: tough ones (crusty, then with flies) take up to twice the rubbing
-// of an easy one. There's no way to fail. Every poop they've done since the last clean is there (up to BOX_MAX in the
+// shape, where it lies, and how stuck-on it is: tough ones (crusty, then with flies of their own) take up to twice the
+// rubbing of an easy one. It all smells (stink lines) and draws flies, as on the home screen. There's no way to fail. Every poop they've done since the last clean is there (up to BOX_MAX in the
 // box, piled three deep, and 4 on the floor), and each one is more to scrub: about 2 s of brisk scrubbing for one easy
 // poop and a second more for every other, so a box left to fill up is a 15 to 30 s job.
 // ---------------------------------------------------------------------------------------------
@@ -101,7 +101,9 @@ void Game::screenScrub() {
     for (int y = 19; y < FLOOR; y++) { m_.set(BOX_X0, y, SH_INK); m_.set(MW - 1, y, SH_INK); }
     m_.set(BOX_X0 - 1, 19, SH_INK); m_.set(BOX_X0 + 1, 19, SH_INK); m_.set(MW - 2, 19, SH_INK);
     for (int x = BOX_X0 + 2; x < MW - 2; x += 3) m_.set(x, FLOOR - 1, SH_MID);
-    // the poops: each wears away dot by dot as it's scrubbed (tough ones are crusty; the toughest have flies)
+    // the poops: each wears away dot by dot as it's scrubbed (tough ones are crusty; the toughest have flies of their own)
+    const bool st = (int)(anim_ * 2.5f) & 1;   // the stink lines wiggle, in step with the home screen's
+    int live = 0, lx0 = MW, lx1 = 0, ly0 = MH;   // the poops still there: how many, and how far they reach
     for (int i = 0; i < S.np; i++) {
       const auto& p = S.poo[i];
       if (p.hp <= 0) continue;
@@ -114,13 +116,38 @@ void Game::screenScrub() {
         if (p.tough >= 3 && ((c + r) & 1) && r > 0 && c > 0 && c < sh.w - 1) shade = SH_MID;   // crusty
         m_.set(p.x + c, p.y + r, shade);
       }
-      if (frac > 0.4f && ((int)(anim_ * 2.5f + i) & 1)) m_.sprite(p.x + sh.w / 2 - 1, p.y - 4, (i & 1) ? SPR_STINK1 : SPR_STINK2);   // the smell
-      if (p.tough >= 4) {   // a fly or two buzzing round it
+      live++;
+      if (p.x < lx0) lx0 = p.x;
+      if (p.x + sh.w - 1 > lx1) lx1 = p.x + sh.w - 1;
+      if (p.y < ly0) ly0 = p.y;
+      // The smell: wavy lines off every poop with nothing lying on it, all the time (as on the home screen), until
+      // it's scrubbed most of the way down.
+      if (frac > 0.4f) {
+        const int sx = p.x + sh.w / 2 - 1, sy = p.y - 4;
+        bool covered = false;
+        for (int j = 0; j < S.np && !covered; j++) {
+          const auto& q = S.poo[j];
+          if (j == i || q.hp <= 0) continue;
+          const PooShape& qs = POO_SHAPES[q.shape];
+          covered = q.x < sx + 3 && q.x + qs.w > sx && q.y < sy + 3 && q.y + qs.h > sy;
+        }
+        if (!covered) m_.sprite(sx, sy, (st ^ (i & 1)) ? SPR_STINK1 : SPR_STINK2);
+      }
+      if (p.tough >= 4) {   // a fly or two of its own, buzzing close round it
         for (int k = 0; k < p.tough - 3; k++) {
           const float a = anim_ * (7.0f + k * 2) + i + k * 3.0f;
           m_.set(p.x + sh.w / 2 + (int)lroundf(cosf(a) * (sh.w * 0.5f + 1)), p.y - 2 + (int)lroundf(sinf(a * 1.3f) * 2.0f), SH_INK);
         }
       }
+    }
+    // Flies over the whole mess, as many as the home screen has for that much poop (1 for 1-2, 2 for 3-5, 3 for 6-8,
+    // 4 for 9-10, 5 from 11): they go as it's scrubbed away. Each has its own loop above what's left (slower round a
+    // wide one, so a fly never jumps dots).
+    const int flies = live >= 11 ? 5 : live >= 9 ? 4 : live >= 6 ? 3 : live >= 3 ? 2 : live >= 1 ? 1 : 0;
+    for (int k = 0; k < flies; k++) {
+      const float half = (lx1 - lx0) * 0.5f, rx0 = (half + 2.0f) * (1.0f - 0.2f * (k % 3)), rx = rx0 < 4.0f ? 4.0f : rx0;
+      const float a = anim_ * (6.0f + k * 1.7f) * (rx > 5.0f ? 5.0f / rx : 1.0f) + k * 2.3f;
+      m_.set((int)lroundf(lx0 + half + cosf(a) * rx), ly0 - 5 - (k % 3) + (int)lroundf(sinf(a * 1.3f) * (2.0f + (k & 1))), SH_INK);
     }
     // rubbing: every dot the finger travels counts against the poop nearest it; suds pile up where it goes
     int dx, dy;

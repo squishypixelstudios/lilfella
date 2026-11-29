@@ -49,7 +49,7 @@ const char* endingName(uint8_t e) {
 
 void Pet::newPet(uint32_t seed, int breed, const char* name) {
   memset(&d, 0, sizeof(d));
-  restAcc = upAcc = 0;
+  restAcc = upAcc = 0; wearAcc = 0;
   strncpy(d.name, name, sizeof(d.name) - 1);
   d.breed = (uint8_t)breed;
   d.hunger = 20; d.fun = 20; d.health = 100; d.chonk = 34; d.resent = 0;   // a new Lil Blob arrives hungry and bored: lots to do
@@ -92,7 +92,7 @@ int Pet::evolveChoice() const {
   sc[SP_PALE] = speed; sc[SP_BIG] = strength; sc[SP_PATCHY] = weight;
   sc[SP_SMOOTH] = (clean > 0.75f && wavg < 0.27f) ? clean * 0.95f : clean * 0.4f;
   sc[SP_SPECKLE] = (love + clean) * 0.5f * 0.85f;
-  sc[SP_VOID] = neglect >= 0.5f ? 1.5f + neglect : neglect * 0.5f;
+  sc[SP_VOID] = 0; (void)neglect;   // (the Void breed is gone: a neglected fella is whatever else it scores as)
   sc[SP_PLAIN] = 0.42f;
   int best = SP_PLAIN;
   for (int i = 0; i < SP_COUNT; i++) if (sc[i] > sc[best]) best = i;
@@ -236,7 +236,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   const bool want = !d.exploring && (night || nap > 0);
   if (!sleeping && want && grump <= 0) { sleeping = true; push(EV_SLEEP); }
   else if (sleeping && !want) { sleeping = false; push(EV_WAKE); }
-  d.restU = d.upU = 0;
+  d.upU = 0;
 
   // ---- needs ----
   float hungerRate, funRate;
@@ -352,14 +352,30 @@ void Pet::tick(float dt, const SimCtx& cx) {
     }
   }
 
-  // ---- ageing: faster when unwell, overweight, grumpy or neglected; only great care reaches 31 days ----
-  float rate = 1.0f;
-  if (d.health < 70) rate += (70 - d.health) / 70.0f * 0.6f;
-  if (d.chonk > ideal + 25) rate += (d.chonk - ideal - 25) / 40.0f * 0.3f;
-  rate += clampf(d.resent, 0, 100) / 100.0f * 0.8f;
-  if (d.hunger < 20 || d.fun < 20) rate += 0.35f;
-  if (!cx.locked) d.age += dt * rate;   // (locked: time stands still for them)
-  if (d.evolving) {
+  // ---- ageing ----
+  // Two clocks. Their AGE is what the stages go by: it runs at the clock's pace with good care and slower (down to
+  // GROW_MIN) when they're unwell, overweight, grumpy or neglected, so poor care never brings the next stage sooner.
+  // The WEAR is hidden: everything poor care costs goes there, and age + wear is what brings the last goodbye
+  // (lifeAge), so only great care reaches 31 days. The two together run exactly as fast as age alone used to
+  // (1 + the penalties), so a life is as long as it was.
+  // The age also stops at the start of a stage whose look hasn't been picked yet (cx.ageCap): however long the
+  // player is away, every stage is lived in full once it's picked, and two pickers never come one after the other.
+  // (The time spent waiting there isn't charged to their life; their needs run on as ever.)
+  constexpr float GROW_SLOW = 0.25f, GROW_MIN = 0.5f;   // growing slows by a quarter of the penalties, to half speed at the worst
+  float pen = 0;
+  if (d.health < 70) pen += (70 - d.health) / 70.0f * 0.6f;
+  if (d.chonk > ideal + 25) pen += (d.chonk - ideal - 25) / 40.0f * 0.3f;
+  pen += clampf(d.resent, 0, 100) / 100.0f * 0.8f;
+  if (d.hunger < 20 || d.fun < 20) pen += 0.35f;
+  const bool held = !cx.locked && d.age >= cx.ageCap;   // waiting for a look to be picked
+  if (!cx.locked) {   // (locked: time stands still for them)
+    const float grow = clampf(1.0f - GROW_SLOW * pen, GROW_MIN, 1.0f);
+    wearAcc += dt * (1.0f + pen - grow);
+    while (wearAcc >= 60.0f && d.wearMin < 65535) { wearAcc -= 60.0f; d.wearMin++; }
+    d.age += dt * grow;
+    if (d.age > cx.ageCap) d.age = cx.ageCap;
+  }
+  if (d.evolving && !held) {   // (not while they wait: the habits are measured against their age)
     if (d.chonk > 0) d.acc[ACC_WEIGHT] += hr * (d.chonk / 100.0f);
     if (d.droppings == 0 && d.floorMess == 0) d.acc[ACC_CLEAN] += hr;
     if (d.hunger < 25 || d.fun < 20 || d.resent > 40 || d.droppings >= 3 || d.floorMess > 0) d.acc[ACC_NEGLECT] += hr;
@@ -385,7 +401,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
     else if (d.health <= 0) { ended = true; push(EV_ENDING, END_SICK); }
     else if (d.sadness >= SAD_LIMIT) { ended = true; push(EV_ENDING, END_SAD); }
     else if (d.resent >= 100) { ended = true; push(EV_ENDING, END_RAN_AWAY); }
-    else if (d.age >= AGE_RETIRE) { ended = true; push(EV_ENDING, END_RECYCLED); }
+    else if (lifeAge() >= AGE_RETIRE) { ended = true; push(EV_ENDING, END_RECYCLED); }
   }
 }
 

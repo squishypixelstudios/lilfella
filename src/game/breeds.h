@@ -1,5 +1,5 @@
 // Hidden breeds: decided by care when they turn 1 day old. They change how easily they put on weight and
-// how often they blow bubbles; a Void fella is also drawn filled in dark grey.
+// how often they blow bubbles; (Void is no longer given: the value stays so old saves read right.)
 #pragma once
 #include <stdint.h>
 

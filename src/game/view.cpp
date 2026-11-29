@@ -167,8 +167,7 @@ const char* Game::lookName(int f) {
 int Game::lookSprite(int f) const { int idle, alt, sl; blobSprite((Form)f, idle, alt, sl); return idle; }   // a look's standing sprite
 
 uint8_t Game::coatFill() const {
-  if (pet.d.evolving || stageOfForm(form()) < 2) return 0;
-  return pet.d.breed == SP_VOID ? SH_MID : 0;   // the void fella is dark all over
+  return 0;   // (no look is filled in any more: the Void breed, dark grey all over, was taken out: it read as sick)
 }
 
 // Big Ballboi: the ball and, inside it, a hamster that slides around with the ball's motion
@@ -182,7 +181,7 @@ void Game::drawBallboi(int x, int y, bool still) {
     drawSquish(hx > 0 ? px + 2 : px, py - 1, SPR_BB_BALL_HAM, sw, sh, false, sickShade());
     return;
   }
-  m_.sprite(px, py, SPR_BB_BALL_HAM, false, pet.sick() && !still ? 1 : 0, 0, SH_INK, sickShade());
+  m_.sprite(px, py, SPR_BB_BALL_HAM, false, sickShade() && !still ? 1 : 0, 0, SH_INK, sickShade());
 }
 
 void Game::updateBall() {
@@ -203,7 +202,15 @@ void Game::updateBall() {
 }
 
 // Sick: a speckled body, droopy half-shut eyes and a shiver now and then (every look, the same way)
-uint8_t Game::sickShade() const { return pet.sick() ? (coatFill() == SH_MID ? SH_FAINT : SH_MID) : 0; }
+// How sick they look, 1 (sick) to 0 (well). It is what they are, except while the medicine that cures them plays:
+// the dose works the moment it's given (doIcon), but they go on looking every bit as sick until the needle is in
+// (MEDS_JAB), and then get better over MEDS_HEAL seconds: the speckle goes dot by dot, the shivering stops, and
+// last of all the eyes open. (A dose that leaves them with another sickness changes nothing: they still are sick.)
+float Game::sickLook() const {
+  if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0) return anT_ < MEDS_JAB ? 1.0f : anT_ >= MEDS_JAB + MEDS_HEAL ? 0.0f : 1.0f - (anT_ - MEDS_JAB) / MEDS_HEAL;
+  return pet.sick() ? 1.0f : 0.0f;
+}
+uint8_t Game::sickShade() const { return sickLook() > 0 ? (coatFill() == SH_MID ? SH_FAINT : SH_MID) : 0; }
 
 // mode: 0 awake, 1 eyes closed, 2 mouth open, 3 asleep. alt: second frame (walk / hop)
 // flip: facing left. The looks are drawn facing right (or straight on), except Loaf: his head is at the left of his
@@ -216,7 +223,7 @@ void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
   const uint8_t sk = sickShade();
   if (sk) {
     if (mode == 0) mode = 1;                                         // too poorly to open their eyes properly
-    if (mode != 3 && ((int)(anim_ * 9) % 7) == 0) x += ((int)(anim_ * 18) & 1) ? 1 : -1;   // a shiver
+    if (mode != 3 && sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) x += ((int)(anim_ * 18) & 1) ? 1 : -1;   // a shiver (it stops halfway through getting better)
   }
   if (f == F_BB_BALLBOI) { drawBallboi(x, y - (alt && mode != 3 ? 1 : 0), mode == 3); return; }
   if (f == F_BB_BLOBBERT) {   // pushed against a side of the screen it squashes: narrower and taller
@@ -469,7 +476,7 @@ void Game::doIcon(int ic) {
       if (asleep) { sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return; }
       sound(SND_MENU); setScreen(S_MENU); selIcon_ = ic; return;
     case IC_MEDS:
-      if (pet.sick()) { pet.vetVisit(); markIcon(IC_MEDS); sound(SND_MEDS); startAnim(AN_MEDS, MEDS_SECS, pet.sickStack()); }   // the dose works at once (arg: sicknesses left). The medicine lesson: a sickness cured
+      if (pet.sick()) { pet.vetVisit(); markIcon(IC_MEDS); sound(SND_MEDS); startAnim(AN_MEDS, pet.sick() ? MEDS_MORE_SECS : MEDS_SECS, pet.sickStack()); }   // the dose works at once (arg: sicknesses left). The medicine lesson: a sickness cured
       else startAnim(AN_REFUSE, 1.6f);
       selIcon_ = ic; return;
     case IC_LOCK:   // asks first, either way
@@ -798,7 +805,7 @@ void Game::drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sic
         }
       }
       if (v) m_.set(x + dx, y + dy, v == 4 ? SH_MID : SH_INK);
-      else if (spans && !((x + dx + y + dy) & 1) && sx > rmin[sy] && sx < rmax[sy] && sy > cmin[sx] && sy < cmax[sx]) m_.set(x + dx, y + dy, sick);
+      else if (spans && !((x + dx + y + dy) & 1) && sx > rmin[sy] && sx < rmax[sy] && sy > cmin[sx] && sy < cmax[sx] && m_.speckleAt(sx, sy)) m_.set(x + dx, y + dy, sick);
     }
 }
 
@@ -959,7 +966,14 @@ void Game::screenAnim() {
     }
     case AN_MEDS: {
       const int cx = w > MW - 12 ? MW - 8 - w : 4;   // (the very widest squeeze up against the wall to leave room for it)
-      drawBlob(cx, cy, false, t > 1.2f ? 1 : 0, false);
+      // Sick until the needle is in, then better bit by bit (sickLook): the speckle thins out, the shiver stops, and
+      // at the end their eyes open: their own self again, for a moment before BETTER. Still sick after this dose
+      // (anArg_ more to cure): nothing about them changes, they wince at the jab and that's all.
+      const float look = sickLook();
+      const bool wince = t > MEDS_JAB && t < MEDS_JAB + 0.5f;
+      m_.sickKeep = (int)(look * 256.0f);
+      drawBlob(cx, cy, false, wince ? 1 : 0, false);   // (while they look sick at all their eyes are half shut anyway)
+      m_.sickKeep = 256;
       blobX_ = blobTx_ = (float)cx; faceLeft_ = false;   // (they stay where the dose was given: no jump back at the end)
       // The needle goes to where their side really is: the dot of them furthest right at the needle's height, or
       // at the nearest height they have any (a short fella is jabbed lower down). It comes in until it touches
@@ -971,10 +985,18 @@ void Game::screenAnim() {
         for (int x = MW - 1; x >= 0 && nx < 0; x--) if (m_.get(x, y)) { nx = x; ny = y; }
       }
       if (nx < 0) nx = cx + w - 1;
-      const int sx = t < 1.0f ? MW - (int)((MW - (nx + 1)) * t) : t < 1.1f ? nx + 1 : nx;
-      m_.sprite(sx, ny - 2, SPR_SYRINGE);
-      if (t > 1.2f && ((int)(t * 6) & 1)) m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
-      if (t >= 1.2f && t - dt < 1.2f) sound(SND_SPARKLE);   // it's working
+      // in over the first second, a beat touching them, in by a dot (MEDS_JAB), held there, then drawn back out
+      constexpr float OUT_AT = MEDS_JAB + 0.5f, OUT_SECS = 0.6f;
+      const int sx = t < 1.0f ? MW - (int)((MW - (nx + 1)) * t) : t < MEDS_JAB ? nx + 1 : t < OUT_AT ? nx
+                   : nx + 1 + (int)((MW - (nx + 1)) * (t - OUT_AT) / OUT_SECS);
+      if (sx < MW) m_.sprite(sx, ny - 2, SPR_SYRINGE);
+      // the sparkle: while it's working (to the end for a cure; a second of it when there's more to cure)
+      const bool spark = t > MEDS_JAB + 0.1f && (anArg_ <= 0 || t < MEDS_JAB + 1.1f);
+      if (spark && ((int)(t * 6) & 1)) {
+        m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
+        if (anArg_ <= 0 && t > OUT_AT + OUT_SECS) m_.sprite(clampInt(cx - 3, 0, MW - 3), clampInt(cy + h / 2 - 1, 0, MH), SPR_SPARK);   // (and one at their other side once the needle is away)
+      }
+      if (t >= MEDS_JAB + 0.1f && t - dt < MEDS_JAB + 0.1f) sound(SND_SPARKLE);   // it's working
       break;
     }
     case AN_POTTY: {
@@ -1140,7 +1162,7 @@ void Game::screenAnim() {
   switch (an_) {
     case AN_MEDS: {   // one dose cured one sickness (when it was given)
       const int left = anArg_;
-      if (left) { char b[12]; snprintf(b, sizeof b, "%d MORE", left); say(b); sound(SND_COO_SOFT); }
+      if (left > 0) { char b[12]; snprintf(b, sizeof b, "%d MORE", left); say(b); sound(SND_COO_SOFT); }
       else { say("BETTER"); sound(SND_WIN); }
       break;
     }
@@ -2097,7 +2119,7 @@ void Game::debugAct(int which) {
     case -1: setScreen(S_MAIN); break;
     case 0: case 1: { bool o = false; pet.d.hunger = 30; pet.feed(which ? FOOD_TREAT : FOOD_KIBBLE, o); startAnim(which ? AN_EAT_SNACK : AN_EAT_MEAL, eatSecs()); break; }
     case 2: startScrub(); break;
-    case 3: if (an_ != AN_MEDS) { pet.vetVisit(); startAnim(AN_MEDS, MEDS_SECS, pet.sickStack()); } break;
+    case 3: if (an_ != AN_MEDS) { const bool was = pet.vetVisit(); startAnim(AN_MEDS, pet.sick() || !was ? MEDS_MORE_SECS : MEDS_SECS, was ? pet.sickStack() : -1); } break;   // (-1: they weren't sick, so no getting better to show)
     case 5: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
     case 6: meterPage_ = 0; setScreen(S_METER); break;
     case 7: setFrom_ = S_MAIN; setPage_ = 0; setScreen(S_SETTINGS); break;

@@ -401,6 +401,9 @@ static uint64_t pwAsleepUs = 0;
 static uint32_t pwNaps = 0, pwNapsTouch = 0, pwNapsButton = 0, pwSkipUsb = 0, pwSkipSound = 0, pwSkipButton = 0;
 static bool pwUsb = false;
 static int pwPmu = -1;
+static uint32_t pwPmuFail = 0;   // times the power chip didn't answer the USB check
+static bool pwUnplugged = false; // USB power has just gone: the battery's starting point is taken again (powerStats)
+static void battNote();
 int lightNap(uint32_t ms, bool touchWakes) {
 #if LF_LIGHT_SLEEP
   static uint32_t lastChk = 0;
@@ -409,8 +412,13 @@ int lightNap(uint32_t ms, bool touchWakes) {
     lastChk = ::millis() | 1;
     uint8_t st = 0;
     const bool got = haveAxp && rd(ADDR_AXP2101, 0x00, &st, 1);
-    pwPmu = got ? st : -1;
-    onUsb = !got || (st & 0x20);
+    // (A read that fails is not "on USB": it used to count as that, and every failure then cost 5 s awake. The last
+    // good answer stands; failures are counted for the Battery page.)
+    if (got) {
+      const bool was = onUsb;
+      pwPmu = st; onUsb = (st & 0x20) != 0;
+      if (was && !onUsb) { pwUnplugged = true; battNote(); }
+    } else pwPmuFail++;
     pwUsb = onUsb;
   }
   if (onUsb) { pwSkipUsb++; return 0; }
@@ -671,13 +679,22 @@ static void battPoll() {
   battPct = pct > 100 ? 100 : pct;
   battChg = rd(ADDR_AXP2101, 0x01, &chg, 1) && ((chg >> 5) & 3) == 1;
 }
+// The Battery page's starting point: the level when the device started, taken again whenever USB power is unplugged,
+// so "% an hour" is always measured over time actually spent on the battery.
+static int battStart = -1; static uint32_t battStartS = 0;
+static void battNote() {
+  if (!pwUnplugged) return;
+  pwUnplugged = false;
+  battPoll();
+  if (battPct >= 0) { battStart = battPct; battStartS = (uint32_t)(esp_timer_get_time() / 1000000); }
+}
 int EspPlatform::batteryPercent() { battPoll(); return battPct; }
 bool EspPlatform::nightByDefault() { return PANEL_CO5300 != 0; }   // an AMOLED lights only what's bright: NIGHT (black background) is the cheap one
 bool EspPlatform::powerStats(lf::Platform::PowerStats& s) {
-  static int battStart = -1; static uint32_t battStartS = 0;
   battPoll();
   const uint32_t up = (uint32_t)(esp_timer_get_time() / 1000000);
   if (battStart < 0 && battPct >= 0) { battStart = battPct; battStartS = up; }
+  s.pmuFail = pwPmuFail;
   s.upS = up; s.asleepS = (uint32_t)(pwAsleepUs / 1000000);
   s.naps = pwNaps; s.napsTouch = pwNapsTouch; s.napsButton = pwNapsButton;
   s.skipUsb = pwSkipUsb; s.skipSound = pwSkipSound; s.skipButton = pwSkipButton;

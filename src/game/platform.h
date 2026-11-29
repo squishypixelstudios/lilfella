@@ -38,6 +38,7 @@ class Platform {
     uint32_t naps = 0, napsTouch = 0, napsButton = 0;   // times it slept (screen off); woken early by a touch / BOOT
     uint32_t skipUsb = 0, skipSound = 0, skipButton = 0;   // screen-off moments it stayed awake instead, and why
     bool usb = false;                        // it thinks power is coming in over USB (then it never sleeps)
+    uint32_t pmuFail = 0;                    // times the power chip didn't answer when asked about USB
     int pmuStatus = -1;                      // the power chip's status byte, as read (-1: no power chip)
     int dcdcMode = -1;                       // its register 0x81 (the DCDCs' PWM/PFM mode); -1 not read
     int battMv = -1;                         // the battery's voltage, mV

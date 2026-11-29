@@ -107,7 +107,7 @@ void Matrix::sprite(int x, int y, int id, bool flip, int mode, uint8_t fill, uin
         if (r > cmax[c]) cmax[c] = (int8_t)r;
       }
       for (int r = 0; r < h; r++) for (int c = 0; c < w; c++)
-        if (!at(c, r) && c > rmin[r] && c < rmax[r] && r > cmin[c] && r < cmax[c] && !((x + (flip ? w - 1 - c : c) + y + r) & 1)) put(c, r, sick);
+        if (!at(c, r) && c > rmin[r] && c < rmax[r] && r > cmin[c] && r < cmax[c] && !((x + (flip ? w - 1 - c : c) + y + r) & 1) && speckleAt(c, r)) put(c, r, sick);
     }
   }
   // body fill: everything not reachable from outside (4-connected) and not outline

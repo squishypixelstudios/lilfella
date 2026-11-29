@@ -9,7 +9,7 @@ Open Settings by holding the screen for about one second. This works on the home
 | **Sound** | The volume, from **0** (off) to **5** (max). Each tap is one step quieter (2, 1, 0 OFF), then round to 5 MAX. A new save starts at 2. |
 | **Brightness** | Cycles through five levels: 20, 50, 100, 150 and 220 out of 255. A new save starts at 2. |
 | **Screen** | Switches between **LCD** (the classic grey) and **NIGHT** (inverted colours). The LCD-1.83 starts on LCD; the AMOLED boards start on NIGHT, because an AMOLED only spends power on the bright dots. |
-| **Auto off** | How long the screen waits before turning off when untouched. The steps are 5 Sec, 15 Sec, 30 Sec (the default), 1 Min, and Never. An animation is never cut off part-way. Never keeps the screen on, but it dims after 20 seconds untouched. |
+| **Auto off** | How long the screen waits before turning off when untouched. The steps are 5 Sec, 15 Sec, 30 Sec (the default), 1 Min, and Never. An animation is never cut off part-way. Never keeps the screen on at the brightness you set, with no dimming (it uses the most battery, and on an AMOLED a picture left on for a long time can leave a faint mark). |
 | **More** | Goes to page 2. |
 
 ## Page 2

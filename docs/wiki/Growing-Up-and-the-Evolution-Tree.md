@@ -10,7 +10,7 @@
 | **Lil Fella** | At 3 days old |
 | **Big Blorbus** | From 8 days old, for some looks |
 
-Before each new stage your fella pulses bigger and smaller among stars. Then you pick the look: the screen says "Pick new form:", arrows flip through the options, and you tap the fella to choose. Until you choose, they keep their old look.
+Before each new stage your fella pulses bigger and smaller among stars. Then you pick the look: the screen says "Pick new form:", arrows flip through the options, and you tap the fella to choose. Until you choose, they keep their old look, and they wait at the start of that stage: however long you're away, there is only ever one pick waiting, and the stage it starts is lived in full. Poor care never brings a stage sooner (it slows growing up a little); what it costs is taken off the end of their life, out of sight.
 
 Growing up waits until your fella is awake with the light on. A stage reached during sleep starts when they wake.
 
@@ -57,7 +57,7 @@ Big Blorbus gets hungry and eats like a Lil Fella. In the Play menu, ORBIT CATCH
 
 ## Hidden breed
 
-At one day old, the care your fella has had decides a hidden breed. It changes them a little under the hood. One breed is drawn filled in dark grey.
+At one day old, the care your fella has had decides a hidden breed. It changes them a little under the hood. It doesn't change how they look.
 
 ## Where the looks are kept
 

@@ -480,7 +480,7 @@ static const uint8_t px_TN_TOASTY[] = {
 // new: Marshy: a mossy mushroom
 static const uint8_t px_AD_MARSHY[] = {
   0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,  // ..XXXXXXXXXXXXX..
-  0,1,4,4,4,0,0,4,4,4,4,4,0,0,4,4,1,  // .XGGG..GGGGG..GGX
+  0,1,4,4,4,0,0,4,4,4,4,4,0,0,4,1,0,  // .XGGG..GGGGG..GX.
   1,4,4,0,0,0,0,4,4,4,4,4,4,0,0,0,1,  // XGG....GGGGGG...X
   0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,  // .XXXXXXXXXXXXXXX.
   0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,  // ...X.........X...
@@ -612,7 +612,7 @@ static const uint8_t px_TN_TOASTY_EAT[] = {
 // eating: mouth open
 static const uint8_t px_AD_MARSHY_EAT[] = {
   0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,  // ..XXXXXXXXXXXXX..
-  0,1,4,4,4,0,0,4,4,4,4,4,0,0,4,4,1,  // .XGGG..GGGGG..GGX
+  0,1,4,4,4,0,0,4,4,4,4,4,0,0,4,1,0,  // .XGGG..GGGGG..GX.
   1,4,4,0,0,0,0,4,4,4,4,4,4,0,0,0,1,  // XGG....GGGGGG...X
   0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,  // .XXXXXXXXXXXXXXX.
   0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,  // ...X.........X...

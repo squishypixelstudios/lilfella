@@ -544,8 +544,6 @@ struct V010 {
     g.setLocked(false);
     reset(); d.exploring = 1; d.exploreLeft = 200; g.say("EXPLORING", 3); run(g, p, 0.3f); shot(g, "exploring");
     reset(); d.giftOnFloor = GIFT_GEM; g.say("GIFT!"); g.blobX_ = g.blobTx_ = 18; step(g, p); shot(g, "gift");
-    reset(); d.breed = SP_VOID; still(); shot(g, "void");
-    reset(); d.breed = SP_VOID; d.sick[SICK_BUG] = 1; still(); blinkOn(g, p); shot(g, "void_sick");
     // the Meter
     reset(); p.batt = 87; tapIcon(g, p, IC_METER); run(g, p, 0.2f); shot(g, "meter_1");
     d.hunger = 60; tapIcon(g, p, IC_METER); run(g, p, 0.2f); shot(g, "meter_hungry");

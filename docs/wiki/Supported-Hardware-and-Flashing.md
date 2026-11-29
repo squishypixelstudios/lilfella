@@ -12,7 +12,7 @@ The 2.16 and LCD-1.83 builds compile, but the project notes say nobody had watch
 
 ## Flashing a ready-built image
 
-Ready-made images are in the project's `firmware` folder: one for each board (`lil-fella-v<version>-<board>-merged.bin`). Flash the right one at address 0. The LCD-1.83 and AMOLED-1.8 images are v1.0.9; the AMOLED-2.16 image is still v1.0.6 (work on that board is paused).
+Ready-made images are in the project's `firmware` folder: one for each board (`lil-fella-v<version>-<board>-merged.bin`). Flash the right one at address 0. The LCD-1.83 and AMOLED-1.8 images are v1.1.0; the AMOLED-2.16 image is still v1.0.6 (work on that board is paused).
 
 **In a browser (Chrome or Edge):** open Espressif's ESP Tool web page, press Connect, add the file at address 0, and press Program.
 

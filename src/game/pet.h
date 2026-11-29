@@ -77,7 +77,8 @@ struct PetData {
   uint8_t pad0[2];            // [0] picked looks, [1] LOCK (packing notes at the top of game.cpp)
   float age;                  // fella-seconds
   float hunger, fun;          // 0..100
-  uint16_t restU, upU;        // unused (they were the body clock, removed in v1.0.9): always 0
+  uint16_t wearMin;           // hidden: minutes of life worn away by poor care (see lifeAge). It was half of the body clock (removed in v1.0.9), cleared once by FIX_WEAR
+  uint16_t upU;               // unused (the other half of the body clock): always 0
   float health;               // 0..100
   float chonk;                // 0..100 (35 = ideal); 100 -> they dissolve
   float resent;               // 0..100; 100 -> they dissolve (END_RAN_AWAY, "Lost trust")
@@ -108,6 +109,7 @@ struct SimCtx {
   bool newborn = false;   // just out of the dropper: stays awake (even at bedtime) so you can look after them
   bool locked = false;    // LOCK: they don't age (so never grow up) and nothing ends their life; every need carries on
   float nightLen = 10 * 3600.0f;   // how long their night is (seconds; it depends on the life stage): the body clock's measure
+  float ageCap = 1e30f;   // their age stops here: the start of the first stage whose look hasn't been picked yet (Game::growthCap)
 };
 
 // Upkeep that eases off as they grow up (all by age in seconds)
@@ -129,6 +131,7 @@ class Pet {
   bool ended = false;         // an ending event has been emitted
   float sadAcc = 0;           // seconds toward the next sadness unit (or back off one)
   float restAcc = 0, upAcc = 0;   // the body clock's odd seconds (under one saved unit)
+  float wearAcc = 0;          // the wear's odd seconds (under one saved minute)
   uint32_t rng = 12345;
 
   void newPet(uint32_t seed, int breed, const char* name);
@@ -152,6 +155,9 @@ class Pet {
 
   // derived values
   Stage stage() const;
+  // How much of their life is used up (seconds): their age plus the hidden wear of poor care. The stages go by age
+  // alone; only the last goodbye (AGE_RETIRE) goes by this, so poor care shortens a life without hurrying them up.
+  float lifeAge() const { return d.age + d.wearMin * 60.0f + wearAcc; }
   float idealWeight() const;              // 35 for the young, grows to 50 by 1 day old
   void train(int acc, float amt) { if (d.evolving) d.acc[acc] += amt; }
   int evolveChoice() const;               // which breed the care habits point at

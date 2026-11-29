@@ -487,7 +487,7 @@ X..........X
 ''', 'new: Toasty: a slice of toast (Lil Blunkus, from Mochi)')
 spr('AD_MARSHY', '''
 ..XXXXXXXXXXXXX..
-.XGGG..GGGGG..GGX
+.XGGG..GGGGG..GX.
 XGG....GGGGGG...X
 .XXXXXXXXXXXXXXX.
 ...X.........X...

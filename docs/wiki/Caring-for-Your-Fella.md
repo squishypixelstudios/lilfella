@@ -19,7 +19,7 @@ A fella who stays at zero happiness for a long time becomes too sad to live. See
 
 ## Mess
 
-Your fella makes poop. Poops need something in the tummy first, and at night they hold it until morning. When there is poop in the litter box, the box appears in the bottom right. Tap it to open the Clean game and scrub the poop away. Some poops are stuck on (crusty, or with flies), and take up to twice the rubbing. You cannot fail at cleaning. Floor mess is cleaned the same way.
+Your fella makes poop. Poops need something in the tummy first, and at night they hold it until morning. When there is poop in the litter box, the box appears in the bottom right. Tap it to open the Clean game and scrub the poop away. Some poops are stuck on (crusty, or with a fly of their own circling close), and take up to twice the rubbing. You cannot fail at cleaning. Floor mess is cleaned the same way.
 
 ## Sickness and medicine
 
@@ -67,7 +67,7 @@ These are the things your fella can ask for:
 
 Tap the **Attention** icon to see the call, and tap the matching icon to answer it. The matching icons light up as well (Feed for hungry, Play for bored or upset, Medicine for sick, Clean for a mess, Light for sleepy), so the more that's wrong, the more icons are lit.
 
-When your fella is fed, happy, healthy and clean, the Attention icon still lights now and then (every 20-45 minutes while they're awake): they have something to say. Tap it and the line scrolls across the top of the LCD. Sayings make no sound, and one that isn't read within 15 minutes goes away. A Lil Blob doesn't tell jokes; they start once it has grown. The very first HELLO! comes with a coo and waits until you tap it (it is one of the first-hour lessons). Once you've seen it and your blob is 15 minutes old, a tip about opening the options lights the icon; if you miss it, it comes back an hour later until you read it.
+When your fella is fed, happy, healthy and clean, the Attention icon still lights now and then (every 20-45 minutes while they're awake): they have something to say. Tap it and the line scrolls across the top of the LCD. Sayings make no sound, and one that isn't read within 15 minutes goes away. A Lil Blob doesn't tell jokes; they start once it has grown. The very first HELLO! comes with a coo and waits until you tap it (it is one of the first-hour lessons). Once you've seen it and your blob is 15 minutes old, a tip lights the icon ("TAP FOR TIME. HOLD FOR SETTINGS."); if you miss it, it comes back an hour later until you read it.
 
 ## Care mistakes
 

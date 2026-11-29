@@ -361,8 +361,9 @@ void Game::pagePower(Frame& f) {
     snprintf(b, sizeof b, "Asleep %lu%%", (unsigned long)(p.upS ? (uint64_t)p.asleepS * 100 / p.upS : 0)); line(b, SH_INK);
     snprintf(b, sizeof b, "Naps %lu", (unsigned long)p.naps); line(b, SH_MID);
     snprintf(b, sizeof b, " woke: touch %lu btn %lu", (unsigned long)p.napsTouch, (unsigned long)p.napsButton); line(b, SH_MID);
-    snprintf(b, sizeof b, "Kept awake: USB %lu", (unsigned long)p.skipUsb); line(b, SH_MID);
-    snprintf(b, sizeof b, " sound %lu btn %lu", (unsigned long)p.skipSound, (unsigned long)p.skipButton); line(b, SH_MID);
+    // (on USB the screen-off loop runs 10 times a second, so the count is tenths of a second: shown as h:mm)
+    snprintf(b, sizeof b, "Kept awake: USB %lu:%02lu", (unsigned long)(p.skipUsb / 36000), (unsigned long)(p.skipUsb / 600 % 60)); line(b, SH_MID);
+    snprintf(b, sizeof b, " snd %lu btn %lu err %lu", (unsigned long)p.skipSound, (unsigned long)p.skipButton, (unsigned long)p.pmuFail); line(b, p.pmuFail ? SH_INK : SH_MID);
     if (p.pmuStatus >= 0) snprintf(b, sizeof b, "USB power: %s (%02X)", p.usb ? "YES" : "no", p.pmuStatus);
     else snprintf(b, sizeof b, "USB power: %s (no PMU)", p.usb ? "YES" : "no");
     line(b, p.usb ? SH_INK : SH_MID);

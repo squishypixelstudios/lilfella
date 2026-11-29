@@ -23,7 +23,7 @@ void saveDefaults(SaveData& s) {
   s.eq[2] = 3;              // Auto off: 30 Sec until the player changes it (see AUTO_OFF_MS)
   // A fresh save needs none of the one-time upgrades for old saves. (Erase everything used to leave FIX_SICK and
   // FIX_LOCK unset, so the next restart ran those upgrades on the new fella: its sicknesses wiped, its LOCK opened.)
-  s.fixes = FIX_SICK | FIX_LOCK | FIX_AUTOOFF | FIX_BODY;
+  s.fixes = FIX_SICK | FIX_LOCK | FIX_AUTOOFF | FIX_BODY | FIX_WEAR;
 }
 
 void saveSeal(SaveData& s) {

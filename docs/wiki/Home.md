@@ -28,7 +28,7 @@ them clean and healthy, watch them grow up, and see which of the many looks they
 | [Exploring and Gifts](Exploring-and-Gifts.md) | Trips out and the treasures they bring back |
 | [LOCK](LOCK.md) | Freezing your fella in time |
 | **Reference** | |
-| [Status effects](Status-Effects.md) | Everything that can be up with them, with a picture of each: the three sicknesses, weak, asleep, napping, every call of the attention icon, locked, exploring, Void, and how a life ends |
+| [Status effects](Status-Effects.md) | Everything that can be up with them, with a picture of each: the three sicknesses, weak, asleep, napping, every call of the attention icon, locked, exploring, and how a life ends |
 | [Endings](Endings.md) | The five endings and what happens afterwards |
 | [Settings](Settings.md) | Every row on the three settings pages |
 | [Old Friends and Journal](Old-Friends-and-Journal.md) | The record of the fellas and looks you have raised |

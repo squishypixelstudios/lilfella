@@ -1,4 +1,4 @@
-# Lil Fella (v1.0.9)
+# Lil Fella (v1.1.0)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -19,7 +19,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.0.9-amoled18-merged.bin` | `lil-fella-v1.0.9-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.1.0-amoled18-merged.bin` | `lil-fella-v1.1.0-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -99,7 +99,7 @@ the serial monitor open, check these in order:
   **erase everything** (every fella, old friends and settings, back to the first-start clock page) and Battery (the level, and a page of battery-use numbers).
   The **Journal** marks every look you've raised, by stage.
 - **Auto off:** left untouched, the screen turns off after **5 Sec**, **15 Sec**, **30 Sec** (default) or **1 Min**; **Never**
-  keeps it on (it dims after 20 s untouched). Never during setup, a game or the look picker; a game left untouched
+  keeps it on at the set brightness (no dimming). Never during setup, a game or the look picker; a game left untouched
   for 30 s goes back home.
 - **Turning the screen on:** gone off by itself (Auto off), it comes back with a tap or the PWR / BOOT button. Turned off
   with PWR / BOOT, only a button brings it back: touches are ignored (in a pocket, say). Picking the device up doesn't wake
@@ -154,7 +154,7 @@ their old look until you pick. Growing up waits until they're awake with the lig
 
 Each pick limits the next (the evolution tree).
 
-A hidden breed (decided by care at 1 day old) changes them a little under the hood; a Void one is drawn filled in dark grey.
+A hidden breed (decided by care at 1 day old) changes them a little under the hood; it doesn't change how they look.
 
 ### The end, and a new blob
 Every life ends the same way: they melt into a puddle of liquid and the dropper (God) takes them back.

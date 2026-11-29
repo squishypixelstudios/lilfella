@@ -1,5 +1,23 @@
 # Lil Fella: changes
 
+## v1.1.0 one pick at a time, a hidden life clock, getting better (2026-11-29)
+
+- The LCD-1.83 and AMOLED-1.8 builds succeed. The simulator suites were **not** run for this release (some of their checks set an age past a pick that hasn't been made, which the age stop now pulls back, so a few may need updating), and it has not been played on a device. The AMOLED-2.16 image and the web page stay at v1.0.6 (paused).
+
+- **They look sick until the needle is in, then get better.** The dose works the moment it is given, so a fella cured by it used to look well (no speckle, eyes open, no shiver) while the syringe was still on its way. Now every look stays fully sick until the syringe sticks them, then gets better over 3 seconds: the speckle goes dot by dot, the shivering stops halfway, and the eyes open at the end, with a moment as their own self again before BETTER. The syringe is drawn back out instead of staying in. A dose that leaves another sickness to cure is shorter (2.6 s) and they stay sick throughout, then `1 MORE`. The cure now takes 4.8 s (it was 2.2 s) and still can't be cut short.
+
+- **No more two pickers in a row.** Their age now stops at the start of a stage (1 hour, 1 day, 3 days) until that stage's look has been picked. Come back after a long time away and there is one pick waiting, and the stage it starts is lived in full. Their needs run on while they wait; the waiting time is not charged to their life. A save already past a pick it hasn't made is brought back to that pick's start. Big Blorbus (8 days) is unchanged.
+- **Poor care no longer brings the next stage sooner.** Being unwell, overweight, upset or neglected used to make them age up to about 3 times as fast, which also brought every stage sooner. Now there are two clocks. Their age, which the stages go by, runs at the normal pace with good care and slower with poor care (down to half speed at the worst). A hidden wear takes everything poor care costs, and age plus wear is what brings the Recycled ending. A life is as long as it was for the same care; it just no longer rushes through the stages. Nothing on screen shows the wear.
+
+- **Marshy's cap is closed.** A dot of the outline was missing at the top right of his mushroom cap, which left it open there. The cap is now the same on both sides.
+- **The Clean game smells, and has flies.** Every poop with nothing lying on it gives off wavy stink lines all the time (they used to blink on and off), and flies loop over the whole mess: as many as the home screen shows for that much poop (1 for 1-2, 2 for 3-5, 3 for 6-8, 4 for 9-10, 5 from 11), fewer as it is scrubbed away. The toughest poops still have a fly or two of their own circling close.
+- **The tip says both things.** The tip a new blob gives 15 minutes in is now "TAP FOR TIME. HOLD FOR SETTINGS." (it was "HOLD FINGER ON CLOCK FOR OPTIONS").
+- **REPLAY is top left; QUIT is gone.** On every game's result, REPLAY is now a button in the top left corner, the twin of BACK in the top right. The QUIT button is removed: BACK does that. Nothing is under the LCD any more.
+
+- **Auto off: Never no longer dims.** The screen stays on at the brightness you set (it used to dim to 15% after 20 seconds untouched). The other Auto off settings still dim after 20 seconds and go off at their time.
+- **Battery page: a truer picture.** The power chip not answering the USB check no longer counts as "on USB" (each miss used to keep the processor awake for 5 seconds); misses are counted and shown (`err`). "Kept awake: USB" is shown as time (h:mm). The battery's starting point is taken again whenever USB is unplugged, so "% an hour" covers only time on the battery.
+- **The Void breed is gone.** A fella neglected for half its first day used to become Void and, from Lil Blunkus on, was drawn filled in dark grey for good, which read as sick. No breed is given for neglect any more, no look is filled in, and a save with a Void fella becomes a Plain one (the two had the same weight gain and bubble rate, so nothing else changes).
+
 ## v1.0.9 the body clock is gone (2026-11-28)
 
 - The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed; not yet played on a device. The AMOLED-2.16 image and the web page stay at v1.0.6 (paused).

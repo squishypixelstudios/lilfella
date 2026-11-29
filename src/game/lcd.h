@@ -57,6 +57,9 @@ class Matrix {
   uint8_t d[MW * MHX];
   int h = MH;    // rows in use: MH, but a game may ask for a taller LCD (POP: up to MHX)
   int y0 = MY;   // where its top is in the frame (logical px)
+  int sickKeep = 256;   // how much of the sickly speckle is drawn, of 256: all of it, but less as the medicine works (the dots go one by one)
+  // is this dot of a sprite's speckle (its own column and row, so it doesn't move with the sprite) still there?
+  bool speckleAt(int c, int r) const { uint32_t k = (uint32_t)(c * 73 + r * 151 + 7) * 0x9E3779B1u; k ^= k >> 15; return (int)(k & 255) < sickKeep; }
   void clear() { memset(d, 0, sizeof d); }
   inline void set(int x, int y, uint8_t s) { if ((unsigned)x < (unsigned)MW && (unsigned)y < (unsigned)h) d[y * MW + x] = s; }
   inline uint8_t get(int x, int y) const { return ((unsigned)x < (unsigned)MW && (unsigned)y < (unsigned)h) ? d[y * MW + x] : 0; }

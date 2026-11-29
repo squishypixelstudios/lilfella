@@ -173,7 +173,7 @@ static int cmdShots() {
   g.pet.d.giftOnFloor = GIFT_FLOWER; g.pet.d.bubblesOnFloor = 1; g.pet.d.floorMess = 1; g.pet.d.droppings = 2; run(g, p, 1); shot(g, "adult_gift");
   g.pet.d.giftOnFloor = 0; g.pet.d.bubblesOnFloor = 0; g.pet.d.floorMess = 0; g.pet.d.droppings = 0;
   g.pet.d.pad0[0] = 42; run(g, p, 3); shot(g, "adult_loaf");
-  g.pet.d.breed = SP_VOID; g.pet.d.evolving = 0; run(g, p, 1); shot(g, "adult_void");
+  g.pet.d.evolving = 0; run(g, p, 1);
   g.pet.d.breed = SP_PLAIN;
   // sleeping, light off
   g.pet.sleeping = true; run(g, p, 1); shot(g, "sleeping");
@@ -1761,7 +1761,7 @@ struct NewTests {
     check(got(c, SND_SCOOP) == 1 && got(c, SND_EAT) + got(c, SND_GULP) >= 1, "a meal: served, then eating sounds");
     g.setScreen(S_MAIN); snap(c); tapIcon(g, p, IC_MEDS); run(g, p, 2.0f);
     check(got(c, SND_NOPE) == 1, "medicine when well: the refusal sound");
-    g.setScreen(S_MAIN); g.pet.getSick(SICK_HUNGER); d.hunger = 80; snap(c); tapIcon(g, p, IC_MEDS); run(g, p, 4.0f);
+    g.setScreen(S_MAIN); g.pet.getSick(SICK_HUNGER); d.hunger = 80; snap(c); tapIcon(g, p, IC_MEDS); run(g, p, MEDS_SECS + 0.5f);
     check(got(c, SND_MEDS) == 1 && got(c, SND_SPARKLE) == 1 && got(c, SND_WIN) == 1, "medicine when sick: the dose, the sparkle, better");
     g.setScreen(S_MAIN); run(g, p, 3.0f); g.petCd_ = 0; g.blobX_ = g.blobTx_ = 10; run(g, p, 0.1f);
     snap(c); tapDot(g, p, (int)g.blobX_ + 3, FLOOR_ROW - 2); run(g, p, 0.3f);

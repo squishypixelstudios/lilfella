@@ -15,7 +15,6 @@ game, set up in that state and photographed by the simulator (`./sim wikishots`)
 | The attention icon (bottom right) is lit | [They're calling](#calls-the-attention-icon) | Tap it to see why |
 | The padlock (bottom row) is lit | [Locked](#locked) | Tap it to unlock |
 | No fella, three grey marks on the floor | [Out exploring](#exploring-and-gifts) | Wait 2-4 minutes |
-| A body filled in dark grey | [Void](#void) | Nothing: it's who they are |
 
 For comparison, a fella with nothing wrong: clear body, eyes open, no icons lit.
 
@@ -54,7 +53,8 @@ tapping it says `SICK`, or `SICK X3`.
 - Health at zero ends the life: **Too sick**.
 
 **How to clear it:** the Medicine icon (bottom left). One dose cures one sickness and gives **+25 health** and a little
-trust. It works the moment you give it, and the animation can't be cut short. Then `1 MORE` (or however many are
+trust. It works the moment you give it, and the animation can't be cut short: they look sick until the syringe sticks them,
+then get better over a few seconds (if that was their last sickness). Then `1 MORE` (or however many are
 left), or `BETTER` after the last one.
 
 <img src="img/medicine_1-lcd.png" width="168" alt="The syringe"> <img src="img/medicine_2-lcd.png" width="168" alt="It's working"> <img src="img/medicine_better-lcd.png" width="168" alt="BETTER">
@@ -82,7 +82,7 @@ Medicine for a fella that isn't sick is refused: a shake of the head and a ×.
 **How to clear it:** there's nothing to cure, so medicine is refused. Health comes back at **+5 an hour** while they
 are well kept: at least a third full, happiness above 30, nothing on the floor, fewer than three in the box.
 
-Low health also makes them age faster (from health 70 down), so a weak fella has a shorter life.
+Low health also shortens their life (from health 70 down) and slows their growing up a little; it never brings the next stage sooner.
 
 ---
 
@@ -203,7 +203,7 @@ low health.
 | 100% | The life ends: **Lost trust** |
 
 It comes back at about 3.5 points an hour while they're well kept. Petting, playing and medicine each give a little
-back straight away. Lost trust also makes them age faster (up to 80% faster at the worst).
+back straight away. Lost trust also shortens their life (it is used up to 80% faster at the worst).
 
 ---
 
@@ -233,19 +233,10 @@ every 1½ to 4 hours.
   The healthier they are, the more often they find something (55% of trips at health 0, 95% at full health).
 - **Tap the treasure** to take it (`THANKS!`, and they like that). Left for 15 minutes, it's gone.
 
-## Void
-
-<img src="img/void.png" width="184" alt="A Void fella"> <img src="img/void_sick.png" width="184" alt="A Void fella, sick">
-
-At one day old a hidden breed is decided by how they've been cared for so far. A fella that spent half or more of
-that day neglected (hungry, bored, upset, or with mess about) becomes **Void**, and from Lil Blunkus on is drawn
-filled in dark grey. It's permanent and only cosmetic, apart from the breed's small effect on weight. A sick Void
-fella gets a light speckle instead of a dark one.
-
 ## Overfed (hidden)
 
 There's nothing to see. Weight is tracked out of sight; meals given to a fella that's already 85% full or more add to
-it quickly. Far too much for far too long drains health, speeds up ageing, and in the end is one of the endings:
+it quickly. Far too much for far too long drains health, shortens their life, and in the end is one of the endings:
 **Overfed**. Games work a little of it off.
 
 ---

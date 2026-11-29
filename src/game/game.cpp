@@ -143,6 +143,7 @@ void Game::begin() {
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
+  if (pet.d.breed == SP_VOID) pet.d.breed = SP_PLAIN;   // (the Void breed is gone: a save with one is a Plain fella)
   if (sv.volume > 5) sv.volume = 3;
   if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 2;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
@@ -186,7 +187,10 @@ void Game::begin() {
     sv.fixes |= FIX_SICK;
   }
   if (!(sv.fixes & FIX_LOCK)) { pet.d.pad0[1] = 0; sv.fixes |= FIX_LOCK; }
-  if (!(sv.fixes & FIX_BODY)) { pet.d.restU = pet.d.upU = 0; sv.fixes |= FIX_BODY; }   // (the body clock starts from nothing)   // (what was the training bar: start unlocked)
+  if (!(sv.fixes & FIX_BODY)) { pet.d.upU = 0; sv.fixes |= FIX_BODY; }   // (the body clock's bytes held energy before v0.10)
+  // The hidden wear (pet.h, lifeAge) lives where half of the body clock was: a save from v1.0.7 or v1.0.8 can have
+  // numbers left there. Cleared once, so every fella starts with no wear.
+  if (!(sv.fixes & FIX_WEAR)) { pet.d.wearMin = 0; sv.fixes |= FIX_WEAR; }
   // v1.0.1 upgrade: Auto off is a plain timer now, and its default is 30 Sec. A save still on the old default
   // (5 Sec, which only applied laid flat) moves to 30 Sec once; after that whatever the player picks is kept.
   if (!(sv.fixes & FIX_AUTOOFF)) { if (sv.eq[2] == 0) sv.eq[2] = 3; sv.fixes |= FIX_AUTOOFF; }
@@ -218,6 +222,7 @@ void Game::applyOfflineCatchUp() {
     c.lightOff = lightOff();
     c.away = true;
     c.locked = locked();   // LOCK holds while the game is closed too: no ageing, no ending
+    c.ageCap = growthCap();   // (and they wait at the start of a stage whose look isn't picked yet)
     c.nightLen = nightSecs();
     pet.tick(60.0f, c);
     Event e;
@@ -232,6 +237,7 @@ void Game::applyOfflineCatchUp() {
   // stays off: they're in bed.)
   if (woke && !pet.ended && !isNight(hour, minute)) setLight(false);
   if (!pet.ended && !locked() && el > simSecs) pet.d.age += (float)(el - simSecs);
+  if (pet.d.age > growthCap()) pet.d.age = growthCap();
   pet.d.exploring = 0;
   pet.sleeping = false;
 }
@@ -361,6 +367,15 @@ bool Game::debugSetLook(Form f) {
   return false;
 }
 
+// Where their age stops for now: the start of the first stage whose look hasn't been picked (pet.cpp, ageing). They
+// wait there until the player picks, so the stage after it is never reached early: no two pickers in a row after a
+// long time away. (Big Blorbus has no cap: it is optional, and nothing comes after it.)
+float Game::growthCap() const {
+  static const float starts[3] = {BABY_END, CHILD_END, TEEN_END};
+  for (int s = 1; s <= 3; s++) if (!evoChoice(s)) return starts[s - 1];
+  return 1e30f;
+}
+
 // The first stage they've reached without the player having picked its look (0 = none).
 int Game::pendingEvolution() const {
   const float a = pet.d.age;
@@ -461,9 +476,10 @@ static const char* const kChatBig[3][3] = {
 };
 constexpr int kChatCount = (int)(sizeof kChat / sizeof kChat[0]);
 // The tip: once the blob is 15 minutes old and the player has seen its HELLO! (the call-icon lesson), the icon
-// lights with how to open Settings. Like every saying it makes no sound and goes out if left for 15 minutes; but
-// this one comes back an hour later, until it has been read (then never again for this fella: pad2 bit 0x1000).
-static const char kTip[] = "HOLD FINGER ON CLOCK FOR OPTIONS";
+// lights with how to see the time and how to open Settings. Like every saying it makes no sound and goes out if left
+// for 15 minutes; but this one comes back an hour later, until it has been read (then never again for this fella:
+// pad2 bit 0x1000).
+static const char kTip[] = "TAP FOR TIME. HOLD FOR SETTINGS.";
 constexpr float SAYING_SECS = 900;   // a saying (and the first HELLO!) waits this long to be read, then the icon goes out
 void Game::chatTick() {
   const PetData& d = pet.d;
@@ -665,10 +681,10 @@ void Game::updatePower() {
   // games keep the screen bright while they're played (an untouched game goes home after GAME_IDLE_SECS)
   bool keepOn = setup || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE || scr == S_YEET || scr == S_POP || scr == S_SCRUB;
   if (keepOn && !setup && idleSec > 120.0f) keepOn = false;   // (the picker: games go home after GAME_IDLE_SECS anyway)
-  if (!keepOn && idleSec > 90.0f && offMs) {   // untouched for 1.5 minutes: off (unless Auto off is Never; it stays dimmed)
+  if (!keepOn && idleSec > 90.0f && offMs) {   // untouched for 1.5 minutes: off (unless Auto off is Never: on, at full brightness)
     if (screenOn_) backHomeForSleep();
     screenOn_ = false;
-  } else if (!keepOn && idleSec > 20.0f) {   // untouched for 20 s: dimmed (it was 45 s)
+  } else if (!keepOn && idleSec > 20.0f && offMs) {   // untouched for 20 s: dimmed (not with Auto off on Never: that keeps the set brightness)
     bright_ = (uint8_t)(base * 15 / 100 < 8 ? 8 : base * 15 / 100);
   } else {
     bright_ = base;
@@ -686,6 +702,7 @@ SimCtx Game::ctx(bool away) const {
   c.away = away;
   c.locked = locked();
   c.newborn = newbornT_ > 0;   // the first 30 minutes after the drop: bedtime doesn't count yet (naps do)
+  c.ageCap = growthCap();
   c.nightLen = nightSecs();
   return c;
 }
@@ -934,22 +951,26 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
 
 // The games' BACK button: the whole top right corner above the LCD (generous, for a fingertip).
 constexpr int BACK_X = 126, BACK_Y = 8, BACK_W = 38, BACK_H = 15;   // where it is drawn (logical px), clear of the screen's rounded corner
-// A game is over and its result is up: REPLAY (the same game again, from its start) and QUIT (home), under the LCD.
-// (A tap anywhere used to leave; BACK, top right, still does.)
+// A game is over and its result is up: REPLAY (the same game again, from its start), top left, the twin of BACK.
+// Its touch area is the whole top left corner above the LCD, as BACK's is the top right. (There was a QUIT button
+// too, under the LCD beside REPLAY: BACK does that.)
+constexpr int REPLAY_X = W - BACK_X - BACK_W, REPLAY_W = 50;   // as far from the left edge as BACK is from the right
+static bool replayAt(int px, int py) { return px < W / 2 - 12 && py < GAME_MY - 4; }
 void Game::endButtons(Frame& f) {
-  const int y = m_.y0 + m_.h * DOT + 5, h = H - y - 1;
-  if (pageButton(f, 14, y, 74, h, "REPLAY", true, 3)) {
-    switch (scr) {
-      case S_DODGE: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
-      case S_JUMP: memset(&jp_, 0, sizeof jp_); setScreen(S_JUMP); break;
-      case S_ORBIT: memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); break;
-      case S_POP: startPop(); break;
-      case S_YEET: startYeet(); break;
-      default: setScreen(S_MAIN); break;
-    }
-    return;
+  const bool on = replayAt(in.px, in.py);
+  const uint8_t sh = in.down && on ? SH_INK : SH_MID;
+  f.roundFrame(REPLAY_X, BACK_Y, REPLAY_W, BACK_H, sh);
+  f.text(REPLAY_X + 8, BACK_Y + 4, "REPLAY", sh);
+  if (!in.tap || !on) return;
+  sound(SND_TAP);
+  switch (scr) {
+    case S_DODGE: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
+    case S_JUMP: memset(&jp_, 0, sizeof jp_); setScreen(S_JUMP); break;
+    case S_ORBIT: memset(&orb_, 0, sizeof orb_); setScreen(S_ORBIT); break;
+    case S_POP: startPop(); break;
+    case S_YEET: startYeet(); break;
+    default: setScreen(S_MAIN); break;
   }
-  if (pageButton(f, 96, y, 74, h, "QUIT", true, 3)) { sound(SND_BACK); setScreen(S_MAIN); }
 }
 
 bool Game::backAt(int px, int py) { return px >= W / 2 + 12 && py < GAME_MY - 4; }
