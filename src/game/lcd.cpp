@@ -72,7 +72,7 @@ void Frame::sprite(int x, int y, int id, uint8_t sh, int scale, bool flip) {
     const uint8_t* row = sp.px + r * sp.w;
     for (int c = 0; c < sp.w; c++) {
       const uint8_t v = row[c];
-      if (!v) continue;
+      if (!v || v == 5) continue;   // (5: a covering blank; only the dot matrix's scenery has those)
       const int px_ = x + (flip ? sp.w - 1 - c : c) * scale, py_ = y + r * scale;
       if (scale == 1) set(px_, py_, v == 4 ? grey : sh);   // (the icons: one pixel each, no rectangle call)
       else rect(px_, py_, scale, scale, v == 4 ? grey : sh);
@@ -146,6 +146,7 @@ void Matrix::sprite(int x, int y, int id, bool flip, int mode, uint8_t fill, uin
         if (!at(c + 1, r) && at(c - 1, r) != 2) put(c + 1, r, ink);
         continue;
       }
+      if (v == 5) { put(c, r, 0); continue; }   // 5: a blank dot that covers what's behind it (scenery)
       if (v == 4 && sick && !((x + (flip ? w - 1 - c : c) + y + r) & 1)) { put(c, r, ink); continue; }   // a grey body gets dark spots when sick
       put(c, r, v == 4 ? (uint8_t)SH_MID : ink);   // 4: a grey dot (rubber, goo)
     }

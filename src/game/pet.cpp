@@ -233,7 +233,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   const bool night = cx.night && !cx.newborn;
   // Bedtime simply follows the clock (there was a body clock here that stopped a changed clock from skipping or
   // forcing sleep; it was taken out: setting the clock does move their sleep). Its two save fields stay, at 0.
-  const bool want = !d.exploring && (night || nap > 0);
+  const bool want = !d.exploring && (night || nap > 0);   // (out exploring at bedtime: they are sent home first, below)
   if (!sleeping && want && grump <= 0) { sleeping = true; push(EV_SLEEP); }
   else if (sleeping && !want) { sleeping = false; push(EV_WAKE); }
   d.upU = 0;
@@ -273,28 +273,38 @@ void Pet::tick(float dt, const SimCtx& cx) {
   }
 
   // ---- exploring: now and then they slip out and bring back a gift ----
-  if (!away) {
+  // Never in their sleep hours. No trip starts at bedtime (whatever has them up), or with so little of the day left
+  // that it could run into it (EXPLORE_BED_GAP). And one that is still going when bedtime comes anyway (the clock was
+  // changed, or the game was closed with them out) ends there and then: they come straight home, with whatever
+  // they found, and are asleep a tick later.
+  auto comeHome = [&]() {
+    d.exploring = 0;
+    const float luck = d.health / 100.0f;
+    uint8_t type = GIFT_NONE;
+    if (rndf() < 0.55f + 0.4f * luck) {
+      const float r = rndf();
+      type = r < 0.45f ? GIFT_FLOWER : r < 0.70f ? GIFT_SHELL : r < 0.85f ? GIFT_PEBBLE : r < 0.95f ? GIFT_BERRY : GIFT_GEM;
+    }
+    if (type) { d.giftOnFloor = type; d.giftAge = 0; }
+    push(EV_GIFT_BACK, 0, type);
+  };
+  if (d.exploring && cx.night) {
+    d.exploreLeft = 0;
+    comeHome();   // (with the game closed too: left out, they would be up all through the nights away)
+  } else if (!away) {
     if (d.exploring) {
       d.exploreLeft -= dt;
-      if (d.exploreLeft <= 0) {
-        d.exploring = 0;
-        const float luck = d.health / 100.0f;
-        uint8_t type = GIFT_NONE;
-        if (rndf() < 0.55f + 0.4f * luck) {
-          const float r = rndf();
-          type = r < 0.45f ? GIFT_FLOWER : r < 0.70f ? GIFT_SHELL : r < 0.85f ? GIFT_PEBBLE : r < 0.95f ? GIFT_BERRY : GIFT_GEM;
-        }
-        if (type) { d.giftOnFloor = type; d.giftAge = 0; }
-        push(EV_GIFT_BACK, 0, type);
-      }
-    } else if (!sleeping && d.giftOnFloor == GIFT_NONE && stage() != STAGE_YOUNG &&
+      if (d.exploreLeft <= 0) comeHome();
+    } else if (!sleeping && !cx.night && cx.untilNight >= EXPLORE_BED_GAP && d.giftOnFloor == GIFT_NONE && stage() != STAGE_YOUNG &&
                d.fun >= 30 && d.hunger >= 25 && d.health >= 30) {
       d.exploreTimer -= dt;
       if (d.exploreTimer <= 0) {
-        d.exploring = 1;
         d.exploreLeft = rndRange(120, 240);
         d.exploreTimer = rndRange(1.5f * HOUR, 4 * HOUR);
-        push(EV_EXPLORE_GO);
+        // where to: the neighbourhood, the forest or the city (read off the generator as it stands, without a roll
+        // of its own: every other roll comes out as it did before there were places)
+        d.exploring = (uint8_t)(PLACE_HOOD + (rng >> 9) % (PLACE_COUNT - PLACE_HOOD));
+        push(EV_EXPLORE_GO, d.exploring);
       }
     }
   } else if (d.giftOnFloor == GIFT_NONE && !sleeping && stage() != STAGE_YOUNG) {

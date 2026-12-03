@@ -19,6 +19,8 @@ enum Ending : uint8_t {
 };
 enum Food : uint8_t { FOOD_KIBBLE, FOOD_TREAT, FOOD_DIET };
 enum Gift : uint8_t { GIFT_NONE, GIFT_FLOWER, GIFT_SHELL, GIFT_PEBBLE, GIFT_BERRY, GIFT_GEM };
+// Where a trip out exploring goes (saved in PetData::exploring; 0 = at home). The LCD shows them walking through it.
+enum Place : uint8_t { PLACE_NONE, PLACE_HOOD, PLACE_FOREST, PLACE_CITY, PLACE_COUNT };
 
 enum EventType : uint8_t {
   EV_NONE, EV_POOP, EV_EXPLORE_GO, EV_GIFT_BACK, EV_ENDING, EV_WOKE_ANGRY, EV_SLEEP, EV_WAKE,
@@ -28,7 +30,7 @@ enum EventType : uint8_t {
 enum SickKind : uint8_t { SICK_BUG, SICK_HUNGER, SICK_LIGHT, SICK_KINDS };
 struct Event {
   EventType type;
-  int16_t arg;   // poop: 1 box / 2 floor ; ending: Ending ; warn: 1/2
+  int16_t arg;   // poop: 1 box / 2 floor ; ending: Ending ; warn: 1/2 ; explore go: Place
   int16_t arg2;  // gift: type
 };
 
@@ -56,6 +58,7 @@ constexpr int SICK_MAX = 9;              // most sicknesses at once
 constexpr float SAD_UNIT = 600.0f;       // sadness: 10-minute units awake at zero happiness, cleared at half happy
 constexpr int SAD_LIMIT = 72;            // 12 awake hours in a row at zero happiness: they dissolve
 constexpr int SAD_WARN = 36;             // 6 hours: a warning
+constexpr float EXPLORE_BED_GAP = 300.0f; // no trip out exploring starts with less than this to go before bedtime (a trip is 2-4 minutes: they're home in time)
 
 // One past fella in the friends log (save layout fixed: 20 bytes).
 struct HallEntry {
@@ -88,8 +91,8 @@ struct PetData {
   uint8_t bubblesOnFloor;     // unused (the bubbles currency is gone)
   uint8_t giftOnFloor;        // Gift enum
   uint8_t sadness;            // 10-minute units spent awake at zero happiness (SAD_LIMIT -> they dissolve)
-  uint8_t exploring;
-  uint8_t pad1[2];            // [0] care mistakes, [1] bit 0 light off, bit 1 looks use the tree packing, bits 2-4 Big Blorbus pick
+  uint8_t exploring;          // out exploring: the Place they're walking through (0 = at home; saves from before the places hold 1)
+  uint8_t pad1[2];           // [0] care mistakes, [1] bit 0 light off, bit 1 looks use the tree packing, bits 2-4 Big Blorbus pick
   float digestTimer, nightSleep, exploreTimer, exploreLeft;   // nightSleep: seconds asleep this night
   float nextSick, messAge, nightLight, giftAge;    // nextSick: age (s) of the starter bug (0 = not set); nightLight: of nightSleep, seconds with the light on
   uint16_t giftCount;         // this fella's trophies
@@ -109,6 +112,7 @@ struct SimCtx {
   bool newborn = false;   // just out of the dropper: stays awake (even at bedtime) so you can look after them
   bool locked = false;    // LOCK: they don't age (so never grow up) and nothing ends their life; every need carries on
   float nightLen = 10 * 3600.0f;   // how long their night is (seconds; it depends on the life stage): the body clock's measure
+  float untilNight = 1e30f;        // seconds until their bedtime starts (to the minute; not known: no limit): no trip out exploring starts too close to it
   float ageCap = 1e30f;   // their age stops here: the start of the first stage whose look hasn't been picked yet (Game::growthCap)
 };
 

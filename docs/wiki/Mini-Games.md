@@ -20,7 +20,9 @@ A bubble shooter, played on the whole screen. Bubbles hang from the ceiling; sli
 
 ## Clean (the scrub)
 
-This is not a play game but it works like one. Rub your finger back and forth over the long litter box and the floor mess. The poop nearest your finger wears away. Every poop is a different shape, and some are stuck on (crusty, or with a fly of their own circling close), which takes up to twice the rubbing. One easy poop takes about two seconds of brisk rubbing, and each further one about a second more. Leave the scrub and come back, and it is as you left it. You cannot fail.
+This is not a play game but it works like one. Rub your finger back and forth over the long litter box and the floor mess. The poop nearest your finger wears away. Every poop is a different shape, and some are stuck on (crusty, or with a fly of their own circling close), which takes up to twice the rubbing. One easy poop takes about two seconds of brisk rubbing, and each further one about a second more. You cannot fail.
+
+Each poop is gone for good the moment it is scrubbed away. If you leave part-way, the litter box on the home screen holds only what is left. Come back and those poops are where they were, as worn down as you left them.
 
 ## Orbit Catch (Big Blorbus)
 

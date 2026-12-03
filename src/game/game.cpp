@@ -344,7 +344,7 @@ Form Game::lilFellaForm() const {
   return F_BABY;
 }
 
-// Developer option (Settings page 3, Stage select): become any look at once, wherever the fella is in life. It searches
+// Developer option (Settings > About, Stage select): become any look at once, wherever the fella is in life. It searches
 // the ages and picks that lead to that look, replaces the ones made so far, and finishes the first-hour lessons.
 bool Game::debugSetLook(Form f) {
   if (!sv.hasBlob || f < F_BABY || f >= F_COUNT) return false;
@@ -365,6 +365,30 @@ bool Game::debugSetLook(Form f) {
   }
   d.age = age0; d.pad0[0] = looks0; evoSetChoice(4, big0);   // (no path to it: nothing changes)
   return false;
+}
+
+// Developer option (Settings > About, LEVEL UP): grow up now, from whatever they are. Their age jumps to the start of
+// the next stage whose look hasn't been picked (or to Big Blorbus's, for a Lil Fella that has one to grow into), so the
+// look picker opens with what comes next. Not while they're locked, still in the dropper, or fully grown.
+int Game::debugNextLevel() const {
+  if (!sv.hasBlob || locked() || pet.d.age < DROP_AGE) return 0;
+  for (int s = 1; s <= 3; s++) if (!evoChoice(s)) return s;
+  if (!evoChoice(4) && bigOf(lilFellaForm(), evoChoice(1)) != F_COUNT) return 4;
+  return 0;
+}
+bool Game::debugLevelUp() {
+  const int s = debugNextLevel();
+  if (!s) return false;
+  static const float starts[5] = {0, BABY_END, CHILD_END, TEEN_END, AGE_BLORBUS};
+  PetData& d = pet.d;
+  if (d.age < starts[s]) d.age = starts[s];
+  d.pad2 |= 0x40FF | 0x2000;   // lessons finished, the test nap already had, and the starter bug (as in debugSetLook)
+  d.sick[3] |= SF_BUG_DONE;
+  tutWant_ = -1; newbornT_ = 0;
+  pet.sleeping = false; pet.nap = 0; d.exploring = 0;
+  devLevelUp_ = true;          // (checkGrowth: don't wait for morning or the light)
+  autosave(true);
+  return true;
 }
 
 // Where their age stops for now: the start of the first stage whose look hasn't been picked (pet.cpp, ageing). They
@@ -403,7 +427,8 @@ void Game::checkGrowth() {
   }
   lastForm_ = now;
   // A new stage waits until they're awake (and the light is on): growing up never happens in their sleep.
-  if (pendingEvolution() && scr == S_MAIN && screenOn_ && !pet.sleeping && !lightOff() && !pet.d.exploring) {
+  if (!pendingEvolution()) devLevelUp_ = false;
+  if (pendingEvolution() && scr == S_MAIN && screenOn_ && !pet.d.exploring && (devLevelUp_ || (!pet.sleeping && !lightOff()))) {
     startAnim(AN_LEVELUP, LEVELUP_SECS);   // something's happening... (the picker opens when it ends, see screenAnim)
   }
 }
@@ -704,6 +729,7 @@ SimCtx Game::ctx(bool away) const {
   c.newborn = newbornT_ > 0;   // the first 30 minutes after the drop: bedtime doesn't count yet (naps do)
   c.ageCap = growthCap();
   c.nightLen = nightSecs();
+  { int st, en; bedtime(st, en); c.untilNight = (float)((st - (hour * 60 + minute) + 24 * 60) % (24 * 60)) * 60.0f; }   // (the clock's minute: up to a minute more than is really left)
   return c;
 }
 
@@ -828,6 +854,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   if (tapPending_) { tapPending_ = false; if (sv.volume > 0 && timeScale == 1) plat->playSound(SND_TAP, sv.volume); }
   anim_ += dt;
   scrT_ += dt;
+  if (pet.d.exploring) walkT_ += dt; else walkT_ = 0;   // out exploring: how far along the walk they are
   idleSec += dt;
   if (msgT_ > 0) msgT_ -= dt;
   if (longMsg_) longT_ += dt;

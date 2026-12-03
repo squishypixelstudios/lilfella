@@ -14,7 +14,7 @@ game, set up in that state and photographed by the simulator (`./sim wikishots`)
 | A dark screen | [Asleep with the light off](#asleep) | Nothing. Tap to see the time |
 | The attention icon (bottom right) is lit | [They're calling](#calls-the-attention-icon) | Tap it to see why |
 | The padlock (bottom row) is lit | [Locked](#locked) | Tap it to unlock |
-| No fella, three grey marks on the floor | [Out exploring](#exploring-and-gifts) | Wait 2-4 minutes |
+| The fella walking past houses, trees or shops | [Out exploring](#exploring-and-gifts) | Wait 2-4 minutes |
 
 For comparison, a fella with nothing wrong: clear body, eyes open, no icons lit.
 
@@ -187,7 +187,8 @@ hour.
   past 85 whatever the box) goes on the floor in protest, with a grumble.
 - **Every poop stays in the box until it's cleaned**, up to 12. Past six the pile becomes a swaying tower, with a
   flag on top at 10. Even one poop smells and draws a fly: 2 stink lines for 1-2 poops, 3 for 3-4, 4 from 5; 1 fly for 1-2 poops, 2 for 3-5, 3 for 6-8, 4 for 9-10 and 5 from 11. More poop is more scrubbing: about 2 s for one, and a
-  second more for each one after it.
+  second more for each one after it. Each poop leaves the box the moment it is scrubbed away, so a scrub left
+  part-way leaves a smaller pile.
 
 ### Upset (trust)
 
@@ -225,10 +226,12 @@ them first.
 <img src="img/exploring-lcd.png" width="168" alt="EXPLORING"> <img src="img/gift-lcd.png" width="168" alt="GIFT!">
 
 From Lil Blunkus on, a content fella (happiness 30 or more, a quarter full or more, health 30 or more) slips out
-every 1½ to 4 hours.
+every 1½ to 4 hours. Never in their sleep hours: no trip starts in the last 5 minutes before bedtime, and one that is
+still going at bedtime ends there (they come home and go to sleep).
 
-- **While they're out** (2 to 4 minutes): a goo trail on the floor and no fella. Feed, Play and Medicine
-  answer `OUT` (Clean still works: the mess can be cleaned up while they are away). The attention icon stays off.
+- **While they're out** (2 to 4 minutes): the LCD shows them on their walk, through a neighbourhood, a forest or a
+  city (see [Exploring and Gifts](Exploring-and-Gifts.md#where-they-go)). Feed, Play and Medicine answer `EXPLORING`
+  (Clean still works: the mess can be cleaned up while they are away). The attention icon stays off.
 - **When they're back:** often with a treasure, bottom left: a flower, a shell, a pebble, a berry or, rarely, a gem.
   The healthier they are, the more often they find something (55% of trips at health 0, 95% at full health).
 - **Tap the treasure** to take it (`THANKS!`, and they like that). Left for 15 minutes, it's gone.

@@ -46,6 +46,9 @@ static void step(Game& g, SimPlat& p, bool down = false, int x = 0, int y = 0) {
 static void run(Game& g, SimPlat& p, float sec) { int n = (int)(sec * 30); for (int i = 0; i < n; i++) step(g, p); }
 static void tap(Game& g, SimPlat& p, int x, int y) { step(g, p, true, x, y); step(g, p, true, x, y); step(g, p); step(g, p); }
 static void tapDot(Game& g, SimPlat& p, int dx, int dy) { tap(g, p, MX + dx * DOT + 1, MY + dy * DOT + 1); }
+// Settings: the BACK and MORE buttons under the rows
+static void setBack(Game& g, SimPlat& p) { tap(g, p, SETTINGS_BACK_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
+static void setMore(Game& g, SimPlat& p) { tap(g, p, SETTINGS_MORE_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
 // POP (the bubble shooter): a bot. popBotAngle looks along every aim, sees where each shot would land (the game's own
 // popTrace) and takes the one that pops the most; failing that, the one that lands beside the most of its own kind,
 // as high up as it can. `wobble` (radians) adds a human's unsteady hand; rs is its random state.
@@ -191,13 +194,16 @@ static int cmdShots() {
   for (int i = 0; i < 45; i++) step(g, p, true, 92, 70);
   step(g, p); run(g, p, 0.2f); shot(g, "settings");
   g.sv.eq[0] = 1; run(g, p, 0.2f); shot(g, "settings_night");
-  tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "settings_page2");
+  setMore(g, p); run(g, p, 0.2f); shot(g, "settings_page2");
   tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "friends_empty");
   tap(g, p, 92, 209); run(g, p, 0.2f); tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "journal"); { const uint32_t j0 = g.sv.journal; g.sv.journal |= (1u << F_S0B) | (1u << F_S0) | (1u << F_TN_TOASTY) | (1u << F_TN_BUN) | (1u << F_AD_LOAF) | (1u << F_AD_PUDDLE) | (1u << F_AD_FUBZ) | (1u << F_BB_ALIEN) | (1u << F_BB_BALLBOI); tap(g, p, 30, 120); run(g, p, 0.2f); shot(g, "journal_some"); g.sv.journal = j0; } tap(g, p, 92, 209); run(g, p, 0.2f);
   tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12); run(g, p, 0.2f);
   tap(g, p, 92, 209); run(g, p, 0.2f);                                       // friends Back -> Settings
-  tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); run(g, p, 0.2f);   // page 2 Back -> page 1
-  tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); run(g, p, 0.3f); shot(g, "main_night");
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "about");   // About: the developer options
+  tap(g, p, 92, ABOUT_BACK_Y + 17); run(g, p, 0.2f);
+  setMore(g, p); run(g, p, 0.2f); shot(g, "settings_page3"); setBack(g, p); run(g, p, 0.2f);
+  setBack(g, p); run(g, p, 0.2f);   // page 2 Back -> page 1
+  setBack(g, p); run(g, p, 0.3f); shot(g, "main_night");
   g.sv.eq[0] = 0;
   // ending
   if (getenv("DBGE")) printf("pre scr %d an %d locked %d ended %d\n", (int)g.scr, (int)g.anim(), g.locked(), g.pet.ended);
@@ -344,24 +350,37 @@ static int cmdFlows() {
     tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12);   // ... -> 15 Sec -> back to 30 Sec
     if (a0 != 3 || seen[0] != 4 || seen[1] != 1 || seen[2] != 0 || g.sv.eq[2] != 3) { printf("FAIL auto off cycle %d -> %d %d %d\n", a0, seen[0], seen[1], seen[2]); bad++; }
   }
-  tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12); expect(S_SETTINGS, "more");
+  setMore(g, p); expect(S_SETTINGS, "more");
   tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12); expect(S_FRIENDS, "old friends row");
   tap(g, p, 92, 209); expect(S_SETTINGS, "old friends back");
   tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); expect(S_JOURNAL, "journal row");
   tap(g, p, 92, 209); expect(S_SETTINGS, "journal back");
   tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_SETUP_CLOCK, "clock row");
   tap(g, p, 40, 196); expect(S_SETTINGS, "clock cancel");
-  tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12); expect(S_SETTINGS, "more (page 3)");
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_ABOUT, "about row (page 2)");
+  { // About: the developer options, two by two. Speed cycles; Stage select and Battery open their pages and come back
+    // here; LEVEL UP is off in the dropper
+    const int bx0 = ABOUT_X0 + 40, bx1 = ABOUT_X1 + 40, by0 = ABOUT_DEV_Y + 17, by1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17;
+    const int ts0 = g.timeScale; tap(g, p, bx0, by0); if (g.timeScale == ts0) { printf("FAIL About: Speed button\n"); bad++; }
+    g.timeScale = ts0;
+    tap(g, p, bx1, by0); expect(S_JOURNAL, "About: Stage select");
+    tap(g, p, 92, 209); expect(S_ABOUT, "Stage select back (to About)");
+    tap(g, p, bx0, by1); expect(S_POWER, "About: Battery");
+    tap(g, p, 92, 209); expect(S_ABOUT, "battery page back (to About)");
+    tap(g, p, bx1, by1); expect(S_ABOUT, "About: LEVEL UP does nothing in the dropper");
+  }
+  tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_SETTINGS, "about back");
+  setMore(g, p); expect(S_SETTINGS, "more (page 3)");
   tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12); expect(S_CONFIRM, "new blob row");
   tap(g, p, 50, 124); expect(S_SETTINGS, "new blob no");
   tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); expect(S_CONFIRM, "erase everything row");
   tap(g, p, 50, 124); expect(S_SETTINGS, "erase everything no");
   if (!g.sv.hasBlob) { printf("FAIL erase NO still erased\n"); bad++; }
-  tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_POWER, "battery row (page 3)");
-  tap(g, p, 92, 209); expect(S_SETTINGS, "battery page back");
-  tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3 back");
-  tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 2 back");
-  tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); expect(S_MAIN, "back");
+  tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3: nothing under the two rows");
+  if (g.setPage_ != 2) { printf("FAIL page 3: a tap on the empty part changed the page\n"); bad++; }
+  setBack(g, p); expect(S_SETTINGS, "page 3 back");
+  setBack(g, p); expect(S_SETTINGS, "page 2 back");
+  setBack(g, p); expect(S_MAIN, "back");
   // the screen: left untouched it goes off (Auto off); a tap or the button turns it on
   {
     g.sv.eq[2] = 0; run(g, p, 6.5f);                                        // Auto off: 5 Sec
@@ -722,6 +741,23 @@ static int cmdGrowth() {
     snprintf(b, sizeof b, "stage %d: level-up sounds (boings, a sparkle, then the fanfare)", st + 1);
     check(p.soundCount[SND_BOING] - boing0 >= 2 && p.soundCount[SND_COIN] - coin0 >= 1 && p.soundCount[SND_WIN] - win0 >= 1, b);
   }
+  { // the developer's LEVEL UP (Settings > About): from a new Lil Blob, each press opens the next stage's picker, at night too
+    SimPlat p; p.ms = 5150; Game g(&p); g.begin();
+    tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f);
+    p.setClock(23, 30); run(g, p, 1.5f);
+    char b[64];
+    for (int st = 1; st <= 3; st++) {
+      const int next = g.debugNextLevel();
+      g.setScreen(S_ABOUT); run(g, p, 0.1f); tap(g, p, ABOUT_X1 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17);
+      for (int i = 0; i < 200 && g.scr != S_EVOLVE; i++) { g.idleSec = 0; step(g, p); }
+      snprintf(b, sizeof b, "LEVEL UP %d: the stage %d picker opens", st, st); check(next == st && g.scr == S_EVOLVE && g.pendingEvolution() == st, b);
+      run(g, p, 0.6f);
+      for (int i = 0; i < 300 && g.scr != S_MAIN; i++) { g.idleSec = 0; if (g.scr == S_EVOLVE) tapDot(g, p, MW / 2, 20); step(g, p); }
+      snprintf(b, sizeof b, "LEVEL UP %d: a look is picked", st); check(g.evoChoice(st) != 0, b);
+    }
+    g.pet.d.pad0[1] = 1;   // LOCK: no level up
+    check(g.debugNextLevel() == 0 && !g.debugLevelUp(), "LEVEL UP: not while locked");
+  }
   return fails ? (printf("growth: %d FAILED\n", fails), 1) : (printf("growth: all ok\n"), 0);
 }
 
@@ -1068,7 +1104,7 @@ static int cmdEndings() {
     for (int k = 0; k < 45; k++) step(g, p, true, MX + 80, MY + 50);         // a long press during an ending: Settings
     step(g, p);
     if (g.scr != S_SETTINGS) fail("Settings during an ending");
-    tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); run(g, p, 0.2f);    // Back: the ending carries on where it was
+    setBack(g, p); run(g, p, 0.2f);    // Back: the ending carries on where it was
     if (g.scr != S_ENDING) fail("Back from Settings returns to the ending");
     run(g, p, ENDING_WAIT_AT + 30); tapDot(g, p, 20, 14); run(g, p, 0.2f);   // the dropper waits as long as it takes (that tap was the first squeeze)
     if (g.scr != S_ENDING) fail("one squeeze left the ending");
@@ -1097,7 +1133,7 @@ static int cmdEndings() {
     for (int k = 0; k < 45; k++) step(g, p, true, MX + 80, MY + 50);          // a long press while the drop falls: Settings
     step(g, p);
     if (g.scr != S_SETTINGS) fail("Settings during the fall");
-    tap(g, p, 92, SETTINGS_Y0 + 5 * SETTINGS_STEP + 12); run(g, p, 0.2f);     // Back: the fall carries on
+    setBack(g, p); run(g, p, 0.2f);     // Back: the fall carries on
     if (g.scr != S_ANIM || g.anim() != AN_SQUEEZE) fail("Back from Settings returns to the fall");
   }
   { // medicine stops a sickness; away can end a life
@@ -1117,7 +1153,7 @@ static int cmdEndings() {
     // the log: Settings -> New blob is remembered too, newest first, at most HALL_MAX
     for (int i = 0; i < 10; i++) {
       g.debugAct(7); run(g, p, 0.2f);   // Settings page 1
-      tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12); tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12);   // More, More
+      setMore(g, p); setMore(g, p);   // More, More
       tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12);   // page 3: New blob
       tap(g, p, 130, 124);   // YES
       if (g.scr != S_SETUP_NAME) { fail("new blob from settings"); break; }
@@ -1129,7 +1165,7 @@ static int cmdEndings() {
     // Settings → Erase everything: like a brand new device
     g.sv.yeetBest = 42; g.timeScale = 60;
     g.debugAct(7); run(g, p, 0.2f);
-    tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12); tap(g, p, 92, SETTINGS_Y0 + 4 * SETTINGS_STEP + 12);
+    setMore(g, p); setMore(g, p);
     tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12);
     if (g.scr != S_CONFIRM) fail("erase row");
     tap(g, p, 130, 124);   // YES
@@ -2031,6 +2067,7 @@ int main(int argc, char** argv) {
   if (argc >= 2 && !strcmp(argv[1], "v010")) return lf::V010::checks();
   if (argc >= 2 && !strcmp(argv[1], "blub")) return lf::V010::blub();
   if (argc >= 3 && !strcmp(argv[1], "wikishots")) return lf::V010::wikiShots(argv[2]);
+  if (argc >= 3 && !strcmp(argv[1], "walkshots")) return lf::V010::walkShots(argv[2], argc >= 4 ? atoi(argv[3]) : -1);
   if (argc >= 2 && !strcmp(argv[1], "new")) return cmdNew();
   if (argc >= 3 && !strcmp(argv[1], "train")) return cmdTrain(argv[2]);
   if (argc >= 2 && !strcmp(argv[1], "lessons")) return cmdLessons();

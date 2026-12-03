@@ -19,7 +19,7 @@ A fella who stays at zero happiness for a long time becomes too sad to live. See
 
 ## Mess
 
-Your fella makes poop. Poops need something in the tummy first, and at night they hold it until morning. When there is poop in the litter box, the box appears in the bottom right. Tap it to open the Clean game and scrub the poop away. Some poops are stuck on (crusty, or with a fly of their own circling close), and take up to twice the rubbing. You cannot fail at cleaning. Floor mess is cleaned the same way.
+Your fella makes poop. Poops need something in the tummy first, and at night they hold it until morning. When there is poop in the litter box, the box appears in the bottom right. Tap it to open the Clean game and scrub the poop away. Some poops are stuck on (crusty, or with a fly of their own circling close), and take up to twice the rubbing. You cannot fail at cleaning. Floor mess is cleaned the same way. You do not have to finish in one go: every poop you scrub away is gone, and the box on the home screen shows what is left.
 
 ## Sickness and medicine
 

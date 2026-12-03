@@ -466,7 +466,7 @@ void Game::doIcon(int ic) {
   }
   if (!sv.hasBlob || form() == F_DROPPER) { setScreen(S_MAIN); return; }
   if (ic == IC_LITTER) { startScrub(); return; }   // the mess can be cleaned up with them out or asleep (no fella needed)
-  if (pet.d.exploring) { sound(SND_NOPE); say("OUT"); setScreen(S_MAIN); return; }
+  if (pet.d.exploring) { sound(SND_NOPE); say("EXPLORING"); setScreen(S_MAIN); return; }
   const bool asleep = pet.sleeping;
   switch (ic) {
     case IC_FEED:
@@ -564,10 +564,6 @@ void Game::drawScene(bool withBlob) {
       if (pet.grump > 0 && ((int)(anim_ * 2) & 1)) m_.sprite(clampInt(cx - 3, 0, MW), clampInt(cy - 2, 0, MH), SPR_ANGRY);
     }
   }
-  if (pet.d.exploring && withBlob) {   // they're out exploring: a goo trail wobbles off the screen
-    const int k = (int)(anim_ * 2) % 6;
-    for (int i = 0; i < 3; i++) m_.sprite(8 + (i + k) * 5 % 30, FLOOR - 1 - ((i + k) & 1), SPR_TRAIL);
-  }
   drawLitter(pet.d.droppings, pet.d.floorMess);
   // the exploring gift, bottom-left
   if (pet.d.giftOnFloor) {
@@ -641,6 +637,136 @@ void Game::drawZzz(int cx, int cy, int w, uint8_t shade) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// out exploring: the walk
+// ---------------------------------------------------------------------------------------------
+// While they're out the LCD follows them: the fella walks to the right through the place this trip went to (the
+// neighbourhood, the forest or the city: pet.d.exploring, a Place), and the place goes by behind them on a loop.
+// A place is two strips (drawn in art/sprites.py): a far one in grey that moves slowly, and in front of it the near
+// one, the ground included, that moves at their walking pace. Birds cross the sky everywhere; cars and vans drive
+// past in the neighbourhood, blobs on bikes ride past in the city, and nothing drives in the forest.
+// Everything here is worked out from the time into the walk (walkT_): there is no other state.
+static constexpr float WALK_SPEED = 7.0f;     // their walking pace: dots a second (two dots a step)
+static constexpr float WALK_FAR = 0.3f;       // the far strip moves this much slower
+static constexpr int WALK_X = 6;              // where they walk: their left dot column
+static constexpr int WALK_GROUND = MH - 1;    // the ground's row: they (and whatever drives past) stand on it
+static constexpr int WALK_FAR_FOOT = 22;      // the far strip stands on this row (behind the near strip's street)
+static constexpr int WALK_BIG_W = 22, WALK_BIG_H = 16;   // Big Blob and Big Ballboi are drawn shrunk into this (see drawWalkFella)
+
+struct WalkPlace {
+  uint8_t far, near;        // the two strips
+  uint8_t traffic[2];       // what goes past (one of the two each time)
+  float trafficSpeed;       // its own speed over the ground, dots a second (0 = no traffic here)
+  float trafficEvery;       // seconds from one to the next
+  float birdsEvery;         // seconds from one flight of birds to the next
+};
+static const WalkPlace kWalk[PLACE_COUNT] = {
+  {SPR_EX_HOOD_FAR, SPR_EX_HOOD, {SPR_EX_CAR, SPR_EX_VAN}, 26.0f, 10.0f, 11.0f},    // (PLACE_NONE: never shown)
+  {SPR_EX_HOOD_FAR, SPR_EX_HOOD, {SPR_EX_CAR, SPR_EX_VAN}, 26.0f, 10.0f, 11.0f},
+  {SPR_EX_WOODS_FAR, SPR_EX_WOODS, {0, 0}, 0.0f, 0.0f, 6.0f},
+  {SPR_EX_CITY_FAR, SPR_EX_CITY, {SPR_EX_RIDER, SPR_EX_RIDER2}, 15.0f, 11.0f, 13.0f},
+};
+
+// a strip of scenery, looping sideways: the LCD shows the MW columns of it that start at `off`, its top on row y
+static void drawStrip(Matrix& m, int id, int off, int y) {
+  const Sprite& sp = SPRITES[id];
+  off %= sp.w;
+  if (off < 0) off += sp.w;
+  for (int x = 0; x < MW; x++) {
+    const uint8_t* col = sp.px + (x + off) % sp.w;
+    for (int r = 0; r < sp.h; r++) {
+      const uint8_t v = col[r * sp.w];
+      if (v) m.set(x, y + r, v == 5 ? (uint8_t)SH_BG : v == 4 ? (uint8_t)SH_MID : (uint8_t)SH_INK);
+    }
+  }
+}
+// a number that is different (and always the same) for every n: which way the next car comes, how high the birds fly
+static uint32_t walkRoll(uint32_t n) { n = (n + 1) * 2654435761u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; return n; }
+
+// The fella on the walk, standing on row floorY - 1, facing right: drawn as at home, bobbing a dot with every step.
+// Big Blob (36 dots across) and Big Ballboi (27) leave no room for a place to go by in a 40-dot world, so those two
+// are shrunk into WALK_BIG_W x WALK_BIG_H and go their own way, as in JUMP: Big Blob jogs like jelly, Big Ballboi
+// rolls (his shell turns with the distance, the hamster bobs).
+void Game::drawWalkFella(int x, int floorY, bool blink, bool alt, float dist) {
+  const Form f = form();
+  const int art = lookSprite(f);
+  if (f != F_BB_BLOBBERT && f != F_BB_BALLBOI) { drawBlob(x, floorY - spriteH(art), false, blink ? 1 : 0, alt); return; }
+  const float k = fminf((float)WALK_BIG_W / spriteW(art), (float)WALK_BIG_H / spriteH(art));
+  const int w = (int)lroundf(spriteW(art) * k), h = (int)lroundf(spriteH(art) * k);
+  if (f == F_BB_BALLBOI) {
+    const int d = w < h ? w : h;
+    drawRollBall(x + d * 0.5f, floorY - d * 0.5f, d, dist / (d * 0.5f), alt ? -1 : 0);
+    return;
+  }
+  drawSquish(x, floorY - h + (alt ? 1 : 0), art, w + (alt ? 1 : 0), h - (alt ? 1 : 0), false, sickShade());
+}
+
+void Game::drawWalk() {
+  const WalkPlace& P = kWalk[pet.d.exploring < PLACE_COUNT ? (int)pet.d.exploring : (int)PLACE_HOOD];
+  const float t = walkT_, dist = t * WALK_SPEED;
+  const int off = (int)dist;
+
+  // the sky: two clouds, hardly moving
+  for (int c = 0; c < 2; c++) {
+    const int span = MW + 24, cx = MW - ((int)(dist * 0.12f) + c * 37 + 9) % span;
+    m_.sprite(cx, 1 + c * 5, SPR_Y_CLOUD, false, 0, 0, SH_MID);
+  }
+  drawStrip(m_, P.far, (int)(dist * WALK_FAR), WALK_FAR_FOOT - spriteH(P.far));
+  // birds, two together, flapping across from the right (behind the houses and the trees)
+  {
+    const uint32_t n = (uint32_t)(t / P.birdsEvery), r = walkRoll(n);
+    const float tb = t - n * P.birdsEvery - 1.0f;   // (a second's pause, then they come)
+    const int flap = (int)(t * 6) & 1;
+    for (int b = 0; b < 2 && tb > 0; b++) {
+      const int bx = MW + b * 8 - (int)(tb * 13.0f), by = 1 + (int)(r % 6) + b * 2 + (int)lroundf(sinf(tb * 2.4f + b));
+      if (bx > -6) m_.sprite(bx, by, (flap ^ b) ? SPR_Y_BIRD1 : SPR_Y_BIRD2);
+    }
+  }
+  drawStrip(m_, P.near, off, 0);
+  // the goo trail they leave: a drop every few dots of the way behind them
+  for (int x = -2; x < WALK_X; x++) if ((x + off) % 9 == 0) m_.sprite(x, WALK_GROUND - spriteH(SPR_TRAIL), SPR_TRAIL);
+  // traffic: now one way, now the other. Going their way it overtakes them slowly; coming at them it is soon past
+  if (P.trafficSpeed > 0) {
+    const uint32_t n = (uint32_t)(t / P.trafficEvery), r = walkRoll(n + 77);
+    const float tt = t - n * P.trafficEvery - 1.0f;
+    const int sp = P.traffic[(r >> 4) & 1], w = spriteW(sp);
+    const bool oncoming = r & 1;
+    const int vx = oncoming ? MW - (int)(tt * (P.trafficSpeed + WALK_SPEED)) : -w + (int)(tt * (P.trafficSpeed - WALK_SPEED));
+    if (tt > 0 && vx > -w && vx < MW) m_.sprite(vx, WALK_GROUND - spriteH(sp), sp, oncoming);
+  }
+
+  // The fella goes on top. Their picture is an outline, so what is inside it has to cover the scenery too, and a
+  // dot's gap is kept clear all round them: without it their outline runs into every wall and tree they pass.
+  // They're drawn alone first; the unlit dots that can be reached from the edges of the LCD (4 ways, above the
+  // ground row) are outside them, and everything else is the fella, outline and inside.
+  static uint8_t back[MW * MH], outside[MW * MH];
+  static int16_t todo[MW * MH];
+  memcpy(back, m_.d, sizeof back);
+  memset(m_.d, 0, sizeof back);
+  drawWalkFella(WALK_X, WALK_GROUND, blinkT_ < 0, (off / 2) & 1, dist);
+  memset(outside, 0, sizeof outside);
+  int n = 0;
+  auto reach = [&](int x, int y) { const int p = y * MW + x; if (!outside[p] && !m_.d[p]) { outside[p] = 1; todo[n++] = (int16_t)p; } };
+  for (int x = 0; x < MW; x++) reach(x, 0);
+  for (int y = 0; y < WALK_GROUND; y++) { reach(0, y); reach(MW - 1, y); }
+  while (n) {
+    const int p = todo[--n], x = p % MW, y = p / MW;
+    if (x > 0) reach(x - 1, y);
+    if (x < MW - 1) reach(x + 1, y);
+    if (y > 0) reach(x, y - 1);
+    if (y < WALK_GROUND - 1) reach(x, y + 1);
+  }
+  for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+    const int p = y * MW + x;
+    if (y >= WALK_GROUND) { if (!m_.d[p]) m_.d[p] = back[p]; continue; }   // the ground stays under their feet
+    if (!outside[p]) continue;                                           // the fella
+    bool beside = false;
+    for (int yy = y - 1; yy <= y + 1 && !beside; yy++) for (int xx = x - 1; xx <= x + 1; xx++)
+      if (xx >= 0 && xx < MW && yy >= 0 && yy < WALK_GROUND && !outside[yy * MW + xx]) { beside = true; break; }
+    if (!beside) m_.d[p] = back[p];
+  }
+}
+
 void Game::drawMain(bool interactive) {
   if (form() != F_DROPPER && sv.hasBlob) updateBlobWalk();
   auto drawClock = [&](uint8_t shade) {   // the time in a cleared strip at the top
@@ -656,7 +782,8 @@ void Game::drawMain(bool interactive) {
     }
     if (clockShowT_ > 0) drawClock(SH_FAINT);   // a tap in the dark shows the time too (light dots on the dark LCD, over the Zs)
   } else {
-    drawScene(true);
+    if (pet.d.exploring && sv.hasBlob && form() != F_DROPPER) drawWalk();   // they're out: the LCD goes with them
+    else drawScene(true);
     if (clockShowT_ > 0) drawClock(SH_INK);
     else if (msgT_ > 0) {
       m_.rect(0, 0, MW, 6, 0);
@@ -695,14 +822,15 @@ void Game::mainInput() {
     const int d = dist(x, y, w, h), cdx = 2 * dx - (2 * x + w - 1), cdy = 2 * dy - (2 * y + h - 1), c = cdx * cdx + cdy * cdy;
     if (d < bestD || (d == bestD && c < bestC)) { bestD = d; bestC = c; best = kind; }
   };
-  if (pet.d.giftOnFloor) consider(T_GIFT, 0, FLOOR - 4, 8, 5);
   const bool hasPet = sv.hasBlob && form() != F_DROPPER;
-  if (hasPet && !pet.d.exploring && !pet.sleeping) {
+  const bool home = !(hasPet && pet.d.exploring);   // (out exploring the LCD shows their walk, not the room: nothing in the room can be tapped)
+  if (home && pet.d.giftOnFloor) consider(T_GIFT, 0, FLOOR - 4, 8, 5);
+  if (hasPet && home && !pet.sleeping) {
     const int idle = lookSprite(form());
     const int h = spriteH(idle);
     consider(T_BLOB, (int)blobX_, FLOOR + 1 - h, spriteW(idle), h);
   }
-  if (hasPet) {
+  if (hasPet && home) {
     const int boxH = pet.d.droppings > 6 ? 10 + 2 * (pet.d.droppings - 6) : 10;   // (a tower of it is taller)
     if (pet.d.droppings) consider(T_BOX, BOX_X, FLOOR + 1 - boxH, BOX_W, boxH);   // the litter box: tap it to clean up
     for (int i = 0; i < pet.d.floorMess && i < FLOOR_MESS_SHOWN; i++) consider(T_BOX, BOX_X - FLOOR_MESS_STEP - i * FLOOR_MESS_STEP, FLOOR - 2, 3, 3);   // mess in front
@@ -1169,8 +1297,8 @@ void Game::screenAnim() {
     case AN_LOCK: say(anArg_ ? "LOCKED" : "UNLOCKED", 2.0f); break;
     case AN_SQUEEZE: case AN_GROW: say(lifeStageName(), 3.0f); sound(SND_LEVEL); break;   // the stage name ("LIL BLOB" etc.); the fanfare lands with the title
     case AN_LEVELUP:
-      if (pendingEvolution() && !pet.sleeping) {   // now the picker (not if they've fallen asleep since: it comes back when they're up)
-        an_ = AN_NONE;
+      if (pendingEvolution() && (!pet.sleeping || devLevelUp_)) {   // now the picker (not if they've fallen asleep since: it comes back when they're up)
+        an_ = AN_NONE; devLevelUp_ = false;
         evoSel_ = 0; sound(SND_WIN); setScreen(S_EVOLVE);
         if (in.down) swallow_ = true;   // a finger that was already down doesn't pick a look
         return;

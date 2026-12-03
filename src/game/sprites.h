@@ -4,7 +4,8 @@
 
 namespace lf {
 
-// One sprite: w x h dots, 1 byte per dot: 0 empty, 1 black, 2 eye, 3 mouth, 4 mid grey.
+// One sprite: w x h dots, 1 byte per dot: 0 empty, 1 black, 2 eye, 3 mouth, 4 mid grey,
+// 5 blank but covering what is behind it (the scenery they walk through when they are out exploring).
 struct Sprite { uint8_t w, h; const uint8_t* px; };
 
 enum SpriteId : uint8_t {
@@ -124,6 +125,16 @@ enum SpriteId : uint8_t {
   SPR_TRAIL,
   SPR_ARROW_R,
   SPR_BALL,
+  SPR_EX_HOOD_FAR,
+  SPR_EX_HOOD,
+  SPR_EX_WOODS_FAR,
+  SPR_EX_WOODS,
+  SPR_EX_CITY_FAR,
+  SPR_EX_CITY,
+  SPR_EX_CAR,
+  SPR_EX_VAN,
+  SPR_EX_RIDER,
+  SPR_EX_RIDER2,
   SPR_IC_FEED,
   SPR_IC_LIGHT,
   SPR_IC_PLAY,

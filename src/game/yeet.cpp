@@ -31,9 +31,21 @@ uint32_t dotHash(int i, int x, int y) { uint32_t h = (uint32_t)(i * 73856093) ^ 
 
 void Game::startScrub() {
   Scrub& S = sc_;
-  // A scrub that was left half done is picked up where it stopped: the same poops, as worn away as they were.
-  // (Kept until it's finished, a new blob arrives or the device restarts. Poops done since then join them, fresh.)
-  const Scrub old = S;
+  // A scrub that was left half done is picked up where it stopped: the poops that were still there, as worn away as
+  // they were. (The ones scrubbed away are gone for good: each left the box, or the floor, the moment it went, so the
+  // home screen shows what is left.) Kept until it's finished, a new blob arrives or the device restarts. Poops done
+  // since then join them, fresh.
+  Scrub old = S;
+  {   // what was left of it: the box's first, then the floor's, each in the order they were in
+    int nb = 0, nf = 0;
+    for (int i = 0; i < old.np; i++) {
+      if (old.poo[i].hp <= 0) continue;
+      const bool onFloor = i >= old.box;
+      old.poo[nb + nf] = old.poo[i];
+      if (onFloor) nf++; else nb++;
+    }
+    old.box = nb; old.floor = nf; old.np = nb + nf;
+  }
   const bool resume = old.np > 0 && !old.done;
   memset(&S, 0, sizeof S);
   S.box = pet.d.droppings > BOX_MAX ? BOX_MAX : pet.d.droppings;
@@ -69,6 +81,7 @@ void Game::startScrub() {
     const auto* o = before(i, true);
     p.shape = o ? o->shape : (uint8_t)(pet.rnd() % 2);
     p.x = FL[i][0]; p.y = (int8_t)(FL[i][1] + 3 - POO_SHAPES[p.shape].h);
+    if (o && same) { p.x = o->x; p.y = o->y; }
   }
   // how stuck-on each one is: mostly easy, now and then a tough one
   static const uint8_t TOUGH[10] = {1, 1, 1, 1, 1, 2, 2, 3, 4, 5};   // (each step is a quarter more rubbing: 5 is twice an easy one)
@@ -78,7 +91,8 @@ void Game::startScrub() {
     const auto* o = before(i < S.box ? i : i - S.box, i >= S.box);
     p.tough = o ? o->tough : TOUGH[pet.rnd() % 10];
     p.hp0 = p.hp = S.base / n * (1.0f + 0.25f * (p.tough - 1));
-    if (o) p.hp = o->hp0 > 0 && o->hp > 0 ? p.hp0 * o->hp / o->hp0 : 0;   // as worn down as it was (scrubbed away stays away)
+    if (o) p.hp = o->hp0 > 0 ? p.hp0 * o->hp / o->hp0 : p.hp0;   // as worn down as it was
+    if (o && same) { p.hp0 = o->hp0; p.hp = o->hp; }             // (nothing new since: exactly the rubbing that was left)
     S.need += p.hp0;
   }
   if (resume) S.prog = old.prog;   // (so "SCRUB!" isn't flashed again)
@@ -90,7 +104,7 @@ void Game::screenScrub() {
   Scrub& S = sc_;
   S.t += dt;
   int ic;
-  if (iconTapped(ic)) {   // leaving before it's clean: nothing's cleaned yet, but the scrubbing done so far is kept (startScrub)
+  if (iconTapped(ic)) {   // leaving before it's clean: the poops scrubbed away are gone, and the wear on the rest is kept (startScrub)
     if (ic == IC_LITTER) { sound(SND_BACK); setScreen(S_MAIN); }
     else doIcon(ic);
     return;
@@ -166,7 +180,13 @@ void Game::screenScrub() {
         }
         if (best >= 0) {
           S.poo[best].hp -= d;
-          if (S.poo[best].hp <= 0) sound(SND_BUBBLE);   // that one's gone
+          if (S.poo[best].hp <= 0) {
+            // That one's gone, and out of the box (or off the floor) there and then: leave part-way and the home
+            // screen's box holds what is still here to scrub, not what it held before.
+            sound(SND_BUBBLE);
+            if (best < S.box) pet.scoop(1); else pet.cleanFloor();
+            pet.train(ACC_CLEAN, 0.1f);
+          }
         }
         for (int j = 0; j < d && j < 3; j++) {
           auto& u = S.suds[S.ns++ % 48];
@@ -183,12 +203,9 @@ void Game::screenScrub() {
     bool left = false;
     for (int i = 0; i < S.np; i++) if (S.poo[i].hp > 0) left = true;
     if (!left) {   // clean!
+      // (each poop left the box as it was scrubbed away. Ones done while this scrub was on screen aren't in it: they
+      // stay for the next one.)
       S.done = true; S.doneT = 0;
-      const int n = S.box + S.floor;
-      // (poops done while this scrub was on screen aren't in it: they stay for the next one)
-      pet.scoop(S.box);
-      for (int i = 0; i < S.floor; i++) pet.cleanFloor();
-      pet.train(ACC_CLEAN, 0.1f * n);
       sound(SND_SPARKLE);
     }
   } else {

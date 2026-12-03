@@ -278,42 +278,89 @@ struct V010 {
       check(seen[1] == 2 && seen[2] == 1 && seen[3] == 0 && seen[4] == 5 && seen[5] == 4 && seen[6] == 3, "each tap on Sound is one step quieter: 3, 2, 1, 0, then round to 5, 4, 3");
       g.debugAct(-1); run(g, p, 0.3f);
     }
-    {   // out exploring: the litter box can still be cleaned (the icon and a tap on the box itself)
-      d.droppings = 2; d.floorMess = 0; d.exploring = 1;
+    {   // out exploring: the LCD shows their walk through the place they went to, not the room
+      d.droppings = 2; d.floorMess = 0; d.giftOnFloor = 0; d.exploreTimer = 1e9f; g.pet.sleeping = false; g.setLight(false);
+      g.msgT_ = 0; g.clockShowT_ = 0; g.idleSec = 0; run(g, p, 0.3f);
+      static uint8_t room[MW * MH], pic[PLACE_COUNT][MW * MH], later[MW * MH];
+      memcpy(room, g.dots(), sizeof room);
+      bool differ = true, moves = true, ground = true;
+      for (int place = PLACE_HOOD; place < PLACE_COUNT; place++) {
+        d.exploring = (uint8_t)place; d.exploreLeft = 1e6f; g.idleSec = 0; g.msgT_ = 0; step(g, p); g.walkT_ = 3.0f; step(g, p);
+        memcpy(pic[place], g.dots(), sizeof room);
+        g.walkT_ = 5.0f; step(g, p); memcpy(later, g.dots(), sizeof room);
+        if (!memcmp(pic[place], room, sizeof room)) differ = false;
+        for (int q = PLACE_HOOD; q < place; q++) if (!memcmp(pic[place], pic[q], sizeof room)) differ = false;
+        if (!memcmp(pic[place], later, sizeof room)) moves = false;
+        if (lit(g, 0, MH - 1, MW, 1) < 30) ground = false;
+      }
+      check(differ, "out exploring: the neighbourhood, the forest and the city each have their own picture (none is the room)");
+      check(moves, "...and it moves: the place goes by as they walk");
+      check(ground, "...over ground that runs right across the bottom row");
+      d.exploring = PLACE_CITY; g.msgT_ = 0; g.idleSec = 0;
+      tapIcon(g, p, IC_FEED); run(g, p, 0.3f);
+      check(g.scr == S_MAIN && g.msgT_ > 0 && !strcmp(g.msg_, "EXPLORING"), "out exploring: Feed answers EXPLORING (it used to say OUT)");
+      g.msgT_ = 0; tapIcon(g, p, IC_PLAY); run(g, p, 0.3f);
+      check(g.scr == S_MAIN && !strcmp(g.msg_, "EXPLORING"), "...and so does Play");
       tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
-      check(g.scr == S_SCRUB, "out exploring: the soap icon opens the scrub");
+      check(g.scr == S_SCRUB, "out exploring: the soap icon opens the scrub (the mess can be cleaned while they're out)");
       g.debugAct(-1); run(g, p, 0.3f);
-      tapDot(g, p, BOX_X + BOX_W / 2, MH - 4); run(g, p, 0.3f);   // (the box: bottom right, standing on the floor row)
-      check(g.scr == S_SCRUB, "out exploring: a tap on the litter box opens the scrub");
-      g.debugAct(-1); run(g, p, 0.3f);
-      d.exploring = 0; d.droppings = 0; g.sc_ = Game::Scrub{};
+      g.clockShowT_ = 0; tapDot(g, p, BOX_X + BOX_W / 2, MH - 4); run(g, p, 0.3f);   // (where the litter box stands in the room: it isn't on the LCD now)
+      check(g.scr == S_MAIN && g.clockShowT_ > 0, "out exploring: a tap on the LCD shows the time (the room's litter box isn't there to tap)");
+      d.exploring = 0; d.droppings = 0; g.sc_ = Game::Scrub{}; g.clockShowT_ = 0; g.msgT_ = 0; step(g, p);
+      check(g.walkT_ == 0, "back home: the walk starts from its beginning next time");
+      // a trip started by the fella picks one of the three places, and over a few trips every one of them comes up
+      int seen[PLACE_COUNT] = {0}; bool said = true;
+      for (int i = 0; i < 40; i++) {
+        d.exploring = 0; d.giftOnFloor = 0; d.hunger = d.fun = 80; d.health = 100; g.pet.sleeping = false; d.exploreTimer = 0.5f; g.msgT_ = 0;
+        g.simulate(2, false);
+        if (d.exploring < PLACE_COUNT) seen[d.exploring]++;
+        if (strcmp(g.msg_, "EXPLORING")) said = false;
+      }
+      check(!seen[PLACE_NONE] && seen[PLACE_HOOD] && seen[PLACE_FOREST] && seen[PLACE_CITY] && seen[PLACE_HOOD] + seen[PLACE_FOREST] + seen[PLACE_CITY] == 40,
+            "a trip goes to the neighbourhood, the forest or the city (40 trips: every one of the three came up)");
+      check(said, "...and each one starts with EXPLORING");
+      d.exploring = 0; d.exploreTimer = 1e9f; g.msgT_ = 0; g.debugAct(-1); run(g, p, 0.3f);
     }
-    {   // the scrub keeps its progress
-      d.droppings = 3; d.floorMess = 1; g.pet.rng = 777;
+    {   // the scrub, left part-way: what was scrubbed away is gone from the box, what's left keeps its wear
+      d.droppings = 3; d.floorMess = 1; g.pet.rng = 777; g.blobX_ = g.blobTx_ = 4; g.msgT_ = 0; g.clockShowT_ = 0; g.idleSec = 0;
+      // the poops in the home screen's box (the bottom row of its pile: up to three, side by side)
+      auto pile = [&]() { static const int8_t PX[3] = {1, 4, 7}; int n = 0; for (int i = 0; i < 3; i++) if (g.dots()[(FLOOR_ROW - 1) * MW + BOX_X + PX[i] + 1] == SH_INK) n++; return n; };
+      run(g, p, 0.3f);
+      const int pile0 = g.scr == S_MAIN ? pile() : -1;
+      const int acts0 = d.cleanActs;
       tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
       check(g.scr == S_SCRUB && g.sc_.np == 4, "the scrub opens: 3 in the box, 1 on the floor");
-      for (int i = 0; i < 50; i++) { const int k = i % 16, x = MX + 20 + (k < 8 ? k : 16 - k) * 16; step(g, p, true, x, MY + 60); }
-      step(g, p);
+      // rub back and forth right over one poop (4 dots a frame) until it's gone, or for so many frames
+      auto rubAt = [&](int i, int frames) {
+        const auto& q = g.sc_.poo[i];
+        for (int f = 0; f < frames && q.hp > 0; f++) step(g, p, true, MX + (q.x + 2 + (f & 1 ? 2 : -2)) * DOT + 1, MY + (q.y + 1) * DOT + 1);
+        step(g, p);
+      };
+      rubAt(0, 30 * 20);   // the first one in the box: all of it
+      rubAt(1, 10);        // the next: a little
       const Game::Scrub before = g.sc_;
-      float worn = 0; for (int i = 0; i < before.np; i++) worn += before.poo[i].hp0 - before.poo[i].hp;
-      check(worn > 50 && !before.done, "some scrubbing done, not finished");
+      check(before.poo[0].hp <= 0 && before.poo[1].hp > 0 && before.poo[1].hp < before.poo[1].hp0 && before.poo[2].hp > 0 && before.poo[3].hp > 0 && !before.done,
+            "one poop scrubbed away, the next one part-worn, not finished");
+      check(d.droppings == 2 && d.floorMess == 1 && d.cleanActs == acts0 + 1, "the one scrubbed away is out of the box there and then");
       tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
-      check(g.scr == S_MAIN && d.droppings == 3 && d.floorMess == 1, "leaving early: nothing's cleaned yet");
+      check(g.scr == S_MAIN && d.droppings == 2 && d.floorMess == 1, "leaving part-way: the box holds what's left (2 in it, 1 on the floor)");
+      check(pile0 == 3 && pile() == 2, "...and the home screen shows it: two poops in the box where there were three");
       run(g, p, 5.0f);
       tapIcon(g, p, IC_LITTER); run(g, p, 0.1f);
-      bool same = g.scr == S_SCRUB && g.sc_.np == before.np;
-      for (int i = 0; same && i < before.np; i++) { const auto& a = before.poo[i]; const auto& b = g.sc_.poo[i]; if (a.x != b.x || a.y != b.y || a.shape != b.shape || a.tough != b.tough || fabsf(a.hp - b.hp) > 0.01f) same = false; }
-      check(same, "coming back: the same poops in the same places, worn down exactly as far");
-      // left alone until the game puts it away, then another poop arrives
+      bool same = g.scr == S_SCRUB && g.sc_.np == 3 && g.sc_.box == 2 && g.sc_.floor == 1;
+      for (int i = 0; same && i < 3; i++) { const auto& a = before.poo[i + 1]; const auto& b = g.sc_.poo[i]; if (a.x != b.x || a.y != b.y || a.shape != b.shape || a.tough != b.tough || a.hp0 != b.hp0 || fabsf(a.hp - b.hp) > 0.01f) same = false; }
+      check(same, "coming back: the three that were left, in the same places, worn down exactly as far");
+      // left alone until the game puts it away (that way out keeps it too), then another poop arrives
       run(g, p, GAME_IDLE_SECS + 1.0f);
-      check(g.scr == S_MAIN, "left untouched, the scrub is put away");
+      check(g.scr == S_MAIN && d.droppings == 2 && d.floorMess == 1, "left untouched, the scrub is put away (the box still holds what's left)");
       if (!g.displayOn()) tapDot(g, p, 20, 14);   // (Auto off has probably darkened the screen by now: the first touch only wakes it)
-      d.droppings = 4;
+      d.droppings = 3;
       tapIcon(g, p, IC_LITTER); run(g, p, 0.1f);
-      bool kept = g.scr == S_SCRUB && g.sc_.np == 5;
-      for (int i = 0; kept && i < 3; i++) { const auto& a = before.poo[i]; const auto& b = g.sc_.poo[i]; if (a.shape != b.shape || a.tough != b.tough || fabsf(a.hp / a.hp0 - b.hp / b.hp0) > 0.01f) kept = false; }
+      bool kept = g.scr == S_SCRUB && g.sc_.np == 4 && g.sc_.box == 3;
+      static const int8_t kWas[4] = {1, 2, -1, 3};   // (who each one was before: the new poop is the box's third)
+      for (int i = 0; kept && i < 4; i++) { if (kWas[i] < 0) continue; const auto& a = before.poo[kWas[i]]; const auto& b = g.sc_.poo[i]; if (a.shape != b.shape || a.tough != b.tough || fabsf(a.hp / a.hp0 - b.hp / b.hp0) > 0.01f) kept = false; }
       check(kept, "a poop done in between joins in; the others keep their wear");
-      check(g.sc_.poo[3].hp == g.sc_.poo[3].hp0, "...and the new one is untouched");
+      check(g.sc_.poo[2].hp == g.sc_.poo[2].hp0, "...and the new one is untouched");
       scrubSolve(g, p); run(g, p, 2.5f);
       check(d.droppings == 0 && d.floorMess == 0 && g.scr == S_MAIN, "scrubbed to the end: all clean");
       d.droppings = 2; tapIcon(g, p, IC_LITTER); run(g, p, 0.1f);
@@ -464,6 +511,57 @@ struct V010 {
         run(h, p2, 0.5f);
       }
     }
+    {   // never out exploring in their sleep hours (a Lil Fella's: 10pm to 8am)
+      SimPlat p4; p4.ms = 5151; Game h(&p4); h.begin(); grown(h, p4, TEEN_END + 60, 37);
+      PetData& e = h.pet.d;
+      auto clockTo = [&](int hr, int mn) { h.turboOffset_ = 0; p4.setClock(hr, mn); h.updateClock(); };
+      auto due = [&](float in) {   // at home, awake and well, with a trip due in this many seconds
+        e.exploring = 0; e.giftOnFloor = 0; e.hunger = e.fun = 80; e.health = 100; e.digestTimer = 1e6f;
+        h.pet.sleeping = false; h.pet.grump = 0; e.exploreTimer = in; h.msgT_ = 0;
+      };
+      check(h.isNight(22, 0) && !h.isNight(21, 59) && h.isNight(7, 59) && !h.isNight(8, 0), "(their bedtime: 10pm to 8am)");
+      clockTo(14, 0); due(0.5f); h.simulate(3, false);
+      check(e.exploring != 0, "in the day, a trip that's due starts");
+      // bedtime comes with them still out (the clock was changed): straight home, and to sleep
+      e.exploreLeft = 200; h.msgT_ = 0; clockTo(22, 5); h.simulate(1, false);
+      const bool homeAtOnce = e.exploring == 0;
+      h.simulate(2, false);
+      check(homeAtOnce && h.pet.sleeping, "bedtime with them still out: they come straight home and go to sleep");
+      // up in the night (grumpy: woken), with a trip due: it waits
+      due(0.5f); h.pet.grump = 1e6f; h.simulate(5, false);
+      check(!h.pet.sleeping && e.exploring == 0 && e.exploreTimer == 0.5f, "up in the night: no trip starts (its timer waits)");
+      h.pet.grump = 0;
+      // too close to bed for a trip to fit (they last up to 4 minutes): it waits
+      clockTo(21, 56); due(0.5f); h.simulate(5, false);
+      check(!h.pet.sleeping && e.exploring == 0 && e.exploreTimer == 0.5f, "4 minutes before bed: no trip starts (it could run into bedtime)");
+      // the latest one can start (9:55:59pm): 40 of them, every one home by itself before 10
+      bool started = true, homeInTime = true; float longest = 0;
+      for (int i = 0; i < 40; i++) {
+        clockTo(21, 55); due(58.5f); h.simulate(59, false);
+        if (!e.exploring) started = false;
+        if (e.exploreLeft > longest) longest = e.exploreLeft;
+        for (int s = 0; s < 400 && e.exploring; s++) h.simulate(1, false);
+        if (e.exploring || h.isNight(h.hour, h.minute) || h.pet.sleeping) homeInTime = false;
+      }
+      char what[120]; snprintf(what, sizeof what, "5 minutes before bed a trip still starts, and is home before bedtime (40 trips, the longest %.0f s)", longest);
+      check(started && homeInTime && longest > 200, what);
+      // the game closed with them out: the trip waits through the day, and at bedtime they're home and asleep
+      // (they used to stay out, and awake, for as long as the game was closed)
+      clockTo(14, 0); due(1e9f); e.exploring = PLACE_FOREST; e.exploreLeft = 100;
+      { SimCtx c; c.night = false; c.away = true; h.pet.tick(60, c); }
+      const bool waits = e.exploring == PLACE_FOREST && e.exploreLeft == 100;
+      { SimCtx c; c.night = true; c.away = true; h.pet.tick(60, c); h.pet.tick(60, c); }
+      check(waits && e.exploring == 0 && h.pet.sleeping, "game closed with them out: at bedtime they are home and asleep");
+      // and the whole way round, through a save: closed over a night with them out, the night is slept like any other
+      // (half an hour up at each end and 10 hours asleep: about 35 off their fullness. Up all night it would be at 0.)
+      Event ev; while (h.pet.pop(ev)) {}
+      due(1e9f); e.exploring = PLACE_CITY; e.exploreLeft = 100; e.nightSleep = 0; e.nightLight = 0; h.setLight(true);
+      clockTo(21, 30); h.saveNow();
+      p4.ms += 11u * 3600u * 1000u;   // closed from 9:30pm to 8:30am
+      Game h2(&p4); h2.begin();
+      snprintf(what, sizeof what, "closed from 9:30pm to 8:30am with them out: they slept the night (fullness 80 -> %.0f)", h2.pet.d.hunger);
+      check(h2.pet.d.exploring == 0 && h2.pet.d.hunger > 40 && h2.pet.d.hunger < 55, what);
+    }
     return fails ? (printf("v010: %d FAILED\n", fails), 1) : (printf("v010: all ok\n"), 0);
   }
 
@@ -499,6 +597,32 @@ struct V010 {
       printf("  started at %02d:00, %s: all 7 lessons learned at %4.1f min; the look picker opened at %4.1f min (their age then: %4.1f min)\n",
              hour, shake ? "nap cut short by a shake" : "nap slept out with the light off", learnedAt / 60.0, picker / 60.0, (double)ageAt / 60.0);
     }
+    return 0;
+  }
+
+  // ---- out exploring: the walk through each place, photographed along the way. ./sim walkshots <dir> [look] ----
+  // (one look: every 6th frame of 40 s in each place; no look: a few moments in each place for every look that explores)
+  static int walkShots(const char* dir, int look) {
+    outDir = dir;
+    SimPlat p; p.ms = 7000; Game g(&p); g.begin(); grown(g, p, TEEN_END + 3600, 37);
+    PetData& d = g.pet.d;
+    static const char* const kPlace[PLACE_COUNT] = {"", "hood", "forest", "city"};
+    auto at = [&](int place, float t) { d.exploring = (uint8_t)place; d.exploreLeft = 1e6f; d.exploreTimer = 1e9f; g.msgT_ = 0; g.clockShowT_ = 0; g.scr = S_MAIN; g.idleSec = 0; g.walkT_ = t; step(g, p); };
+    for (int f = look >= 0 ? look : F_TN_BEAN; f < (look >= 0 ? look + 1 : (int)F_COUNT); f++) {
+      if (!g.debugSetLook((Form)f)) { printf("FAIL walkshots: no path to look %d\n", f); continue; }
+      d.hunger = d.fun = 80; d.health = 100; d.digestTimer = 1e6f; g.setLight(false); g.pet.sleeping = false; p.setClock(14, 0);
+      for (int place = PLACE_HOOD; place < PLACE_COUNT; place++) {
+        char nm[48];
+        if (look >= 0) {
+          at(place, 0);
+          for (int i = 0; i < 30 * 40; i++) { g.idleSec = 0; step(g, p); if (i % 6 == 0) { snprintf(nm, sizeof nm, "walk_%s_%04d", kPlace[place], i); shot(g, nm); } }
+        } else {
+          static const float kT[4] = {2.0f, 9.5f, 17.3f, 26.1f};
+          for (int k = 0; k < 4; k++) { at(place, kT[k] + f * 1.7f); snprintf(nm, sizeof nm, "walk_%02d_%s_%d", f, kPlace[place], k); shot(g, nm); }
+        }
+      }
+    }
+    d.exploring = 0;
     return 0;
   }
 
@@ -542,7 +666,12 @@ struct V010 {
     reset(); p.setClock(23, 0); run(g, p, 2.5f); g.setLight(true); d.hunger = 80; tapIcon(g, p, IC_PLAY); run(g, p, 0.2f); g.setLight(false); step(g, p); shot(g, "zzz_refusal");
     reset(); tapIcon(g, p, IC_LOCK); run(g, p, 0.3f); shot(g, "lock_ask"); tapDot(g, p, 10, 23); run(g, p, 1.0f); shot(g, "lock_shut"); run(g, p, 1.5f); still(); shot(g, "locked");
     g.setLocked(false);
-    reset(); d.exploring = 1; d.exploreLeft = 200; g.say("EXPLORING", 3); run(g, p, 0.3f); shot(g, "exploring");
+    reset(); d.exploring = PLACE_HOOD; d.exploreLeft = 200; g.say("EXPLORING", 3); run(g, p, 0.3f); shot(g, "exploring");
+    {   // the three places they walk through (a moment of each with plenty to see)
+      static const char* const kName[PLACE_COUNT] = {"", "exploring_neighborhood", "exploring_forest", "exploring_city"};
+      static const float kAt[PLACE_COUNT] = {0, 31.6f, 1.5f, 13.3f};
+      for (int place = PLACE_HOOD; place < PLACE_COUNT; place++) { reset(); d.exploring = (uint8_t)place; d.exploreLeft = 200; step(g, p); g.walkT_ = kAt[place]; g.msgT_ = 0; step(g, p); shot(g, kName[place]); }
+    }
     reset(); d.giftOnFloor = GIFT_GEM; g.say("GIFT!"); g.blobX_ = g.blobTx_ = 18; step(g, p); shot(g, "gift");
     // the Meter
     reset(); p.batt = 87; tapIcon(g, p, IC_METER); run(g, p, 0.2f); shot(g, "meter_1");

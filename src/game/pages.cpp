@@ -256,23 +256,24 @@ void Game::leaveSettings() {
 }
 
 void Game::pageSettings(Frame& f) {
-  // (Speed is a developer option: remove it, and A_SPEED, before the final version.)
-  // (So is Stage select: remove it, A_STAGE, stageSelect_ and Game::debugSetLook too.)
-  // three short pages with tall rows, so each one is easy to hit with a finger; the two that wipe things are on their own page
-  enum Act { A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_FRIENDS, A_JOURNAL, A_CLOCK, A_POWER, A_SPEED, A_STAGE, A_NEWBLOB, A_ERASE, A_ABOUT, A_BACK };
-  static const Act page1[] = {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_MORE, A_BACK};
-  static const Act page2[] = {A_FRIENDS, A_JOURNAL, A_CLOCK, A_SPEED, A_MORE, A_BACK};
-  static const Act page3[] = {A_NEWBLOB, A_ERASE, A_POWER, A_STAGE, A_ABOUT, A_BACK};   // (Battery, the power page, and Stage select live here; About is the last row)
+  // (The developer options, Speed, Stage select, Battery and LEVEL UP, are on the About page: see pageAbout.)
+  // three short pages of four tall rows, so each one is easy to hit with a finger; the two that wipe things are on
+  // their own page. Under the rows, on every page, the BACK and MORE buttons sit side by side.
+  enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_ABOUT };
+  static const Act pages[3][SETTINGS_ROWS] = {
+    {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF},
+    {A_FRIENDS, A_JOURNAL, A_CLOCK, A_ABOUT},
+    {A_NEWBLOB, A_ERASE, A_NONE, A_NONE}};
   static const char* const vol[6] = {"0 OFF", "1", "2", "3", "4", "5 MAX"};
-  static const int speeds[3] = {1, 1000, 3000};
   if (setPage_ < 0 || setPage_ > 2) setPage_ = 0;
-  const bool second = setPage_ > 0;
-  const Act* acts = setPage_ == 2 ? page3 : setPage_ == 1 ? page2 : page1;
-  const int n = 6;
+  const Act* acts = pages[setPage_];
+  int n = 0; while (n < SETTINGS_ROWS && acts[n] != A_NONE) n++;
   char title[20]; snprintf(title, sizeof title, "SETTINGS %d/3", setPage_ + 1);
   f.textCenter(W / 2, 8, title, SH_INK);
-  char ver[16]; snprintf(ver, sizeof ver, "v%s", LF_VERSION);
-  f.textCenter(W / 2, SETTINGS_Y0 + 6 * SETTINGS_STEP + 4, ver, SH_MID);
+  if (n < SETTINGS_ROWS) {   // the version, where a page has room for it (it is on the About page too)
+    char ver[16]; snprintf(ver, sizeof ver, "v%s", LF_VERSION);
+    f.textCenter(W / 2, (SETTINGS_Y0 + n * SETTINGS_STEP + SETTINGS_NAV_Y - 7) / 2, ver, SH_MID);
+  }
   for (int i = 0; i < n; i++) {
     const Act a = acts[i];
     char val[12] = "";
@@ -282,17 +283,13 @@ void Game::pageSettings(Frame& f) {
       case A_BRIGHT: lab = "Brightness"; snprintf(val, sizeof val, "%d", sv.brightness); break;
       case A_SCREEN: lab = "Screen"; snprintf(val, sizeof val, "%s", sv.eq[0] == 1 ? "NIGHT" : "LCD"); break;
       case A_AUTOOFF: lab = "Auto off"; snprintf(val, sizeof val, "%s", sv.eq[2] == 1 ? "Never" : sv.eq[2] == 2 ? "15 Sec" : sv.eq[2] == 3 ? "30 Sec" : sv.eq[2] == 4 ? "1 Min" : "5 Sec"); break;
-      case A_MORE: lab = "More"; snprintf(val, sizeof val, ">"); break;
       case A_FRIENDS: lab = "Old friends"; snprintf(val, sizeof val, "%d >", sv.hallCount); break;
       case A_JOURNAL: { int tot = 0; const int got = journalCount(-1, &tot); lab = "Journal"; snprintf(val, sizeof val, "%d/%d >", got, tot); break; }
       case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, plat->clockFromHost() ? "%02d:%02d AUTO" : "%02d:%02d", hour, minute); break;
-      case A_POWER: { lab = "Battery"; const int pc = plat->batteryPercent(); if (pc >= 0) snprintf(val, sizeof val, "%d%%", pc); break; }
-      case A_SPEED: lab = "Speed"; snprintf(val, sizeof val, "x%d", timeScale); break;
-      case A_STAGE: lab = "Stage select"; snprintf(val, sizeof val, ">"); break;
       case A_NEWBLOB: lab = "New blob"; break;
       case A_ERASE: lab = "Erase everything"; break;
-      case A_ABOUT: lab = "About"; break;
-      case A_BACK: lab = "Back"; snprintf(val, sizeof val, "%s", second ? "<" : ""); break;
+      case A_ABOUT: lab = "About"; snprintf(val, sizeof val, ">"); break;
+      case A_NONE: break;
     }
     const int y = SETTINGS_Y0 + i * SETTINGS_STEP;
     const bool press = in.down && in.py >= y && in.py < y + SETTINGS_ROW_H && in.px >= 16 && in.px < W - 16;
@@ -301,7 +298,7 @@ void Game::pageSettings(Frame& f) {
     const int ty = y + (SETTINGS_ROW_H - 7) / 2;
     f.text(24, ty, lab, fg);
     f.text(W - 24 - Frame::textWidth(val), ty, val, press ? SH_BG : SH_MID);
-    if (i < n - 1) f.hline(24, y + SETTINGS_STEP - 1, W - 48, SH_FAINT);
+    if (i < n - 1) f.hline(24, y + SETTINGS_STEP - 2, W - 48, SH_FAINT);
     if (!tapIn(16, y, W - 32, SETTINGS_ROW_H)) continue;
     sound(SND_TAP);
     switch (a) {
@@ -309,7 +306,6 @@ void Game::pageSettings(Frame& f) {
       case A_BRIGHT: sv.brightness = (uint8_t)(sv.brightness % 5 + 1); break;
       case A_SCREEN: sv.eq[0] = sv.eq[0] == 1 ? 0 : 1; break;
       case A_AUTOOFF: { static const uint8_t nxt[5] = {2, 0, 3, 4, 1}; sv.eq[2] = nxt[sv.eq[2] < 5 ? sv.eq[2] : 0]; break; }   // 5 Sec -> 15 -> 30 -> 1 Min -> Never
-      case A_MORE: setPage_++; return;
       case A_FRIENDS: friendsPage_ = 0; setScreen(S_FRIENDS); return;
       case A_JOURNAL: stageSelect_ = false; journalSel_ = -1; setScreen(S_JOURNAL); return;
       case A_CLOCK: {
@@ -318,35 +314,61 @@ void Game::pageSettings(Frame& f) {
         clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
         clockNext_ = S_SETTINGS; setScreen(S_SETUP_CLOCK); return;
       }
-      case A_POWER: setScreen(S_POWER); return;
-      case A_SPEED: { int k = 0; for (int j = 0; j < 3; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 3]; break; }
-      case A_STAGE: stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return;
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
       case A_ERASE: confirm_ = CF_ERASE; setScreen(S_CONFIRM); return;
       case A_ABOUT: setScreen(S_ABOUT); return;
-      case A_BACK:
-        if (second) { setPage_--; return; }   // Back goes to the page before
-        autosave(true); leaveSettings(); return;
+      case A_NONE: break;
     }
     autosave(false);
   }
+  // BACK (the page before; from page 1, out of Settings) and MORE (the next page), side by side under the rows
+  const bool more = setPage_ < 2;
+  if (pageButton(f, SETTINGS_BACK_X, SETTINGS_NAV_Y, more ? SETTINGS_NAV_W : W - 32, SETTINGS_ROW_H, "BACK")) {
+    if (setPage_ > 0) { setPage_--; return; }
+    autosave(true); leaveSettings(); return;
+  }
+  if (more && pageButton(f, SETTINGS_MORE_X, SETTINGS_NAV_Y, SETTINGS_NAV_W, SETTINGS_ROW_H, "MORE")) { setPage_++; return; }
 }
 
 // ---------------------------------------------------------------------------------------------
-// About: who made it (Settings page 3)
+// About: who made it (Settings page 2), and under that the developer options, four buttons in a square.
+// (Developer options: remove them before the final version. Speed: timeScale. Stage select: stageSelect_ and
+// Game::debugSetLook. Battery: the power page, pagePower. LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and
+// devLevelUp_.)
 // ---------------------------------------------------------------------------------------------
 void Game::pageAbout(Frame& f) {
-  f.textCenter(W / 2, 8, "ABOUT", SH_INK);
-  f.textCenter(W / 2, 56, "Made by", SH_MID);
-  f.textCenter(W / 2, 72, "Squishy Pixel Studios", SH_INK);
-  f.textCenter(W / 2, 96, "squishypixelstudios.com", SH_MID);
-  f.textCenter(W / 2, 132, "Lil Fella", SH_FAINT);
-  char ver[16]; snprintf(ver, sizeof ver, "v%s", LF_VERSION);
-  f.textCenter(W / 2, 144, ver, SH_FAINT);
-  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
+  f.textCenter(W / 2, 6, "ABOUT", SH_INK);
+  f.textCenter(W / 2, 20, "Made by", SH_MID);
+  f.textCenter(W / 2, 31, "Squishy Pixel Studios", SH_INK);
+  f.textCenter(W / 2, 42, "squishypixelstudios.com", SH_MID);
+  char b[24]; snprintf(b, sizeof b, "Lil Fella v%s", LF_VERSION);
+  f.textCenter(W / 2, 54, b, SH_FAINT);
+  // ---- developer options ----
+  static const char kDev[] = "DEVELOPER";
+  const int dw = Frame::textWidth(kDev);
+  f.hline(ABOUT_X0, ABOUT_DEV_Y - 9, (W - dw) / 2 - ABOUT_X0 - 4, SH_FAINT);
+  f.hline((W + dw) / 2 + 4, ABOUT_DEV_Y - 9, (W - dw) / 2 - ABOUT_X0 - 4, SH_FAINT);
+  f.textCenter(W / 2, ABOUT_DEV_Y - 12, kDev, SH_FAINT);
+  const int x0 = ABOUT_X0, x1 = ABOUT_X1, y0 = ABOUT_DEV_Y, y1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP;
+  // Speed: time runs faster (x1, x1000, x3000)
+  static const int speeds[3] = {1, 1000, 3000};
+  snprintf(b, sizeof b, "Speed x%d", timeScale);
+  if (pageButton(f, x0, y0, ABOUT_BTN_W, ABOUT_BTN_H, b)) { int k = 0; for (int j = 0; j < 3; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 3]; }
+  // Stage select: the Journal's grid with every look shown; a tap makes the fella that look
+  if (pageButton(f, x1, y0, ABOUT_BTN_W, ABOUT_BTN_H, "Stage select")) { stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return; }
+  // Battery: the level (when there is one to read), and the page of battery-use numbers
+  const int pc = plat->batteryPercent();
+  if (pc >= 0) snprintf(b, sizeof b, "Battery %d%%", pc > 100 ? 100 : pc); else snprintf(b, sizeof b, "Battery");
+  if (pageButton(f, x0, y1, ABOUT_BTN_W, ABOUT_BTN_H, b)) { setScreen(S_POWER); return; }
+  // LEVEL UP: grow up now, from the look they are: home, and the picker opens with what comes next
+  const int next = debugNextLevel();
+  if (pageButton(f, x1, y1, ABOUT_BTN_W, ABOUT_BTN_H, "LEVEL UP", next != 0) && debugLevelUp()) { setFrom_ = S_MAIN; setScreen(S_MAIN); return; }
+  static const char* const kNext[5] = {"", "Level up: Lil Blub", "Level up: Lil Blunkus", "Level up: Lil Fella", "Level up: Big Blorbus"};
+  f.textCenter(W / 2, y1 + ABOUT_BTN_H + 6, next ? kNext[next] : !sv.hasBlob ? "Level up: no fella yet" : locked() ? "Level up: unlock first" : pet.d.age < DROP_AGE ? "Level up: in the dropper" : "Level up: fully grown", SH_FAINT);
+  if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(S_SETTINGS);
 }
 
-// The Battery page (Settings page 3): is the processor really sleeping with the screen off, and how fast is the battery going? (For
+// The Battery page (Settings > About, a developer option): is the processor really sleeping with the screen off, and how fast is the battery going? (For
 // tracking down battery drain on the device: leave it a few hours, then look.) Numbers since the device started.
 void Game::pagePower(Frame& f) {
   f.textCenter(W / 2, 8, "BATTERY", SH_INK);
@@ -385,7 +407,7 @@ void Game::pagePower(Frame& f) {
       } else line(" (rate after 30 min)", SH_MID);
     } else line("Battery: not read", SH_MID);
   }
-  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
+  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_ABOUT);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -488,6 +510,12 @@ void Game::pageJournal(Frame& f) {
   if (pick) snprintf(b, sizeof b, "STAGE SELECT");
   else snprintf(b, sizeof b, "JOURNAL %d/%d", got, tot);
   f.textCenter(W / 2, 6, b, SH_INK);
+  // A tap picks the cell nearest to where the finger rested (in.ax / in.ay, as iconTapped does), not only one it went
+  // down exactly inside: the cells are tiny (about 3 mm on the LCD-1.83) and the first reading is a fingertip's edge,
+  // so a tap a little off, or in the gap between rows, used to do nothing, and one on the bottom row (Big Blorbus)
+  // could slip down to BACK.
+  int bestLook = -1, bestD = 1 << 30;
+  const bool tapped = in.tap;
   int y = 18;
   for (int s = 0; s < 5; s++) {
     const int n = journalLen(s);
@@ -504,21 +532,29 @@ void Game::pageJournal(Frame& f) {
         if (sel) f.roundFrame(cx, y, CW, CH, SH_INK);
         if (pick || seenLook(look)) spriteFit(f, cx + CW / 2, y + CH - 2, lookSprite(look), CW - 3, CH - 3);
         else f.text(cx + (CW - 5) / 2, y + (CH - 7) / 2, "?", SH_FAINT);
-        if (tapIn(cx, y, CW, CH)) {
-          sound(SND_TAP);
-          if (!pick) journalSel_ = look;
-          else if (debugSetLook((Form)look)) { journalSel_ = look; sound(SND_LEVEL); }
-          else sound(SND_NOPE);
+        if (tapped) {   // (distance to the cell's box: 0 inside it)
+          const int ex = in.ax < cx ? cx - in.ax : in.ax >= cx + CW ? in.ax - (cx + CW - 1) : 0;
+          const int ey = in.ay < y ? y - in.ay : in.ay >= y + CH ? in.ay - (y + CH - 1) : 0;
+          // within a cell's width / height of it (a header strip or the gap beside a short row still counts)
+          if (ex <= CW && ey <= CH && ex * ex + ey * ey < bestD) { bestD = ex * ex + ey * ey; bestLook = look; }
         }
       }
       y += CH;
     }
   }
+  // the grid takes the tap only above the name line, so a tap meant for BACK below it stays BACK's
+  if (bestLook >= 0 && in.ay < y + 2) {
+    sound(SND_TAP);
+    if (!pick) journalSel_ = bestLook;
+    else if (debugSetLook((Form)bestLook)) { journalSel_ = bestLook; sound(SND_LEVEL); }
+    else sound(SND_NOPE);
+    in.tap = false;   // (taken: BACK doesn't get it too)
+  }
   // the name of the one tapped (or a "?" for one you haven't raised yet)
   if (pick && !sv.hasBlob) f.textCenter(W / 2, y + 4, "No fella yet", SH_FAINT);
   else if (journalSel_ >= 0) f.textCenter(W / 2, y + 4, pick || seenLook(journalSel_) ? lookName(journalSel_) : "???", SH_INK);
   else f.textCenter(W / 2, y + 4, pick ? "Tap one to become it" : "Tap one to see its name", SH_FAINT);
-  if (pageButton(f, 62, 198, 60, 24, "BACK", true, 10)) setScreen(S_SETTINGS);
+  if (pageButton(f, 62, 198, 60, 24, "BACK", true, 10)) setScreen(pick ? S_ABOUT : S_SETTINGS);   // (Stage select was opened from About)
 }
 
 void Game::pageConfirm(Frame& f) {

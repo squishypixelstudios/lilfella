@@ -1,4 +1,4 @@
-# Lil Fella (v1.1.0)
+# Lil Fella (v1.1.1)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-2.16**, the
 **ESP32-S3-Touch-AMOLED-1.8 (V2)** and the **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -11,6 +11,11 @@ looping tune; tap to start.
 
 ![screens](docs/screens.png)
 
+![a Lil Fella out exploring the forest](docs/exploring-forest.png)
+
+Out exploring (new in v1.1.1): a Lil Fella (Loaf) on a walk through the forest. The LCD goes with them, past trees,
+mushrooms and flowers, and they come back with a treasure.
+
 **Wiki:** [docs/wiki](docs/wiki/Home.md) is the player's guide: getting started, caring, growing up, the mini-games,
 settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effects.md) with pictures and
 [POP](docs/wiki/POP.md), the bubble shooter.
@@ -19,7 +24,7 @@ settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effe
 | | AMOLED-2.16 | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- | --- |
 | PlatformIO environment | `amoled216` (the default) | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.1.0-amoled18-merged.bin` | `lil-fella-v1.1.0-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.0.6-amoled216-merged.bin` | `lil-fella-v1.1.1-amoled18-merged.bin` | `lil-fella-v1.1.1-lcd183-merged.bin` |
 | panel | 480x480 AMOLED | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | 368x448 in the middle, LCD background around it | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST9220 | CST816 (V2) / FT3168 | CST816 |
@@ -87,16 +92,17 @@ the serial monitor open, check these in order:
 | **Lock** (padlock) | asks LOCK? (YES / NO). Locked, your Lil Fella stays exactly as they are: they don't age, don't grow into the next stage and can't die. Everything else carries on (they still get hungry, messy, sick and sleepy, and still call for you). The padlock icon stays lit while locked. Tap it again to UNLOCK? and life goes on from where it stopped |
 | **Attention** (blob + !) | lights up when they need something; tap it to see what. The icons that would fix it light up too (Feed for hungry, Play for bored or upset, Medicine for sick, Clean for a mess, Light for sleepy): the more that's wrong, the more icons are lit. When all is well it lights now and then (every 20-45 minutes) because they have something to say: tap it and the line scrolls across the top of the LCD (silent; gone if not read in 15 minutes) |
 
-- **Tap the fella** to pet them. From Lil Blunkus on they sometimes go **exploring** (a goo trail on the floor) and
-  come back with a found treasure (a flower, shell, pebble, berry or a rare gem): tap it to take it (THANKS!).
+- **Tap the fella** to pet them. From Lil Blunkus on they sometimes go **exploring**: the LCD goes with them on a
+  walk through a neighbourhood, a forest or a city, and they come back with a found treasure (a flower, shell,
+  pebble, berry or a rare gem): tap it to take it (THANKS!).
 - **Games are free.** There is no energy: play as many games as you like, nothing wears them out, and they never
   nap from tiredness. The only daytime nap is a Lil Blob's test nap (the light lesson); see the [wiki](docs/wiki/Status-Effects.md#napping-in-the-day).
 - **Sick?** They get sick when hunger hits empty or the light stays on through their night (plus one starter bug in the
   first 5 minutes, which doesn't count). The body goes speckled and droopy, with an icon by the head for each kind
   (germ, crossed-out bowl, lit bulb) and a number when there's more than one.
 - **The litter box** shows up (bottom right) only while there's poop in it waiting to be cleaned. Tap it to clean it. **Tap an empty spot** to see the time (in the dark too: any tap on the LCD). **Hold the LCD** ~1 s for **Settings**: page 1 sound (each tap is one step quieter), brightness, LCD
-  or night palette, auto off, More; page 2 old friends, journal, clock, debug speed, More; page 3 new blob,
-  **erase everything** (every fella, old friends and settings, back to the first-start clock page) and Battery (the level, and a page of battery-use numbers).
+  or night palette, auto off; page 2 old friends, journal, clock and About, which has the developer options at the bottom (Speed, Stage select, Battery, LEVEL UP); page 3 new blob and
+  **erase everything** (every fella, old friends and settings, back to the first-start clock page). BACK and MORE sit side by side under the rows of every page.
   The **Journal** marks every look you've raised, by stage.
 - **Auto off:** left untouched, the screen turns off after **5 Sec**, **15 Sec**, **30 Sec** (default) or **1 Min**; **Never**
   keeps it on at the set brightness (no dimming). Never during setup, a game or the look picker; a game left untouched
@@ -227,5 +233,7 @@ frame pixels becomes 5x5 panel pixels, blended by area, so each dot of the matri
 lined up with the blocks) and text stays even.
 
 ## Editing the art
-Change the ASCII grids in `art/sprites.py` (`X` dot, `E` eye, `M` mouth, `.` empty), then
+Change the ASCII grids in `art/sprites.py` (`X` dot, `E` eye, `M` mouth, `G` grey, `.` empty), then
 `python3 art/sprites.py --cpp src/game` and rebuild. `python3 art/sprites.py sheet.png` renders a contact sheet.
+The places they walk through when they're out exploring are in the same file: each is put together from small
+pieces (houses, trees, shops) standing along a strip, where `-` is a blank dot that still covers what is behind it.

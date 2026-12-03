@@ -1,6 +1,7 @@
 # Lil Fella sprite source. Transcribed from the graph-paper drawings (one character = one LCD dot).
 #   X = black dot   E = eye (black; hidden/changed when blinking)   M = mouth (black; animates when eating)
 #   G = mid-grey dot (rubber, goo: anything that should read lighter than the outline)
+#   - = blank, but it covers what is behind it (only in the scenery they walk through when they are out exploring)
 #   . = empty
 # Run:  python3 sprites.py            -> contact sheet PNG (for checking against the photos)
 #       python3 sprites.py --cpp DIR  -> DIR/sprites_data.cpp + DIR/sprites.h
@@ -1044,7 +1045,7 @@ XXX
 spr('TRAIL', '''
 .G.
 GGG
-''', 'out exploring: their goo trail')
+''', 'out exploring: the goo trail they leave along the way')
 spr('ARROW_R', '''
 X..
 XX.
@@ -1058,6 +1059,818 @@ XXXX
 XXXX
 .XX.
 ''')
+
+# ---------------------------------------------------------------------------------------------
+# OUT EXPLORING: the three places a fella walks through (a neighbourhood, a forest, a city).
+# Each place is two strips that loop sideways while they walk to the right: the near one (black, all 28 rows of
+# the LCD, the ground included) and behind it a far one (drawn grey and moved slower, so it reads as far away).
+# A strip is put together from the small pieces below (houses, trees, shops...), each standing on a row of it.
+#   - = a blank dot that still covers what is behind it (a wall, a tree top: the far strip doesn't show through)
+# Only the finished strips (and the things that drive past) are sprites; the pieces stay here.
+# ---------------------------------------------------------------------------------------------
+PIECES = {}
+WIDE = set()   # the strips: far too wide for a tile of the contact sheet (they go underneath it, full width)
+
+def piece(name, txt):
+    rows = [r.strip() for r in txt.strip('\n').split('\n')]
+    w = max(len(r) for r in rows)
+    PIECES[name] = [r.ljust(w, '.') for r in rows]
+
+def lcg(seed):   # a tiny fixed random generator: a strip comes out the same on every run, on every Python
+    s = [seed]
+    def r(n):
+        s[0] = (s[0] * 1103515245 + 12345) & 0x7fffffff
+        return (s[0] >> 16) % n
+    return r
+
+def strip(name, w, h, items, src):
+    """items, back to front:  ('row', y, pattern)        a line right across, the pattern repeated
+                              ('hill', x0, x1, top, y)   a grey hill from x0 to x1, top rows high, its foot on row y
+                              (x, piece, y)              a piece with its bottom row on row y (it wraps round the end)"""
+    g = [['.'] * w for _ in range(h)]
+    def put(x, y, ch):
+        if 0 <= y < h: g[y][x % w] = ch
+    for it in items:
+        if it[0] == 'row':
+            _, y, pat = it
+            assert w % len(pat) == 0, (name, pat)
+            for x in range(w):
+                if pat[x % len(pat)] != '.': put(x, y, pat[x % len(pat)])
+        elif it[0] == 'hill':
+            _, x0, x1, top, y = it
+            for x in range(x0, x1 + 1):
+                t = (x - x0) / float(x1 - x0)
+                for k in range(y - int(round(top * 4 * t * (1 - t))), y + 1): put(x, k, 'G')
+        else:
+            x, pn, y = it
+            rows = PIECES[pn]
+            y0 = y - len(rows) + 1
+            for r, row in enumerate(rows):
+                for c, ch in enumerate(row):
+                    if ch != '.': put(x + c, y0 + r, ch)
+    S[name] = ([''.join(r) for r in g], src)
+    WIDE.add(name)
+
+# ---- the neighbourhood ----
+piece('HOUSE_A', '''
+.......X....XX.
+......X-X...XX.
+.....X---X..XX.
+....X-----X.XX.
+...X-------XXX.
+..X----X----X..
+.X-----------X.
+XXXXXXXXXXXXXXX
+.X-----------X.
+.X-XXXX--XXX-X.
+.X-X--X--X-X-X.
+.X-XXXX--X-X-X.
+.X-------X-X-X.
+''')
+piece('HOUSE_B', '''
+...XXXXXXXXXXXXXXXXXX...
+..X------------------X..
+.X--------------------X.
+XXXXXXXXXXXXXXXXXXXXXXXX
+.X--------------------X.
+.X-XXXX--XXX-XXXXXXXX-X.
+.X-X--X--X-X-X------X-X.
+.X-XXXX--X-X-XGGGGGGX-X.
+.X-------X-X-X------X-X.
+.X-------X-X-XGGGGGGX-X.
+''')
+piece('HOUSE_C', '''
+.....X.....
+....X-X....
+...X---X...
+..X-----X..
+.X-------X.
+XXXXXXXXXXX
+.X-------X.
+.X-XX-XX-X.
+.X-XX-XX-X.
+.X-------X.
+.X-------X.
+.X--XXX--X.
+.X--X-X--X.
+.X--X-X--X.
+.X--X-X--X.
+''')
+piece('HOUSE_D', '''
+....XX.............
+....XX.............
+..XXXXXXXXXXXXXXX..
+.X---------------X.
+XXXXXXXXXXXXXXXXXXX
+.X---------------X.
+.X-XXX-XXX--XXXX-X.
+.X-X-X-X-X--X--X-X.
+.X-X-X-XXX--XXXX-X.
+.X-X-X-----------X.
+''')
+piece('TREE_A', '''
+...XXX...
+.XX---XX.
+X-------X
+X--X----X
+X-----X-X
+X-X-----X
+.X-----X.
+..XX-XX..
+...X-X...
+...X-X...
+...X-X...
+...X-X...
+''')
+piece('TREE_B', '''
+..XXX..
+.X---X.
+X-----X
+X--X--X
+X-----X
+X-X---X
+X-----X
+X---X-X
+X-----X
+.X---X.
+..X-X..
+..X-X..
+..X-X..
+..X-X..
+''')
+piece('BUSH', '''
+..XX.XX.
+.X--X--X
+X------X
+''')
+piece('HEDGE', '''
+.XXXXXXXXXX.
+X--X-----X-X
+X-----X----X
+X----------X
+''')
+piece('FENCE', '''
+.X...X...X...X..
+XXXXXXXXXXXXXXXX
+.X...X...X...X..
+.X...X...X...X..
+''')
+piece('MAILBOX', '''
+XXX.
+X-XX
+XXX.
+.X..
+.X..
+.X..
+''')
+piece('LAMP', '''
+.XXX.
+X---X
+X---X
+.XXX.
+..X..
+..X..
+..X..
+..X..
+..X..
+..X..
+..X..
+..X..
+''')
+piece('CAR', '''
+....XXXXXX.....
+...X--X---X....
+.XXX--X---XXXX.
+X-------------X
+X--XX-----XX--X
+XXX--XXXXX--XXX
+...XX.....XX...
+''')
+# far off: little houses and trees on the hills
+piece('F_HOUSE', '''
+..G..
+.GGG.
+GGGGG
+G-GGG
+GGGGG
+''')
+piece('F_HOUSE2', '''
+.GGGGG.
+GGGGGGG
+GG-G-GG
+GGGGGGG
+''')
+piece('F_TREE', '''
+.G.
+GGG
+GGG
+.G.
+.G.
+''')
+piece('F_STEEPLE', '''
+.G....
+.G....
+GGG...
+GGG...
+GGGGGG
+G-GGGG
+GGGGGG
+''')
+
+# ---- the forest ----
+piece('PINE_L', '''
+......X......
+.....X-X.....
+....X---X....
+...X-----X...
+..X-------X..
+...XX---XX...
+...X-----X...
+..X-------X..
+.X---------X.
+..XX-----XX..
+..X-------X..
+.X---------X.
+X-----------X
+.XXXX---XXXX.
+.....X-X.....
+.....X-X.....
+.....X-X.....
+''')
+piece('PINE_S', '''
+....X....
+...X-X...
+..X---X..
+.X-----X.
+..XX-XX..
+..X---X..
+.X-----X.
+X-------X
+.XXX-XXX.
+....X....
+....X....
+''')
+piece('OAK', '''
+.....XXX..XXX....
+...XX---XX---XX..
+..X------------X.
+.X---X----------X
+X--------X-----X.
+X--X-----------X.
+.X-------X---X--X
+.X--------------X
+..XX--X------XXX.
+....XXXX--XXX....
+.......X--X......
+.......X--X......
+.......X--XX.....
+.......X--X......
+.......X--X......
+......X----X.....
+''')
+piece('TALL_TREE', '''
+....XXXXX....
+..XX-----XX..
+.X---------X.
+X---X-------X
+X---------X-X
+X--X--------X
+.X------X--X.
+..XX-----XX..
+....XX-XX....
+.....X-X.....
+.....X-X.....
+.....X-X.X...
+.....X-XX....
+.....X-X.....
+.....X-X.....
+.....X-X.....
+...X.X-X.....
+....XX-X.....
+.....X-X.....
+.....X-X.....
+.....X-X.....
+.....X-X.....
+.....X-X.....
+....X---X....
+''')
+piece('BUSH_F', '''
+...XX.XXX..
+.XX--X---X.
+X---------X
+X---------X
+''')
+piece('FERN', '''
+X..X..X
+.X.X.X.
+..XXX..
+...X...
+''')
+piece('MUSHROOM', '''
+.XXX.
+X-X-X
+XXXXX
+.X-X.
+''')
+piece('SHROOM_S', '''
+.X.
+XXX
+.X.
+''')
+piece('FLOWER', '''
+.X.X.
+X.X.X
+.X.X.
+..X..
+..X..
+''')
+piece('STUMP', '''
+.XXXXX.
+X-XXX-X
+X-----X
+X-----X
+''')
+piece('LOG', '''
+.XXXXXXXXXXX.
+X-X---------X
+X-X---------X
+.XXXXXXXXXXX.
+''')
+piece('ROCK', '''
+..XXX..
+.X---X.
+X-----X
+''')
+piece('GRASS', '''
+X.X.X
+.XXX.
+''')
+piece('GRASS_S', '''
+X.X
+.X.
+''')
+# far off: the trees of the deep forest
+piece('FP_L', '''
+...G...
+...G...
+..GGG..
+..GGG..
+.GGGGG.
+.GGGGG.
+GGGGGGG
+GGGGGGG
+...G...
+...G...
+''')
+piece('FP_M', '''
+..G..
+..G..
+.GGG.
+.GGG.
+GGGGG
+GGGGG
+..G..
+..G..
+''')
+piece('FP_S', '''
+..G..
+.GGG.
+.GGG.
+GGGGG
+..G..
+''')
+
+# ---- the city ----
+piece('SHOP_DELI', '''
+XXXXXXXXXXXXXXXXXXX
+X-----------------X
+X-XX--XXX-X---XXX-X
+X-X-X-X---X----X--X
+X-X-X-XX--X----X--X
+X-X-X-X---X----X--X
+X-XX--XXX-XXX-XXX-X
+X-----------------X
+XXXXXXXXXXXXXXXXXXX
+XGXGXGXGXGXGXGXGXGX
+X-X-X-X-X-X-X-X-X-X
+X-XXXXXXXX--XXXX--X
+X-X------X--X--X--X
+X-X------X--X--X--X
+X-XXXXXXXX--X--X--X
+''')
+piece('SHOP_GOO', '''
+XXXXXXXXXXXXXXX
+X-------------X
+X--XX--X---X--X
+X-X---X-X-X-X-X
+X-X-X-X-X-X-X-X
+X-X-X-X-X-X-X-X
+X--XX--X---X--X
+X-------------X
+XXXXXXXXXXXXXXX
+X-XXXXXX-XXXX-X
+X-X----X-X--X-X
+X-X----X-X--X-X
+X-XXXXXX-X--X-X
+''')
+piece('SHOP_SOAP', '''
+XXXXXXXXXXXXXXXXXXX
+X-----------------X
+X--XX--X---X--XX--X
+X-X---X-X-X-X-X-X-X
+X--X--X-X-XXX-XX--X
+X---X-X-X-X-X-X---X
+X-XX---X--X-X-X---X
+X-----------------X
+XXXXXXXXXXXXXXXXXXX
+X-----------------X
+X--XX---XX---XXX--X
+X-X--X-X--X--X-X--X
+X-X--X-X--X--X-X--X
+X--XX---XX---X-X--X
+''')
+piece('SHOP_SNAX', '''
+XXXXXXXXXXXXXXXXXXX
+X-----------------X
+X--XX-XX---X--X-X-X
+X-X---X-X-X-X-X-X-X
+X--X--X-X-XXX--X--X
+X---X-X-X-X-X-X-X-X
+X-XX--X-X-X-X-X-X-X
+X-----------------X
+XGGXXGGXXGGXXGGXXGX
+X-----------------X
+X-XXXXXXXXXX-XXXX-X
+X-X--------X-X--X-X
+X-X--------X-X--X-X
+''')
+piece('BROWNSTONE', '''
+XXXXXXXXXXXXX
+X-X-X-X-X-X-X
+XXXXXXXXXXXXX
+X-----------X
+X-XXX---XXX-X
+X-X-X---X-X-X
+X-XXX---XXX-X
+XGGGGGGGGGGGX
+X-----G-----X
+X-XXX-G-XXX-X
+X-X-X-G-X-X-X
+X-XXX-G-XXX-X
+XGGGGGGGGGGGX
+X-----G-----X
+X-----------X
+X-XXX---XXX-X
+X-X-X---X-X-X
+X-X-X---XXX-X
+X-X-X-------X
+XXXXXXX-----X
+''')
+piece('TOWER', '''
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+X-G-G-G-G-X
+X---------X
+XXXXXXXXXXX
+X---------X
+X-XXX-XXX-X
+X-X-X-X-X-X
+X-X-X-X-X-X
+''')
+piece('TOWER_B', '''
+......X......
+......X......
+....XXXXX....
+....X---X....
+..XXXXXXXXX..
+..X-------X..
+..X-G-G-G-X..
+XXXXXXXXXXXXX
+X-----------X
+X-G-G-G-G-G-X
+X-----------X
+X-G-G-G-G-G-X
+X-----------X
+X-G-G-G-G-G-X
+X-----------X
+X-G-G-G-G-G-X
+X-----------X
+XXXXXXXXXXXXX
+X-----------X
+X-XXXX-XXXX-X
+X-X--X-X--X-X
+X-X--X-X--X-X
+''')
+piece('APT', '''
+XXXXXXXXXXXXXXXXX
+X---------------X
+X-XXX--XXX--XXX-X
+X-XXX--X-X--XXX-X
+X---------------X
+X-XXX--XXX--XXX-X
+X-X-X--XXX--XXX-X
+X---------------X
+X-XXX--XXX--XXX-X
+X-XXX--XXX--X-X-X
+X---------------X
+XXXXXXXXXXXXXXXXX
+X---------------X
+X-XXX--XXXXX----X
+X-X-X--X---X----X
+X-XXX--X---X----X
+X------X---X----X
+''')
+piece('WATERTOWER', '''
+...X...
+..X-X..
+.XXXXX.
+.X---X.
+.X---X.
+.XXXXX.
+.X...X.
+.X...X.
+''')
+piece('STREET_TREE', '''
+..XXX..
+.X---X.
+X--X--X
+X-----X
+.X-X-X.
+..XXX..
+...X...
+...X...
+...X...
+''')
+piece('BENCH', '''
+XXXXXXXXX
+X.......X
+XXXXXXXXX
+.X.....X.
+''')
+piece('SUBWAY', '''
+.XX........
+X--X.......
+X--X.......
+.XX........
+.X..XXXXXXX
+.X..X.X.X.X
+.X..X.X.X.X
+.XXXXXXXXXX
+''')
+piece('TLIGHT', '''
+XXX
+X-X
+XXX
+X-X
+XXX
+X-X
+XXX
+.X.
+.X.
+.X.
+.X.
+''')
+piece('BIKE', '''
+...XX....XX.
+....X----X..
+....XXXXXX..
+.XX-X--X-XX.
+X--XX-X-X--X
+X--X-X--X--X
+.XX------XX.
+''')
+# far off: the skyline
+piece('FC_SPIRE', '''
+....G....
+....G....
+....G....
+...GGG...
+...GGG...
+..GGGGG..
+..GG-GG..
+..GGGGG..
+.GGGGGGG.
+.G-GGG-G.
+.GGGGGGG.
+.GGG-GGG.
+.GGGGGGG.
+GGGGGGGGG
+GG-GGG-GG
+GGGGGGGGG
+GGGG-GGGG
+GGGGGGGGG
+GG-GGGGGG
+GGGGGG-GG
+GGGGGGGGG
+''')
+piece('FC_SLAB', '''
+GGGGGGG
+GG-GGGG
+GGGGG-G
+GGGGGGG
+G-GGGGG
+GGGG-GG
+GGGGGGG
+GG-GGGG
+GGGGG-G
+GGGGGGG
+GGG-GGG
+GGGGGGG
+GGGGGGG
+''')
+piece('FC_STEP', '''
+...GGG...
+...GGG...
+.GGGGGGG.
+.GG-GGGG.
+GGGGGGGGG
+GGGGGG-GG
+GG-GGGGGG
+GGGGGGGGG
+GGGG-GGGG
+GGGGGGG-G
+G-GGGGGGG
+GGGGG-GGG
+GGGGGGGGG
+GG-GGGGGG
+GGGGGG-GG
+GGGGGGGGG
+''')
+piece('FC_WT', '''
+..G.....
+.GGG....
+.GGG....
+.GGG....
+.G.G....
+GGGGGGGG
+GG-GGGGG
+GGGGG-GG
+GGGGGGGG
+GGG-GGGG
+GGGGGGGG
+''')
+piece('FC_ANT', '''
+..G..
+..G..
+..G..
+.GGG.
+.GGG.
+GGGGG
+GG-GG
+GGGGG
+GGGGG
+G-GGG
+GGGGG
+GGG-G
+GGGGG
+GGGGG
+GG-GG
+GGGGG
+GGGGG
+GGGGG
+''')
+piece('FC_LOW', '''
+GGGGGGGGGGG
+GG-GGGG-GGG
+GGGGGGGGGGG
+GGGG-GGGGGG
+GGGGGGGG-GG
+GGGGGGGGGGG
+GGGGGGGGGGG
+''')
+piece('FC_SLANT', '''
+G......
+GG.....
+GGG....
+GGGG...
+GGGGG..
+GGGGGG.
+GGGGGGG
+GG-GGGG
+GGGGGGG
+GGGG-GG
+GGGGGGG
+G-GGGGG
+GGGGGGG
+GGGG-GG
+GGGGGGG
+''')
+
+# ---- the strips ----
+NEAR_W, FAR_W, STRIP_H = 240, 120, 28
+STREET = 21   # the neighbourhood and the city: things across the street stand on this row, over the far kerb
+
+strip('EX_HOOD_FAR', FAR_W, 12, [
+    (10, 'F_TREE', 7), (15, 'F_HOUSE', 6), (22, 'F_TREE', 5), (30, 'F_HOUSE2', 6), (40, 'F_TREE', 8),
+    (57, 'F_TREE', 4), (62, 'F_STEEPLE', 4), (71, 'F_HOUSE', 4), (78, 'F_TREE', 4), (83, 'F_TREE', 5), (88, 'F_HOUSE2', 7),
+    (104, 'F_TREE', 9), (109, 'F_HOUSE', 8), (116, 'F_TREE', 9),
+    ('hill', 0, 54, 5, 11), ('hill', 44, 104, 8, 11), ('hill', 96, 131, 4, 11),
+], 'exploring, the neighbourhood: far off (a little town on the hills)')
+strip('EX_HOOD', NEAR_W, STRIP_H, [
+    ('row', 22, 'X'), ('row', 25, 'GGGG....'), ('row', 27, 'X'),
+    (3, 'HOUSE_A', STREET), (20, 'TREE_A', STREET), (32, 'CAR', 24), (50, 'MAILBOX', STREET),
+    (57, 'HOUSE_B', STREET), (84, 'TREE_B', STREET), (93, 'HEDGE', STREET), (107, 'LAMP', STREET),
+    (115, 'HOUSE_C', STREET), (128, 'BUSH', STREET), (138, 'TREE_A', STREET),
+    (169, 'TREE_B', STREET), (149, 'FENCE', STREET), (165, 'FENCE', STREET),
+    (184, 'HOUSE_D', STREET), (205, 'MAILBOX', STREET), (211, 'CAR', 24),
+    (227, 'HOUSE_C', STREET), (238, 'LAMP', STREET),
+], 'exploring, the neighbourhood: houses, trees and parked cars across the street')
+
+_r = lcg(11)
+_far = []
+_x = 0
+while _x < FAR_W - 3:   # the back row: the tall ones
+    _far.append((_x, ('FP_L', 'FP_M', 'FP_L', 'FP_L')[_r(4)], 11 - _r(3)))
+    _x += 6 + _r(4)
+_x = 3
+while _x < FAR_W - 3:   # the front row
+    _far.append((_x, ('FP_M', 'FP_S', 'FP_S', 'FP_M')[_r(4)], 13))
+    _x += 5 + _r(5)
+_far.append(('row', 13, 'G'))
+strip('EX_WOODS_FAR', FAR_W, 14, _far, 'exploring, the forest: far off (the deep forest)')
+strip('EX_WOODS', NEAR_W, STRIP_H, [
+    ('row', 27, 'XXXXXXX.XXXXXXXXXX.XXXXX'),
+    (4, 'PINE_L', 26), (20, 'FERN', 26), (28, 'MUSHROOM', 26), (36, 'OAK', 26), (55, 'FLOWER', 26), (61, 'ROCK', 26),
+    (70, 'PINE_S', 26), (78, 'PINE_L', 26), (93, 'BUSH_F', 26), (106, 'GRASS', 26), (112, 'STUMP', 26),
+    (123, 'TALL_TREE', 26), (139, 'FERN', 26), (147, 'FLOWER', 26), (153, 'SHROOM_S', 26), (158, 'PINE_S', 26), (169, 'LOG', 26),
+    (185, 'OAK', 26), (203, 'MUSHROOM', 26), (209, 'GRASS_S', 26), (213, 'PINE_L', 26), (227, 'BUSH_F', 26), (238, 'GRASS_S', 26),
+], 'exploring, the forest: trees, bushes, mushrooms and flowers along the path')
+
+strip('EX_CITY_FAR', FAR_W, 22, [
+    (0, 'FC_SLAB', 21), (8, 'FC_SPIRE', 21), (18, 'FC_LOW', 21), (30, 'FC_STEP', 21), (40, 'FC_WT', 21), (49, 'FC_ANT', 21),
+    (55, 'FC_SLANT', 21), (63, 'FC_LOW', 21), (75, 'FC_SLAB', 21), (83, 'FC_STEP', 21), (93, 'FC_WT', 21), (102, 'FC_SPIRE', 21),
+    (112, 'FC_SLANT', 21),
+], 'exploring, the city: far off (the skyline)')
+strip('EX_CITY', NEAR_W, STRIP_H, [
+    ('row', 22, 'X'), ('row', 24, 'G'), ('row', 27, 'X'),
+    (0, 'SHOP_DELI', STREET), (19, 'BROWNSTONE', STREET), (32, 'TOWER', STREET), (43, 'SHOP_GOO', STREET), (47, 'WATERTOWER', STREET - 13),
+    (58, 'TLIGHT', STREET), (62, 'BIKE', 23), (77, 'STREET_TREE', STREET), (85, 'BENCH', STREET),
+    (95, 'APT', STREET), (112, 'SHOP_SOAP', STREET), (131, 'BROWNSTONE', STREET), (144, 'TOWER_B', STREET), (157, 'SHOP_SNAX', STREET),
+    (177, 'BIKE', 23), (189, 'SUBWAY', STREET),
+    (199, 'APT', STREET), (216, 'TOWER', STREET), (227, 'BROWNSTONE', STREET),
+], 'exploring, the city: shops, walk-ups and towers across the street')
+
+# what drives (or rides) past: they face right
+spr('EX_CAR', '''
+....XXXXXX.....
+...X--X---X....
+.XXX--X---XXXX.
+X-------------X
+X--XX-----XX--X
+XXX--XXXXX--XXX
+...XX.....XX...
+''', 'exploring, the neighbourhood: a car going by')
+spr('EX_VAN', '''
+.XXXXXXXXXXX.....
+X-----------X....
+X-----------XXXX.
+X-----------X--X.
+X-----------X---X
+X-----------XXXXX
+X--XX--------XX-X
+XXX--XXXXXXXX--XX
+...XX........XX..
+''', 'exploring, the neighbourhood: a van going by')
+spr('EX_RIDER', '''
+..XXXXX.....
+.X-----X....
+.X--X-XX....
+.X-----X-XX.
+..XXXXX--X..
+....XXXXXX..
+.XX-X--X-XX.
+X--XX-X-X--X
+X--X-X--X--X
+.XX------XX.
+''', 'exploring, the city: a blob riding by on a bike')
+spr('EX_RIDER2', '''
+..XXXX......
+.XXXXXXX....
+.X----X.....
+.X--X-X.....
+.X----X-XX..
+..XXXX--X...
+....XXXXXX..
+.XX-X--X-XX.
+X--XX-X-X--X
+X--X-X--X--X
+.XX------XX.
+''', 'exploring, the city: another, in a cap')
 
 # ---------------------------------------------------------------------------------------------
 # ICONS (16x16 logical px, LCD "segment" style: faint when off, black when on)
@@ -1228,26 +2041,29 @@ spr('IC_CALL', '''
 
 def render_sheet(path):
     from PIL import Image, ImageDraw
-    names = list(S.keys())
     cell = 6
     pad = 10
     cols = 6
-    tiles = []
-    for n in names:
-        rows, _ = S[n]
-        tiles.append((n, rows))
+    ink = {'X': (34, 37, 31), 'E': (34, 37, 31), 'M': (34, 37, 31), 'G': (112, 116, 106)}
+    def draw(d, ox, oy, name, rows):
+        d.text((ox, oy - 8), name, fill=(60, 60, 60))
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                d.rectangle([ox + x * cell, oy + 4 + y * cell, ox + x * cell + cell - 2, oy + 4 + y * cell + cell - 2], fill=ink.get(ch, (182, 186, 172)))
+    tiles = [(n, S[n][0]) for n in S if n not in WIDE]
+    wide = [(n, S[n][0]) for n in S if n in WIDE]   # the exploring strips: one to a row, underneath
     colw = max(len(r[0]) for _, r in tiles) * cell + pad * 2
     rowh = max(len(r) for _, r in tiles) * cell + pad * 2 + 12
     nrows = (len(tiles) + cols - 1) // cols
-    im = Image.new('RGB', (cols * colw, nrows * rowh), (201, 204, 193))
+    width = max([cols * colw] + [len(r[0]) * cell + pad * 2 for _, r in wide])
+    im = Image.new('RGB', (width, nrows * rowh + sum(len(r) * cell + pad * 2 + 12 for _, r in wide)), (201, 204, 193))
     d = ImageDraw.Draw(im)
     for i, (n, rows) in enumerate(tiles):
-        ox = (i % cols) * colw + pad; oy = (i // cols) * rowh + pad
-        d.text((ox, oy - 8), n, fill=(60, 60, 60))
-        for y, r in enumerate(rows):
-            for x, ch in enumerate(r):
-                c = {'X': (34, 37, 31), 'E': (34, 37, 31), 'M': (34, 37, 31), 'G': (112, 116, 106)}.get(ch, (182, 186, 172))
-                d.rectangle([ox + x * cell, oy + 4 + y * cell, ox + x * cell + cell - 2, oy + 4 + y * cell + cell - 2], fill=c)
+        draw(d, (i % cols) * colw + pad, (i // cols) * rowh + pad, n, rows)
+    oy = nrows * rowh + pad
+    for n, rows in wide:
+        draw(d, pad, oy, n, rows)
+        oy += len(rows) * cell + pad * 2 + 12
     im.save(path)
 
 
@@ -1255,14 +2071,15 @@ def emit_cpp(outdir):
     names = list(S.keys())
     h = ['// Generated by art/sprites.py from the graph-paper drawings. Do not edit by hand.',
          '#pragma once', '#include <stdint.h>', '', 'namespace lf {', '',
-         '// One sprite: w x h dots, 1 byte per dot: 0 empty, 1 black, 2 eye, 3 mouth, 4 mid grey.',
+         '// One sprite: w x h dots, 1 byte per dot: 0 empty, 1 black, 2 eye, 3 mouth, 4 mid grey,',
+         '// 5 blank but covering what is behind it (the scenery they walk through when they are out exploring).',
          'struct Sprite { uint8_t w, h; const uint8_t* px; };', '',
          'enum SpriteId : uint8_t {']
     for n in names: h.append('  SPR_%s,' % n)
     h += ['  SPR_COUNT', '};', '', 'extern const Sprite SPRITES[SPR_COUNT];', '', '}  // namespace lf', '']
     c = ['// Generated by art/sprites.py from the graph-paper drawings. Do not edit by hand.',
          '#include "sprites.h"', '', 'namespace lf {', '']
-    m = {'.': 0, 'X': 1, 'E': 2, 'M': 3, 'G': 4}
+    m = {'.': 0, 'X': 1, 'E': 2, 'M': 3, 'G': 4, '-': 5}
     for n in names:
         rows, src = S[n]
         if src: c.append('// %s' % src)

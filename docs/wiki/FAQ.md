@@ -1,7 +1,7 @@
 # FAQ
 
 **My fella will not eat.**
-They may be out exploring (the screen says OUT), asleep and not hungry enough to wake, or completely full (a full fella refuses food). See [Exploring and Gifts](Exploring-and-Gifts.md) and [Caring for Your Fella](Caring-for-Your-Fella.md).
+They may be out exploring (the screen shows them on a walk, and says EXPLORING), asleep and not hungry enough to wake, or completely full (a full fella refuses food). See [Exploring and Gifts](Exploring-and-Gifts.md) and [Caring for Your Fella](Caring-for-Your-Fella.md).
 
 **I cannot pet my fella.**
 They may be out exploring, or asleep. See [Exploring and Gifts](Exploring-and-Gifts.md).

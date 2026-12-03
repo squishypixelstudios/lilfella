@@ -387,8 +387,11 @@ struct TouchMap {
   void pages() {
     printf("pages\n");
     struct SS { uint8_t vol, br, e0, e2; bool st; int ts; };
-    for (int page = 0; page < 3; page++) {
-      sweep(page == 2 ? "settings page 3" : page ? "settings page 2" : "settings page 1", 92, S_SETTINGS,
+    // Settings: down the left half (the rows, then BACK) and down the right half (the rows, then MORE; page 3 has no
+    // MORE, so BACK takes the whole row)
+    for (int page = 0; page < 3; page++) for (int side = 0; side < 2; side++) {
+      char nm[40]; snprintf(nm, sizeof nm, "settings page %d, %s half", page + 1, side ? "right" : "left");
+      sweep(nm, side ? 131 : 53, S_SETTINGS,
         [&] { g->setPage_ = page; return SS{g->sv.volume, g->sv.brightness, g->sv.eq[0], g->sv.eq[2], g->showTouch, g->timeScale}; },
         [&](const SS& a) {
           return g->scr == S_SETUP_CLOCK ? 5 : g->scr == S_CONFIRM ? (g->confirm_ == CF_ERASE ? 11 : 8) : g->scr == S_MAIN ? 9 : g->scr == S_FRIENDS ? 10 : g->scr == S_JOURNAL ? 12 : g->scr == S_ABOUT ? 13 : g->scr == S_POWER ? 6
@@ -396,7 +399,83 @@ struct TouchMap {
                : g->sv.volume != a.vol ? 0 : g->sv.brightness != a.br ? 1 : g->sv.eq[0] != a.e0 ? 2
                : g->sv.eq[2] != a.e2 ? 3 : g->showTouch != a.st ? 6 : g->timeScale != a.ts ? 7 : -1; },
         [&](const SS& a) { g->sv.volume = a.vol; g->sv.brightness = a.br; g->sv.eq[0] = a.e0; g->sv.eq[2] = a.e2; g->showTouch = a.st; g->timeScale = a.ts; g->setPage_ = page; g->setScreen(S_MAIN); },
-        page == 2 ? 6 : 6, 2);   // (page 3: New blob, Erase, Battery, Stage select, About, Back)
+        page == 2 ? 3 : 5, 2);   // (pages 1 and 2: four rows and a button; page 3: New blob, Erase, BACK)
+    }
+    {   // Settings, every pixel of every page: each row and button answers over exactly its own rectangle, nothing else answers
+      int wrong = 0, dead = 0, stray = 0;
+      const PetData d0 = g->pet.d;   // (the sweep takes hours of their time: they stay as they are, or they'd grow up part-way)
+      for (int page = 0; page < 3; page++) {
+        const int rows = page == 2 ? 2 : SETTINGS_ROWS;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+          g->pet.d = d0; g->pet.sleeping = false; g->an_ = AN_NONE; g->setScreen(S_SETTINGS); g->setPage_ = page; R.fr();
+          const uint8_t v0 = g->sv.volume, b0 = g->sv.brightness, e0 = g->sv.eq[0], e2 = g->sv.eq[2];
+          R.tapXY(x, y);
+          // what answered: 0-3 a row, 4 BACK, 5 MORE, -1 nothing
+          int got = -1;
+          if (g->scr == S_MAIN || g->scr == S_ANIM) got = 4;   // home
+          else if (g->scr == S_SETTINGS && g->setPage_ < page) got = 4;
+          else if (g->scr == S_SETTINGS && g->setPage_ > page) got = 5;
+          else if (g->scr == S_FRIENDS || g->sv.volume != v0 || (g->scr == S_CONFIRM && g->confirm_ == CF_NEWBLOB)) got = 0;
+          else if (g->scr == S_JOURNAL || g->sv.brightness != b0 || (g->scr == S_CONFIRM && g->confirm_ == CF_ERASE)) got = 1;
+          else if (g->scr == S_SETUP_CLOCK || g->sv.eq[0] != e0) got = 2;
+          else if (g->scr == S_ABOUT || g->sv.eq[2] != e2) got = 3;
+          // what should: the row or button whose rectangle the pixel is in
+          int want = -1;
+          for (int i = 0; i < rows; i++) if (x >= 16 && x < W - 16 && y >= SETTINGS_Y0 + i * SETTINGS_STEP && y < SETTINGS_Y0 + i * SETTINGS_STEP + SETTINGS_ROW_H) want = i;
+          if (y >= SETTINGS_NAV_Y && y < SETTINGS_NAV_Y + SETTINGS_ROW_H) {
+            const int bw = page == 2 ? W - 32 : SETTINGS_NAV_W;
+            if (x >= SETTINGS_BACK_X && x < SETTINGS_BACK_X + bw) want = 4;
+            else if (page < 2 && x >= SETTINGS_MORE_X && x < SETTINGS_MORE_X + SETTINGS_NAV_W) want = 5;
+          }
+          if (got != want) { if (want < 0) stray++; else if (got < 0) dead++; else wrong++; }
+          g->sv.volume = v0; g->sv.brightness = b0; g->sv.eq[0] = e0; g->sv.eq[2] = e2; g->setFrom_ = S_MAIN; g->setScreen(S_MAIN);
+        }
+      }
+      g->pet.d = d0; g->pet.sleeping = false; g->an_ = AN_NONE; g->setScreen(S_MAIN);
+      char b2[120]; snprintf(b2, sizeof b2, "settings, every pixel of 3 pages: %d wrong target, %d dead, %d stray", wrong, dead, stray);
+      check(!wrong && !dead && !stray, b2);
+      bool fits = SETTINGS_NAV_Y + SETTINGS_ROW_H <= H && SETTINGS_BACK_X + SETTINGS_NAV_W <= SETTINGS_MORE_X && SETTINGS_MORE_X + SETTINGS_NAV_W <= W - 16 && SETTINGS_ROW_H < SETTINGS_STEP;
+      check(fits, "settings: rows and buttons are on the screen and don't overlap");
+    }
+    {   // About, every pixel: the four developer buttons and BACK (which also takes 10 px around it and all below it)
+      struct Rc { int x, y, w, h; };
+      const int y1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP;
+      const Rc rc[5] = {{ABOUT_X0, ABOUT_DEV_Y, ABOUT_BTN_W, ABOUT_BTN_H}, {ABOUT_X1, ABOUT_DEV_Y, ABOUT_BTN_W, ABOUT_BTN_H},
+                        {ABOUT_X0, y1, ABOUT_BTN_W, ABOUT_BTN_H}, {ABOUT_X1, y1, ABOUT_BTN_W, ABOUT_BTN_H},
+                        {ABOUT_BACK_X - 10, ABOUT_BACK_Y - 10, ABOUT_BACK_W + 20, H - (ABOUT_BACK_Y - 10)}};
+      bool apart = true;
+      for (int i = 0; i < 5; i++) {
+        if (rc[i].x < 0 || rc[i].y < 0 || rc[i].x + rc[i].w > W || rc[i].y + rc[i].h > H) apart = false;
+        for (int j = i + 1; j < 5; j++) if (rc[i].x < rc[j].x + rc[j].w && rc[j].x < rc[i].x + rc[i].w && rc[i].y < rc[j].y + rc[j].h && rc[j].y < rc[i].y + rc[i].h) apart = false;
+      }
+      check(apart, "about: the buttons are on the screen and don't overlap");
+      for (int state = 0; state < 2; state++) {   // 0: a fella that can level up; 1: a locked one (LEVEL UP is off)
+        int wrong = 0, dead = 0, stray = 0, hits[5] = {0};
+        const PetData d0 = g->pet.d; const int ts0 = g->timeScale;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+          g->pet.d = d0; g->pet.d.pad0[1] = (uint8_t)state; g->pet.sleeping = false; g->devLevelUp_ = false; g->timeScale = ts0;
+          g->setScreen(S_ABOUT); R.fr();
+          R.tapXY(x, y);
+          const int got = g->timeScale != ts0 ? 0 : g->scr == S_JOURNAL ? 1 : g->scr == S_POWER ? 2 : g->scr == S_SETTINGS ? 4 : g->scr != S_ABOUT ? 3 : -1;
+          int want = -1;
+          for (int i = 0; i < 5; i++) if (x >= rc[i].x && x < rc[i].x + rc[i].w && y >= rc[i].y && y < rc[i].y + rc[i].h) want = i;
+          if (want == 3 && state) want = -1;
+          if (got >= 0) hits[got]++;
+          if (got != want) { if (want < 0) stray++; else if (got < 0) dead++; else wrong++; }
+          if (got == 3 && !(g->debugNextLevel() == 0 || g->pet.d.age >= BABY_END)) wrong++;   // (LEVEL UP really moved them on)
+        }
+        g->pet.d = d0; g->pet.sleeping = false; g->devLevelUp_ = false; g->timeScale = ts0; g->an_ = AN_NONE; g->setScreen(S_MAIN);
+        char b2[140]; snprintf(b2, sizeof b2, "about (%s), every pixel: %d wrong, %d dead, %d stray; px %d/%d/%d/%d/%d", state ? "locked" : "can level up", wrong, dead, stray, hits[0], hits[1], hits[2], hits[3], hits[4]);
+        check(!wrong && !dead && !stray && hits[0] && hits[1] && hits[2] && (state ? !hits[3] : hits[3] > 0) && hits[4], b2);
+      }
+      // the pages the developer buttons open come back to About, from anywhere on their BACK button
+      int back = 0, rows = 0;
+      for (int s2 = 0; s2 < 2; s2++) for (int y = 196; y < H; y++) {
+        g->stageSelect_ = s2 == 0; g->setScreen(s2 ? S_POWER : S_JOURNAL); R.fr(); R.tapXY(92, y); rows++;
+        if (g->scr == S_ABOUT) back++;
+      }
+      g->stageSelect_ = false; g->setScreen(S_MAIN);
+      char b3[100]; snprintf(b3, sizeof b3, "stage select and battery: BACK returns to About (%d of %d rows)", back, rows); check(back == rows, b3);
     }
     // old friends: 8 entries = 2 pages; Back in the middle, page arrows either side
     for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.hall[i]; memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }

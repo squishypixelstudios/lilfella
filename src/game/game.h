@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.0";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.1";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -26,8 +26,14 @@ constexpr int TOUCH_QUICK_MS = 300;     // a quick tap may drift further (finger
 constexpr int TOUCH_QUICK_SLOP = 40;
 constexpr int TOUCH_REACH = 5;          // dots around a small LCD target that still count as touching it
 constexpr int SETTINGS_Y0 = 20;        // Settings rows: y of the first row
-constexpr int SETTINGS_STEP = 30;      // distance between rows
-constexpr int SETTINGS_ROW_H = 28;     // row height: 56 physical px, about 4.5 mm
+constexpr int SETTINGS_STEP = 40;      // distance between rows
+constexpr int SETTINGS_ROW_H = 37;     // row height: 74 physical px, about 6 mm (a third taller than the 28 it was)
+constexpr int SETTINGS_ROWS = 4;       // rows on a page; under them one more row holds the Back and More buttons, side by side
+constexpr int SETTINGS_NAV_Y = SETTINGS_Y0 + SETTINGS_ROWS * SETTINGS_STEP;   // y of that row (it is SETTINGS_ROW_H tall)
+constexpr int SETTINGS_BACK_X = 16, SETTINGS_MORE_X = 94, SETTINGS_NAV_W = 74;   // Back on the left, More on the right (a page with no More: Back takes the whole row)
+// The About page: the developer buttons, two by two (34 tall: a third taller than the 26 they were), and BACK under them
+constexpr int ABOUT_X0 = 6, ABOUT_X1 = 94, ABOUT_BTN_W = 84, ABOUT_BTN_H = 34, ABOUT_GAP = 4, ABOUT_DEV_Y = 78;
+constexpr int ABOUT_BACK_X = 52, ABOUT_BACK_Y = 180, ABOUT_BACK_W = 80;
 constexpr uint32_t AUTO_OFF_MS[5] = {5000, 0, 15000, 30000, 60000};   // untouched this long: the screen turns off
                                                      // (Settings: Auto off; indexed by sv.eq[2]: 5 Sec, Never, 15 Sec, 30 Sec, 1 Min)
 constexpr int TOUCH_LONG_MS = 1200;     // hold this long on the LCD to open Settings
@@ -153,7 +159,10 @@ class Game {
   bool seenLook(int f) const { return f == F_BABY || (sv.journal >> f & 1u); }   // (Lil Blob: everyone starts as one)
   int journalCount(int stage, int* total) const;   // looks raised in a stage (0 Lil Blob .. 4 Big Blorbus; -1 all), total = how many there are
   void debugAct(int which);   // tests / web page: 0 feed meal, 1 snack, 2 clean, 3 meds, 5 dodge, 6 meter, 7 settings, 8 squeeze the dropper now
-  bool debugSetLook(Form f);  // developer option (Settings page 3, Stage select): become this look now (false: no path to it)
+  bool debugSetLook(Form f);  // developer option (Settings > About, Stage select): become this look now (false: no path to it)
+  int debugNextLevel() const; // developer option (Settings > About, LEVEL UP): the stage whose look picker would open next (1-3, 4 Big Blorbus; 0 none)
+  bool debugLevelUp();        // ... and go there now: the age jumps to that stage's start, so the picker opens on the home screen
+  bool devLevelUp_ = false;   // LEVEL UP was pressed: the picker opens even at night or with the light off (cleared when it opens)
   bool stageSelect_ = false;  // the Journal page is being used as the Stage select list
 
  private:
@@ -404,6 +413,10 @@ private:
   void drawMain(bool interactive);
   void drawBlob(int x, int y, bool flip, int mode, bool alt);
   void drawScene(bool withBlob);
+  // Out exploring: the LCD follows them on their walk (through the neighbourhood, the forest or the city)
+  float walkT_ = 0;           // seconds into the walk being shown (0 at home)
+  void drawWalk();
+  void drawWalkFella(int x, int floorY, bool blink, bool alt, float dist);
   void drawZzz(int cx, int cy, int w, uint8_t shade);
   void drawLitter(int boxPoos, int floorPoos, bool box = false);   // box: draw the box even when it's empty (they're using it)
   int pottyPending_ = 0; float pottyAge_ = 0;   // a trip to the box they made while you weren't looking at the home screen

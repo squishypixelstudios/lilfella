@@ -13,12 +13,14 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install platformio esptool
       - run: pio run -e amoled216 -e amoled18 -e lcd183
+      # (No --flash_mode / --flash_size: the bootloader's header is kept as PlatformIO built it, DIO, and the
+      # bootloader switches to QIO itself. Forcing qio into the header left an AMOLED-1.8 restarting before it ever ran.)
       - name: Merge into one image per board
         run: |
           BA=$(find ~/.platformio/packages -name boot_app0.bin | head -1)
           for E in amoled216 amoled18 lcd183; do
             B=.pio/build/$E
-            python -m esptool --chip esp32s3 merge_bin -o lil-fella-$E-merged.bin --flash_mode qio --flash_size 16MB \
+            python -m esptool --chip esp32s3 merge_bin -o lil-fella-$E-merged.bin \
               0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BA 0x10000 $B/firmware.bin
           done
       - uses: actions/upload-artifact@v4
