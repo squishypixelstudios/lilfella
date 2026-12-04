@@ -469,6 +469,7 @@ private:
 public:
   const char* lifeStageName() const;
   static const char* lookName(int form);   // "Lil Blob", "Mochi", ...
+  static Sound petSound(int form);         // the happy noise a look makes when you pet it
 private:
   int lookSprite(int form) const;          // a look's standing sprite
   void updateBlobWalk();

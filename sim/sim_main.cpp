@@ -1783,7 +1783,13 @@ struct NewTests {
         const double ms = n * 1000.0 / sr, rms = sqrt(e / (n ? n : 1));
         if (nan || pk < 0.15 || pk > 1.6 || rms < 0.03 || fabs(ms - synthMillis((Sound)s)) > 3 || ms > (s >= SND_TITLE1 ? 2600 : 1700)) { bad++; printf("    sound %d at %d Hz: %.0f ms, peak %.2f, rms %.3f%s\n", s, sr, ms, pk, rms, nan ? " NaN" : ""); }
       }
-      check(!bad, "all 48 sounds render cleanly at 16 kHz (device) and 32 kHz (web)"); }
+      check(!bad, "every sound renders cleanly at 16 kHz (device) and 32 kHz (web)"); }
+    // petting: every look has a noise of its own (a pet sound, none shared)
+    { bool own = true;
+      for (int a = F_BABY; a < F_COUNT; a++) { const Sound sa = Game::petSound(a);
+        if (sa != SND_PET && (sa < SND_PET_BLOBBERT || sa > SND_PET_ALIEN_CAT)) own = false;
+        for (int b = a + 1; b < F_COUNT; b++) if (Game::petSound(b) == sa) { own = false; printf("    %s and %s share a pet sound\n", Game::lookName(a), Game::lookName(b)); } }
+      check(own, "every look has its own pet sound"); }
     SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
     PetData& d = g.pet.d; d.digestTimer = 1e6f; d.droppings = 0; d.floorMess = 0; d.giftOnFloor = 0; g.sv.volume = 2;
     auto snap = [&](int* c) { memcpy(c, p.soundCount, sizeof p.soundCount); };
@@ -1813,7 +1819,7 @@ struct NewTests {
     check(got(c, SND_MEDS) == 1 && got(c, SND_SPARKLE) == 1 && got(c, SND_WIN) == 1, "medicine when sick: the dose, the sparkle, better");
     g.setScreen(S_MAIN); run(g, p, 3.0f); g.petCd_ = 0; g.blobX_ = g.blobTx_ = 10; run(g, p, 0.1f);
     snap(c); tapDot(g, p, (int)g.blobX_ + 3, FLOOR_ROW - 2); run(g, p, 0.3f);
-    check(got(c, SND_PET) == 1 && total(c) == 1, "petting them: the purr-squish");
+    check(got(c, Game::petSound(g.form())) == 1 && total(c) == 1, "petting them: their own happy noise");
     run(g, p, 3.0f); g.setScreen(S_MAIN);
     snap(c); tapIcon(g, p, IC_LOCK); run(g, p, 0.3f); tapDot(g, p, 10, 23); run(g, p, 3.0f);
     check(got(c, SND_MENU) == 1 && got(c, SND_LOCK) == 1, "locking: the question, then the padlock clunk");

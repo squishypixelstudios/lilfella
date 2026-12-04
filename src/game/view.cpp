@@ -163,6 +163,37 @@ const char* Game::lookName(int f) {
     default: return "";
   }
 }
+// each look's own noise when you pet it (synth.cpp: what each sounds like); Lil Blob has the first one, the purr-squish
+Sound Game::petSound(int f) {
+  switch (f) {
+    case F_S0: return SND_PET_BLOBBERT;
+    case F_S0B: return SND_PET_MOCHI;
+    case F_S0C: return SND_PET_CHEEKS;
+    case F_TN_BEAN: return SND_PET_BEAN;
+    case F_TN_BUN: return SND_PET_BUN;
+    case F_TN_CURL: return SND_PET_CURLY;
+    case F_S1C: return SND_PET_DAPPER;
+    case F_AD_LOAF: return SND_PET_LOAF;
+    case F_AD_PUDDLE: return SND_PET_PUDDLE;
+    case F_AD_JELLY: return SND_PET_JELLY;
+    case F_TN_SPROUT: return SND_PET_SPROUT;
+    case F_AD_DANGO: return SND_PET_SPIKY;
+    case F_AD_PUFF: return SND_PET_PUFF;
+    case F_TN_SLOSH: return SND_PET_SLOSH;
+    case F_TN_WOBBLES: return SND_PET_WOBBLES;
+    case F_TN_MALLOW: return SND_PET_MALLOW;
+    case F_TN_TOASTY: return SND_PET_TOASTY;
+    case F_AD_MARSHY: return SND_PET_MARSHY;
+    case F_AD_BOOP: return SND_PET_BOOP;
+    case F_AD_FUBZ: return SND_PET_FUBZ;
+    case F_AD_NIMBUS: return SND_PET_NIMBUS;
+    case F_AD_BALLBOI: return SND_PET_BALLBOI;
+    case F_BB_BLOBBERT: return SND_PET_BIG_BLOBBERT;
+    case F_BB_BALLBOI: return SND_PET_BIG_BALLBOI;
+    case F_BB_ALIEN: return SND_PET_ALIEN_CAT;
+    default: return SND_PET;
+  }
+}
 int Game::lookSprite(int f) const { int idle, alt, sl; blobSprite((Form)f, idle, alt, sl); return idle; }   // a look's standing sprite
 
 // Big Ballboi: the ball and, inside it, a hamster that slides around with the ball's motion
@@ -898,7 +929,7 @@ void Game::mainInput() {
     case T_GIFT: pet.takeGift(); pet.petIt(5); sound(SND_COIN); say("THANKS!"); return;   // their treasure, for you
     case T_BOX: doIcon(IC_LITTER); return;   // tap the litter box to clean it
     case T_BLOB:
-      if (petCd_ <= 0) { pet.petIt(4); petCd_ = 2.0f; sound(SND_PET); startAnim(AN_PET, 1.3f); }
+      if (petCd_ <= 0) { pet.petIt(4); petCd_ = 2.0f; sound(petSound(form())); startAnim(AN_PET, 1.3f); }
       return;
   }
   clockShowT_ = 3.0f;   // empty spot: show the time
@@ -1106,6 +1137,34 @@ void Game::drawAbsorb(float t) {
   if (d >= 0.3f && (t - dt - T_PULL) / (T_DONE - T_PULL) < 0.3f) sound(SND_BUBBLE);
 }
 
+// The topmost lit row of a sprite across columns c0..c1 (either way round, so a look drawn flipped is covered too);
+// h if none of those columns has anything in it.
+static int spriteTop(int id, int c0, int c1) {
+  const Sprite& sp = SPRITES[id];
+  int top = sp.h;
+  for (int c = c0; c <= c1; c++)
+    for (int k = 0; k < 2; k++) {
+      const int cc = k ? sp.w - 1 - c : c;
+      if (cc < 0 || cc >= sp.w) continue;
+      for (int r = 0; r < top; r++) if (sp.px[r * sp.w + cc]) { top = r; break; }
+    }
+  return top;
+}
+
+// The petting heart: a full heart with a one-dot blank rim cut round it, so it reads over anything it crosses.
+static void drawPetHeart(Matrix& m, int x, int y) {
+  const Sprite& sp = SPRITES[SPR_HEART];
+  auto on = [&](int c, int r) { return c >= 0 && r >= 0 && c < sp.w && r < sp.h && sp.px[r * sp.w + c]; };
+  for (int r = -1; r <= sp.h; r++)
+    for (int c = -1; c <= sp.w; c++) {
+      if (on(c, r)) continue;
+      bool near = false;
+      for (int dy = -1; dy <= 1 && !near; dy++) for (int dx = -1; dx <= 1; dx++) if (on(c + dx, r + dy)) { near = true; break; }
+      if (near) m.set(x + c, y + r, SH_BG);
+    }
+  m.sprite(x, y, SPR_HEART);
+}
+
 void Game::screenAnim() {
   anT_ += dt;
   const float t = anT_;
@@ -1229,10 +1288,18 @@ void Game::screenAnim() {
       break;
     }
     case AN_PET: {   // eyes closed, a heart floats up
+      // Above their head, clear of it (it used to start four rows down into the head and only cleared it at the
+      // end). A Big Blorbus fills the screen and there is no room above: the heart floats up over the top of them,
+      // in front, its blank rim cutting it out of whatever it crosses.
       const int cx = (int)blobX_;
       drawBlob(cx, cy, faceLeft_, 1, false);
-      const int hy = clampInt(cy - 2 - (int)(t * 4), 0, MH);
-      m_.sprite(clampInt(cx + w / 2 - 3, 0, MW - 7), hy, SPR_HEART_E);
+      const int hw = spriteW(SPR_HEART), hh = spriteH(SPR_HEART), RISE = 3;
+      const int hx = clampInt(cx + w / 2 - hw / 2, 0, MW - hw);
+      const int head = cy + spriteTop(idle, hx - cx - 1, hx - cx + hw);   // (the rim's columns too)
+      const int rise = (int)(t * 2.4f) < RISE ? (int)(t * 2.4f) : RISE;
+      const bool above = head - 1 - hh - RISE >= 1;                      // room for it (and its rim) above the head
+      const int hy = above ? head - 1 - hh - rise : 1 + RISE - rise;   // (a dot clear of the head)
+      drawPetHeart(m_, hx, hy);
       break;
     }
     case AN_SQUEEZE: {

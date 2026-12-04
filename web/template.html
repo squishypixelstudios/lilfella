@@ -203,7 +203,7 @@ const WASM_B64 = "__WASM__";
     const h = +b.dataset.age;
     if (h === 0) X.debug_act(8); else X.set_age_hours(h);
   }));
-  { const names = 'Tap,Coo soft,Coo,Coo loud,Pet,Eat,Gift,Scoop,Blow,Boing,Win,Lose,Sad,Melt,Scratch,Yawn,Poof,Grumble,Key,Menu,Back,Page,Nope,Light on,Light off,Sick,Gulp,Medicine,Heart,Plop,Scrub,Bubble,Splat,Sparkle,Bounce,Stretch,Whoosh,Lock,Unlock,Level up,Title 1,Title 2,Title 3,Title 4,Title 5,Title 6,Title 7,Title 8'.split(','), board = document.getElementById('sndboard');
+  { const names = 'Tap,Coo soft,Coo,Coo loud,Pet,Eat,Gift,Scoop,Blow,Boing,Win,Lose,Sad,Melt,Scratch,Yawn,Poof,Grumble,Key,Menu,Back,Page,Nope,Light on,Light off,Sick,Gulp,Medicine,Heart,Plop,Scrub,Bubble,Splat,Sparkle,Bounce,Stretch,Whoosh,Lock,Unlock,Level up,Yum,Beam,Pet Blobbert,Pet Mochi,Pet Cheeks,Pet Bean,Pet Bun,Pet Curly,Pet Sprout,Pet Slosh,Pet Wobbles,Pet Mallow,Pet Toasty,Pet Dapper,Pet Loaf,Pet Puddle,Pet Jelly,Pet SpikyBoi,Pet Puff,Pet Marshy,Pet Boop,Pet Fubz,Pet Nimbus,Pet Ballboi,Pet Big Blobbert,Pet Big Ballboi,Pet Alien Cat,Title 1,Title 2,Title 3,Title 4,Title 5,Title 6,Title 7,Title 8'.split(','), board = document.getElementById('sndboard');
     names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.addEventListener('click', () => { audioOn(); const was = sound; sound = true; play(i | 3 << 8); sound = was; }); board.appendChild(b); }); }
   document.querySelectorAll('[data-dbg]').forEach(b => b.addEventListener('click', () => X.debug_act(+b.dataset.dbg)));
   document.getElementById('speed').addEventListener('change', e => X.timescale(+e.target.value));

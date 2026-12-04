@@ -77,6 +77,95 @@ T(B_YUM) {{REST, 0, 0, 230, 0, 0}, {DROP, 1050, 1570, 80, 0.30f, 0}, {DROP, 1320
 T(A_BEAM) {{DROP, 600, 1500, 60, 0.40f, 0}, {SINE, 330, 470, 1340, 0.34f, 0.10f}};
 T(B_BEAM) {{REST, 0, 0, 60, 0, 0}, {BUB, 900, 1700, 1340, 0.12f, 16}};
 T(A_SCRATCH) {{SQSH, 800, 500, 70, 0.45f, 1}};
+// ---- petting: each look's own happy noise (Lil Blob has A_PET / B_PET above; Game::petSound picks) ----
+// Lil Blub (high)
+// Blobbert: an "ah... ah... ahhh~" that nearly turns into his sneeze, then melts into a wobbly, happy sigh
+T(A_PET_BLOBBERT) {{COO, 720, 790, 90, 0.42f, 0.02f}, {REST, 0, 0, 50, 0, 0}, {COO, 820, 900, 90, 0.45f, 0.02f}, {REST, 0, 0, 60, 0, 0},
+                   {COO, 940, 1180, 140, 0.55f, 0.03f}, {COO, 1180, 760, 380, 0.55f, 0.09f}};
+T(B_PET_BLOBBERT) {{REST, 0, 0, 290, 0, 0}, {DROP, 600, 1000, 70, 0.22f, 0}, {REST, 0, 0, 130, 0, 0}, {BUB, 900, 1400, 260, 0.13f, 20}};
+// Mochi: a squishy little "mmp!" and a soft, stretchy coo that pulls up like rice dough, then settles
+T(A_PET_MOCHI) {{SQSH, 700, 1100, 90, 0.55f, 1}, {COO, 760, 1120, 300, 0.48f, 0.02f}, {COO, 1120, 980, 220, 0.42f, 0.03f}};
+T(B_PET_MOCHI) {{REST, 0, 0, 80, 0, 0}, {DROP, 520, 760, 70, 0.25f, 0}, {REST, 0, 0, 300, 0, 0}, {SQSH, 900, 1300, 160, 0.30f, 1}};
+// Cheeks: a quick chipmunk chitter, "chk-chk-chk-chk!", then a happy "pfff" of air out of his full cheeks
+T(A_PET_CHEEKS) {{DROP, 900, 1150, 45, 0.60f, 0}, {REST, 0, 0, 20, 0, 0}, {DROP, 950, 1200, 45, 0.60f, 0}, {REST, 0, 0, 20, 0, 0},
+                 {DROP, 1000, 1250, 45, 0.60f, 0}, {REST, 0, 0, 20, 0, 0}, {DROP, 1050, 1350, 60, 0.62f, 0}, {REST, 0, 0, 40, 0, 0},
+                 {PUFF, 0.6f, 0.15f, 200, 0.55f, 0}};
+T(B_PET_CHEEKS) {{SQSH, 1500, 1800, 260, 0.22f, 4}, {REST, 0, 0, 30, 0, 0}, {COO, 1000, 820, 200, 0.30f, 0.03f}};
+// Lil Blunkus (mid-high)
+// Bean: hop, hop, HOP! three bouncy bloops climbing up, with the bean rattling about inside him
+T(A_PET_BEAN) {{DROP, 420, 600, 90, 0.55f, 0}, {REST, 0, 0, 30, 0, 0}, {DROP, 500, 700, 90, 0.55f, 0}, {REST, 0, 0, 30, 0, 0},
+               {DROP, 580, 880, 200, 0.60f, 0}};
+T(B_PET_BEAN) {{SQSH, 1200, 1600, 440, 0.25f, 9}};
+// Bun: a warm puff of steam, then a soft pillowy "mmm~" that sinks in like a squeezed bao and puffs back up
+T(A_PET_BUN) {{PUFF, 0.25f, 0.45f, 130, 0.35f, 0}, {COO, 600, 490, 240, 0.52f, 0.015f}, {COO, 490, 640, 320, 0.52f, 0.02f}};
+T(B_PET_BUN) {{REST, 0, 0, 130, 0, 0}, {SQSH, 500, 300, 240, 0.30f, 1}, {REST, 0, 0, 120, 0, 0}, {PUFF, 0.4f, 0.1f, 200, 0.22f, 0}};
+// Curly: a little teapot simmer, then a happy kettle whistle that wobbles as it peaks
+T(A_PET_CURLY) {{BUB, 450, 750, 220, 0.30f, 24}, {SINE, 640, 860, 200, 0.38f, 0.01f}, {SINE, 860, 820, 260, 0.38f, 0.035f}};
+T(B_PET_CURLY) {{REST, 0, 0, 200, 0, 0}, {PUFF, 0.35f, 0.75f, 300, 0.25f, 0}, {PUFF, 0.75f, 0.3f, 180, 0.18f, 0}};
+// Sprout: a long "sproing" of a coo growing up and up, then a little bloom that pops into petals
+T(A_PET_SPROUT) {{COO, 430, 860, 380, 0.52f, 0.015f}, {DROP, 760, 1150, 120, 0.42f, 0}};
+T(B_PET_SPROUT) {{SQSH, 400, 900, 380, 0.18f, 2}, {REST, 0, 0, 40, 0, 0}, {BUB, 1200, 1800, 220, 0.13f, 30}};
+// Slosh: a happy slosh from side to side, "blup-blup-blop", like a jar of water being rocked
+T(A_PET_SLOSH) {{SQSH, 450, 800, 520, 0.58f, 3}};
+T(B_PET_SLOSH) {{DROP, 440, 620, 90, 0.40f, 0}, {REST, 0, 0, 80, 0, 0}, {DROP, 520, 700, 90, 0.40f, 0}, {REST, 0, 0, 80, 0, 0},
+                {DROP, 600, 860, 180, 0.42f, 0}};
+// Wobbles: a slinky "wibble-wobble", a big wobbly coo that boings down and back up
+T(A_PET_WOBBLES) {{COO, 760, 540, 260, 0.50f, 0.13f}, {COO, 540, 820, 340, 0.50f, 0.13f}};
+T(B_PET_WOBBLES) {{DROP, 300, 700, 120, 0.22f, 0}, {REST, 0, 0, 300, 0, 0}, {DROP, 450, 1000, 140, 0.18f, 0}};
+// Mallow: a gooey squish and a soft, melty sigh, with two drips of chocolate at the end
+T(A_PET_MALLOW) {{SQSH, 500, 850, 140, 0.50f, 1}, {SINE, 820, 560, 500, 0.40f, 0.025f}};
+T(B_PET_MALLOW) {{REST, 0, 0, 120, 0, 0}, {COO, 640, 800, 140, 0.25f, 0.02f}, {REST, 0, 0, 260, 0, 0}, {DROP, 760, 430, 100, 0.30f, 0},
+                 {REST, 0, 0, 20, 0, 0}, {DROP, 640, 360, 120, 0.28f, 0}};
+// Toasty: "tick-tick-tick... POP!" like a toaster, then a warm, pleased "hm!"
+T(A_PET_TOASTY) {{SQSH, 2200, 2400, 30, 0.40f, 0}, {REST, 0, 0, 60, 0, 0}, {SQSH, 2200, 2400, 30, 0.40f, 0}, {REST, 0, 0, 60, 0, 0},
+                 {SQSH, 2200, 2400, 30, 0.40f, 0}, {REST, 0, 0, 50, 0, 0}, {DROP, 420, 1000, 110, 0.60f, 0}, {REST, 0, 0, 30, 0, 0},
+                 {COO, 640, 820, 200, 0.50f, 0.02f}};
+T(B_PET_TOASTY) {{REST, 0, 0, 260, 0, 0}, {SQSH, 1400, 700, 90, 0.30f, 1}};
+// Lil Fella (mid)
+// Dapper: a gentleman's pleased "hm-hm-HUZZAH!": three steady stepped coos up a major chord, then a little glass clink
+T(A_PET_DAPPER) {{COO, 330, 330, 110, 0.48f, 0.01f}, {REST, 0, 0, 25, 0, 0}, {COO, 415, 415, 110, 0.48f, 0.01f}, {REST, 0, 0, 25, 0, 0}, {COO, 494, 523, 330, 0.50f, 0.025f}};
+T(B_PET_DAPPER) {{DROP, 220, 330, 90, 0.22f, 0}, {REST, 0, 0, 380, 0, 0}, {DROP, 1760, 1980, 130, 0.14f, 0}};
+// Loaf: a warm, doughy "mmmrrp" that slowly swells up like rising bread, then settles with a cosy sigh
+T(A_PET_LOAF) {{COO, 230, 400, 380, 0.52f, 0.02f}, {COO, 400, 300, 280, 0.48f, 0.04f}, {PUFF, 0.25f, 0.08f, 220, 0.30f, 0}};
+T(B_PET_LOAF) {{SQSH, 240, 380, 300, 0.30f, 1}};
+// Puddle: a happy sloshy glug-glug-glug, three wet bloops running downhill into a gurgle and a bubbly coo
+T(A_PET_PUDDLE) {{DROP, 560, 360, 90, 0.42f, 0}, {DROP, 500, 320, 90, 0.42f, 0}, {DROP, 440, 280, 110, 0.42f, 0}, {COO, 300, 460, 300, 0.45f, 0.04f}};
+T(B_PET_PUDDLE) {{SQSH, 700, 300, 160, 0.30f, 2}, {REST, 0, 0, 120, 0, 0}, {BUB, 260, 520, 310, 0.22f, 22}};
+// Jelly: a wibbly-wobbly "wib-bleee": a coo that shakes like jelly on a plate, then a tiny bubble burp
+T(A_PET_JELLY) {{COO, 360, 560, 420, 0.48f, 0.11f}, {COO, 560, 420, 200, 0.42f, 0.14f}};
+T(B_PET_JELLY) {{SQSH, 400, 800, 120, 0.22f, 3}, {REST, 0, 0, 480, 0, 0}, {DROP, 300, 520, 80, 0.30f, 0}};
+// SpikyBoi: his head on its spring: a "sproing" up and a long doy-oy-oyng wobble that slowly settles
+T(A_PET_SPIKY) {{DROP, 240, 600, 110, 0.48f, 0}, {SINE, 540, 470, 180, 0.42f, 0.22f}, {SINE, 470, 440, 200, 0.30f, 0.14f}, {SINE, 440, 430, 220, 0.18f, 0.07f}};
+T(B_PET_SPIKY) {{SQSH, 500, 1000, 100, 0.25f, 1}, {REST, 0, 0, 500, 0, 0}, {DROP, 330, 440, 90, 0.22f, 0}};
+// Puff: a big happy breath in (he puffs up), a round "pooh" coo, then a little balloon-squeak of air leaking out
+T(A_PET_PUFF) {{PUFF, 0.10f, 0.55f, 200, 0.42f, 0}, {COO, 280, 440, 260, 0.50f, 0.02f}, {SINE, 620, 540, 220, 0.20f, 0.05f}};
+T(B_PET_PUFF) {{REST, 0, 0, 200, 0, 0}, {DROP, 200, 300, 120, 0.25f, 0}, {REST, 0, 0, 140, 0, 0}, {PUFF, 0.45f, 0.20f, 220, 0.22f, 0}};
+// Marshy: squeezed like a marshmallow: two soft pillowy squishes and a muffled, melty "mmmm"
+T(A_PET_MARSHY) {{SQSH, 300, 520, 130, 0.55f, 1}, {REST, 0, 0, 30, 0, 0}, {SQSH, 340, 580, 130, 0.55f, 1}, {COO, 340, 400, 200, 0.40f, 0.02f}, {COO, 400, 320, 260, 0.36f, 0.03f}};
+T(B_PET_MARSHY) {{DROP, 260, 200, 120, 0.30f, 0}, {REST, 0, 0, 40, 0, 0}, {DROP, 280, 210, 120, 0.30f, 0}};
+// Boop: a little potion flask: the cork goes "pop!", a fizzy giggle bubbles up, and a bright "boop!"
+T(A_PET_BOOP) {{DROP, 360, 900, 60, 0.50f, 0}, {REST, 0, 0, 40, 0, 0}, {BUB, 380, 700, 300, 0.30f, 28}, {COO, 520, 640, 160, 0.45f, 0.02f}};
+T(B_PET_BOOP) {{SQSH, 1400, 900, 50, 0.32f, 1}, {REST, 0, 0, 350, 0, 0}, {DROP, 300, 520, 70, 0.28f, 0}};
+// Fubz: a fuzzy little chirrup, a fast purring trill of tiny coos over a soft furry hush
+T(A_PET_FUBZ) {{COO, 400, 480, 50, 0.45f, 0}, {COO, 420, 500, 50, 0.45f, 0}, {COO, 440, 540, 50, 0.45f, 0}, {COO, 460, 580, 50, 0.45f, 0}, {COO, 480, 620, 50, 0.45f, 0},
+               {REST, 0, 0, 40, 0, 0}, {COO, 560, 420, 240, 0.42f, 0.05f}};
+T(B_PET_FUBZ) {{PUFF, 0.18f, 0.30f, 280, 0.30f, 0}, {REST, 0, 0, 40, 0, 0}, {PUFF, 0.20f, 0.10f, 240, 0.18f, 0}};
+// Nimbus: a cloud in a hurry: a breezy whoosh by, a quick "wheee-hm!" and a pitter-patter of raindrops
+T(A_PET_NIMBUS) {{SINE, 260, 660, 170, 0.42f, 0.02f}, {COO, 640, 480, 180, 0.42f, 0.03f}, {DROP, 820, 620, 60, 0.26f, 0}, {DROP, 700, 540, 60, 0.24f, 0}, {DROP, 900, 680, 60, 0.22f, 0}, {DROP, 760, 580, 70, 0.20f, 0}};
+T(B_PET_NIMBUS) {{PUFF, 0.15f, 0.70f, 170, 0.40f, 0}, {PUFF, 0.70f, 0.30f, 180, 0.22f, 0}};
+// Ballboi: rolling in his hamster ball: a rumbly roll, then two happy squeaky "wheek wheek!"s
+T(A_PET_BALLBOI) {{SQSH, 260, 360, 300, 0.50f, 6}, {COO, 480, 680, 110, 0.48f, 0}, {REST, 0, 0, 50, 0, 0}, {COO, 500, 700, 150, 0.48f, 0.02f}};
+T(B_PET_BALLBOI) {{PURR, 140, 140, 320, 0.30f, 0}};
+// Big Blorbus (low, with weight)
+// Big Blobbert: a heavy wet squish as you press in, then a deep, jelly-wobbly "blooorb" while he jiggles back
+T(A_PET_BIG_BLOBBERT) {{SQSH, 160, 280, 120, 0.60f, 1}, {COO, 105, 200, 160, 0.60f, 0.04f}, {COO, 200, 115, 340, 0.60f, 0.10f}};
+T(B_PET_BIG_BLOBBERT) {{DROP, 85, 140, 120, 0.50f, 0}, {REST, 0, 0, 190, 0, 0}, {DROP, 130, 175, 90, 0.30f, 0}, {DROP, 120, 160, 90, 0.25f, 0}, {DROP, 110, 145, 110, 0.20f, 0}};
+// Big Ballboi: the ball rocks with a hollow "bomp", rolls a little, and inside it a tiny hamster "wheee!" echoes
+T(A_PET_BIG_BALLBOI) {{DROP, 95, 150, 170, 0.65f, 0}, {SQSH, 230, 170, 300, 0.40f, 5}, {DROP, 130, 85, 230, 0.60f, 0}};
+T(B_PET_BIG_BALLBOI) {{REST, 0, 0, 110, 0, 0}, {COO, 1000, 1500, 170, 0.22f, 0.03f}, {REST, 0, 0, 70, 0, 0}, {COO, 1000, 1500, 150, 0.10f, 0.03f}, {REST, 0, 0, 50, 0, 0}, {COO, 1000, 1450, 130, 0.05f, 0.03f}};
+// Alien Cat: a "mrrp?" chirrup and a happy "meeow" with a ghostly voice a fifth above it, then a little purr
+T(A_PET_ALIEN_CAT) {{COO, 180, 320, 110, 0.45f, 0.02f}, {COO, 320, 270, 60, 0.45f, 0.02f}, {REST, 0, 0, 40, 0, 0}, {COO, 250, 390, 150, 0.50f, 0.03f}, {COO, 390, 230, 300, 0.50f, 0.07f}, {PURR, 78, 78, 260, 0.40f, 0}};
+T(B_PET_ALIEN_CAT) {{REST, 0, 0, 210, 0, 0}, {SINE, 375, 585, 150, 0.16f, 0.02f}, {SINE, 585, 345, 300, 0.16f, 0.05f}};
 // ---- springy things ----
 T(A_BOING) {{DROP, 240, 720, 130, 0.60f, 0}};
 T(B_BOING) {{SQSH, 400, 900, 90, 0.25f, 1}};
@@ -144,7 +233,7 @@ struct SoundDef { const SynthNote* a; uint8_t na; const SynthNote* b; uint8_t nb
 #define ONE(a) {a, (uint8_t)(sizeof(a) / sizeof(a[0])), nullptr, 0}
 #define TWO(a, b) {a, (uint8_t)(sizeof(a) / sizeof(a[0])), b, (uint8_t)(sizeof(b) / sizeof(b[0]))}
 // (same order as enum Sound in platform.h)
-static const SoundDef kSounds[SND_COUNT] = {
+static const SoundDef kSounds[] = {
   ONE(A_TAP), TWO(A_COO_SOFT, B_COO_SOFT), TWO(A_COO, B_COO), TWO(A_COO_LOUD, B_COO_LOUD), TWO(A_PET, B_PET), ONE(A_EAT), ONE(A_COIN),
   ONE(A_SCOOP), TWO(A_BLOW, B_BLOW), TWO(A_BOING, B_BOING), TWO(A_WIN, B_WIN), TWO(A_LOSE, B_LOSE), ONE(A_SAD), TWO(A_MELT, B_MELT),
   ONE(A_SCRATCH), TWO(A_YAWN, B_YAWN), TWO(A_POOF, B_POOF), TWO(A_GRUMBLE, B_GRUMBLE),
@@ -152,8 +241,14 @@ static const SoundDef kSounds[SND_COUNT] = {
   TWO(A_SICK, B_SICK), TWO(A_GULP, B_GULP), TWO(A_MEDS, B_MEDS), ONE(A_HEART), TWO(A_PLOP, B_PLOP), ONE(A_SCRUB),
   TWO(A_BUBBLE, B_BUBBLE), TWO(A_SPLAT, B_SPLAT), TWO(A_SPARKLE, B_SPARKLE), TWO(A_BOUNCE, B_BOUNCE), ONE(A_STRETCH),
   TWO(A_WHOOSH, B_WHOOSH), TWO(A_LOCK, B_LOCK), TWO(A_UNLOCK, B_UNLOCK), TWO(A_LEVEL, B_LEVEL), TWO(A_YUM, B_YUM), TWO(A_BEAM, B_BEAM),
+  TWO(A_PET_BLOBBERT, B_PET_BLOBBERT), TWO(A_PET_MOCHI, B_PET_MOCHI), TWO(A_PET_CHEEKS, B_PET_CHEEKS),
+  TWO(A_PET_BEAN, B_PET_BEAN), TWO(A_PET_BUN, B_PET_BUN), TWO(A_PET_CURLY, B_PET_CURLY), TWO(A_PET_SPROUT, B_PET_SPROUT), TWO(A_PET_SLOSH, B_PET_SLOSH), TWO(A_PET_WOBBLES, B_PET_WOBBLES), TWO(A_PET_MALLOW, B_PET_MALLOW), TWO(A_PET_TOASTY, B_PET_TOASTY),
+  TWO(A_PET_DAPPER, B_PET_DAPPER), TWO(A_PET_LOAF, B_PET_LOAF), TWO(A_PET_PUDDLE, B_PET_PUDDLE), TWO(A_PET_JELLY, B_PET_JELLY), TWO(A_PET_SPIKY, B_PET_SPIKY), TWO(A_PET_PUFF, B_PET_PUFF),
+  TWO(A_PET_MARSHY, B_PET_MARSHY), TWO(A_PET_BOOP, B_PET_BOOP), TWO(A_PET_FUBZ, B_PET_FUBZ), TWO(A_PET_NIMBUS, B_PET_NIMBUS), TWO(A_PET_BALLBOI, B_PET_BALLBOI),
+  TWO(A_PET_BIG_BLOBBERT, B_PET_BIG_BLOBBERT), TWO(A_PET_BIG_BALLBOI, B_PET_BIG_BALLBOI), TWO(A_PET_ALIEN_CAT, B_PET_ALIEN_CAT),
   TWO(A_TITLE1, B_TITLE1), TWO(A_TITLE2, B_TITLE2), TWO(A_TITLE3, B_TITLE3), TWO(A_TITLE4, B_TITLE4),
   TWO(A_TITLE5, B_TITLE5), TWO(A_TITLE6, B_TITLE6), TWO(A_TITLE7, B_TITLE7), TWO(A_TITLE8, B_TITLE8)};
+static_assert(sizeof kSounds / sizeof kSounds[0] == SND_COUNT, "one sound definition per enum Sound entry, in its order");
 
 static constexpr float REF_SR = 16000.0f;   // the sample rate the filter coefficients below were tuned at (scaled to the real rate)
 
