@@ -506,22 +506,23 @@ void paper(D x, D y, D t) {   // a newspaper held open: two pages side by side, 
   }
 }
 void dapper(D t) {
-  // sits, reads, goes; hops down beside the box, pulls the flush (a little lever on its wall) and everything in the
-  // box swirls away; then walks to the sink and washes his hands
+  // sits, reads, goes; hops down right beside the box, pulls the flush (a little lever on its wall) and everything
+  // in the box swirls away; then hops over to the sink and washes his hands
   const D tSit = 1.7, tGo = dpPoop(0), tOff = dpPoop(NP - 1) + 0.6, tBeside = tOff + 0.5, tPull = tBeside + 0.1,
-          tSwirl = tPull + 0.25, tGone = tSwirl + 0.95, tSink = tGone + 0.3, tWash = tSink + 0.2, tDone = tWash + 1.8;
+          tSwirl = tPull + 0.25, tGone = tSwirl + 0.95, tSink = tGone + 0.45, tWash = tSink + 0.2, tDone = tWash + 1.8;
   cue(tSit, SND_BOUNCE); cue(DP_READ, SND_PAGE); for (int k = 0; k < NP; k++) { cue(dpFlip(k), SND_PAGE); cue(dpPoop(k), SND_PLOP); } cue(tOff, SND_BOUNCE);
-  cue(tPull, SND_KEY); cue(tSwirl, SND_WHOOSH); cue(tSwirl + 0.35, SND_BUBBLE); cue(tGone - 0.1, SND_BUBBLE);
+  cue(tPull, SND_KEY); cue(tSwirl, SND_WHOOSH); cue(tSwirl + 0.35, SND_BUBBLE); cue(tGone - 0.1, SND_BUBBLE); cue(tSink, SND_BOUNCE);
   cue(tWash, SND_BUBBLE); cue(tWash + 0.8, SND_BUBBLE); cue(tDone - 0.2, SND_SPARKLE);
-  constexpr D xBeside = 11;   // standing just left of the box, his paw at the lever (and in front of the sink)
+  // standing hard by the box, his paw on the lever (any nearer and his body would cover it); the sink is a hop away
+  constexpr D xBeside = 14, xSink = 10;
   D x = X0, y = FL - 15;
   if (t < 1.3) { x = jr(lerp(X0, 21, pr(t, 0, 1.3))); y -= stepBob(t); }
   else if (t < tSit) { const D k = ez(pr(t, 1.3, tSit)); x = jr(lerp(21, 24, k)); y = jr(lerp(FL - 15, FL - 19, k) - sin(k * PI) * 4); }
   else if (t < tOff) { x = 24; y = FL - 19; }
   else if (t < tBeside) { const D k = ez(pr(t, tOff, tBeside)); x = jr(lerp(24, xBeside, k)); y = jr(lerp(FL - 19, FL - 15, k) - sin(k * PI) * 4); }
   else if (t < tGone) { x = xBeside; }
-  else if (t < tSink) { x = jr(lerp(xBeside, 11, pr(t, tGone, tSink))); y = FL - 15 - stepBob(t); }
-  else { x = 11; }
+  else if (t < tSink) { const D k = ez(pr(t, tGone, tSink)); x = jr(lerp(xBeside, xSink, k)); y = jr(FL - 15 - sin(k * PI) * 3); }
+  else { x = xSink; }
   const bool sinkOn = t >= tGone;
   int landed = 0;
   for (int k = 0; k < NP; k++) landed += t < tSwirl ? fall(k, t, dpPoop(k), 33, FL - 4, 0.15) : 0;
@@ -543,19 +544,25 @@ void dapper(D t) {
   // the lever on the box's left wall: up, then down while he pulls it
   const bool pulled = t >= tPull && t < tSwirl + 0.3;
   if (t >= tOff) { set(BX - 1, FL - 4, 3); if (pulled) { set(BX - 2, FL - 3, 3); } else { set(BX - 2, FL - 5, 3); } }
-  if (sinkOn) sink(1, t, t >= tWash && t < tDone);
+  if (sinkOn) sink(xSink - 10, t, t >= tWash && t < tDone);
   open();
-  // (never turned round: his tail is on his right, so walking left to the sink and washing there it stays behind him)
+  // (never turned round: his tail is on his right, so hopping left to the sink and washing there it stays behind him)
   bool shut = t > tWash && t < tDone;
   for (int k = 0; k < NP; k++) shut = shut || (t > dpPoop(k) - 0.15 && t < dpPoop(k) + 0.3);   // a little strain as each goes
-  put(SPR_S1C_IDLE, x, y, PO().S(shut));
+  // From climbing on until the flush is done his tail is tucked away: hanging off the seat over the box (or by the
+  // lever) it looked like he was weeing. Its dots are the ones right of his body's right side, low down.
+  constexpr int TAIL_ROW = 12, BODY_RIGHT = 12;
+  if (t >= 1.3 && t < tGone) {
+    put(SPR_S1C_IDLE, x, y, PO().S(shut).R(0, TAIL_ROW - 1));
+    put(SPR_S1C_IDLE, x, y, PO().S(shut).R(TAIL_ROW, 99).C(0, BODY_RIGHT));
+  } else put(SPR_S1C_IDLE, x, y, PO().S(shut));
   close();
-  if (t >= tBeside && t < tSwirl + 0.3) { set(x + 15, FL - 5, 3); set(x + 15, pulled ? FL - 3 : FL - 4, 3); }   // his paw on the lever
+  if (t >= tBeside && t < tSwirl + 0.3) { set(x + 13, pulled ? FL - 4 : FL - 5, 3); set(x + 13, pulled ? FL - 3 : FL - 4, 3); }   // his paw on the lever
   if (t > DP_READ && t < tOff) paper(x - 6, y + 6, t);   // reading the paper while he sits
   if (t >= tWash && t < tDone) {   // hands under the tap, and suds
     const int s = (int)(fl(t * 8) % 2);
     set(x - 1, FL - 10 + s, 3); set(x - 2, FL - 9 - s, 3);
-    for (int i = 0; i < 3; i++) { const D k = fmod(t * 0.9 + i / 3.0, 1); bubble(jr(3 + i * 2 + sin(k * 7 + i)), jr(FL - 12 - k * 8)); }
+    for (int i = 0; i < 3; i++) { const D k = fmod(t * 0.9 + i / 3.0, 1); bubble(jr(xSink - 8 + i * 2 + sin(k * 7 + i)), jr(FL - 12 - k * 8)); }
   }
   if (t >= tGone - 0.1 && t < tGone + 0.3) spark(BX + 4, FL - 9);   // all clean
   if (t >= tDone - 0.2 && t < tDone + 0.4) spark(x - 3, FL - 18);
@@ -1282,7 +1289,7 @@ int cues(int r, int n, int x0, Cue* out, int max) {
 int endX(int r, int x0) {
   const int start = preWalk(r, x0) > 0 ? START_MAX : x0;
   switch (r) {
-    case P_DAPPER: return 11;          // by the sink
+    case P_DAPPER: return 10;          // by the sink
     case P_BOOP: return 10;
     case P_BIG_BLOBBERT: return 2;
     case P_BIG_BALLBOI: return 6;

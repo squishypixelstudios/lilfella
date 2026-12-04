@@ -1803,12 +1803,13 @@ while _x < FAR_W - 3:   # the front row
     _x += 5 + _r(5)
 _far.append(('row', 13, 'G'))
 strip('EX_WOODS_FAR', FAR_W, 14, _far, 'exploring, the forest: far off (the deep forest)')
+WOODS_EDGE = STREET   # the forest stands back from the path, on the same line as the neighbourhood's houses (row 22: its edge)
 strip('EX_WOODS', NEAR_W, STRIP_H, [
-    ('row', 27, 'XXXXXXX.XXXXXXXXXX.XXXXX'),
-    (4, 'PINE_L', 26), (20, 'FERN', 26), (28, 'MUSHROOM', 26), (36, 'OAK', 26), (55, 'FLOWER', 26), (61, 'ROCK', 26),
-    (70, 'PINE_S', 26), (78, 'PINE_L', 26), (93, 'BUSH_F', 26), (106, 'GRASS', 26), (112, 'STUMP', 26),
-    (123, 'TALL_TREE', 26), (139, 'FERN', 26), (147, 'FLOWER', 26), (153, 'SHROOM_S', 26), (158, 'PINE_S', 26), (169, 'LOG', 26),
-    (185, 'OAK', 26), (203, 'MUSHROOM', 26), (209, 'GRASS_S', 26), (213, 'PINE_L', 26), (227, 'BUSH_F', 26), (238, 'GRASS_S', 26),
+    ('row', 22, 'XXXXXXX.XXXXXXXXXX.XXXXX'), ('row', 25, 'G.......G...........G...'), ('row', 27, 'XXXXXXX.XXXXXXXXXX.XXXXX'),
+    (4, 'PINE_L', WOODS_EDGE), (20, 'FERN', WOODS_EDGE), (28, 'MUSHROOM', WOODS_EDGE), (36, 'OAK', WOODS_EDGE), (55, 'FLOWER', WOODS_EDGE), (61, 'ROCK', WOODS_EDGE),
+    (70, 'PINE_S', WOODS_EDGE), (78, 'PINE_L', WOODS_EDGE), (93, 'BUSH_F', WOODS_EDGE), (106, 'GRASS', WOODS_EDGE), (112, 'STUMP', WOODS_EDGE),
+    (123, 'TALL_TREE', WOODS_EDGE), (139, 'FERN', WOODS_EDGE), (147, 'FLOWER', WOODS_EDGE), (153, 'SHROOM_S', WOODS_EDGE), (158, 'PINE_S', WOODS_EDGE), (169, 'LOG', WOODS_EDGE),
+    (185, 'OAK', WOODS_EDGE), (203, 'MUSHROOM', WOODS_EDGE), (209, 'GRASS_S', WOODS_EDGE), (213, 'PINE_L', WOODS_EDGE), (227, 'BUSH_F', WOODS_EDGE), (238, 'GRASS_S', WOODS_EDGE),
 ], 'exploring, the forest: trees, bushes, mushrooms and flowers along the path')
 
 strip('EX_CITY_FAR', FAR_W, 22, [

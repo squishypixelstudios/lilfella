@@ -231,6 +231,7 @@ class Game {
   bool faceLeft_ = false;
   float stepT_ = 0.6f, blinkT_ = 3;
   int stepPhase_ = 0;
+  float slideV_ = 0;   // Puddle doesn't step: it slides (dots a second, + to the right)
   Form lastForm_ = F_COUNT;
   int evoSel_ = 0;
 public:   // (the simulator tests the evolution tree)
@@ -450,6 +451,8 @@ private:
   float ballHy_ = 0, ballHv_ = 0, ballSq_ = 0, ballPrevX_ = 0; int ballRun_ = 1; bool ballWasMoving_ = false;   // Big Ballboi's hamster
   void drawBallboi(int x, int y, bool still);
   void updateBall();
+  void slidePuddle(int xmin, int xmax);   // Puddle's way about the floor: a glide to one side, a rest, a glide back
+  void drawPuddle(float x, int floorY, bool flip, int mode, float v, bool streak);   // Puddle sliding at v (stretched, leaning)
   void drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sick = 0);   // a sprite stretched to w x h dots (the body engulfing food)
   void drawBelly(int x, int y, int id, int ew, int eh, bool flip);   // a sprite with columns let into its side and rows into its belly
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food

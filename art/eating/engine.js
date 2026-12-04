@@ -46,6 +46,53 @@ function warp(n, x, y, w, h, o) {
     set(x + dx + (o.dx ? o.dx(dy) : 0), y + dy, v);
   }
 }
+// The game's shapeScale (lcd.cpp): the sprite at w x h as one filled shape, re-outlined, with every eye, mouth and grey
+// dot kept (1 outline, 2 eye, 3 mouth, 4 grey). However flat it's squashed the outline stays whole.
+function shapeScale(n, w, h) {
+  const R = SP[n], sw_ = R[0].length, sh_ = R.length;
+  const px = new Uint8Array(sw_ * sh_);
+  for (let r = 0; r < sh_; r++) for (let c = 0; c < sw_; c++) { const ch = R[r][c]; px[r * sw_ + c] = ch === 'X' ? 1 : ch === 'E' ? 2 : ch === 'M' ? 3 : ch === 'G' ? 4 : 0; }
+  const out = new Uint8Array(w * h);
+  if (w === sw_ && h === sh_) { out.set(px); return out; }
+  const map = (i, n_, sn) => n_ > 1 ? Math.floor((i * (sn - 1) * 2 + (n_ - 1)) / ((n_ - 1) * 2)) : 0;
+  const outside = new Uint8Array(sw_ * sh_), q = [];
+  const seed = (x, y) => { const i = y * sw_ + x; if (!px[i] && !outside[i]) { outside[i] = 1; q.push(i); } };
+  for (let x = 0; x < sw_; x++) { seed(x, 0); seed(x, sh_ - 1); }
+  for (let y = 0; y < sh_; y++) { seed(0, y); seed(sw_ - 1, y); }
+  for (let qh = 0; qh < q.length; qh++) {
+    const i = q[qh], x = i % sw_, y = Math.floor(i / sw_);
+    if (x > 0) seed(x - 1, y); if (x < sw_ - 1) seed(x + 1, y); if (y > 0) seed(x, y - 1); if (y < sh_ - 1) seed(x, y + 1);
+  }
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = outside[map(y, h, sh_) * sw_ + map(x, w, sw_)] ? 0 : 1;
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+    if (m[y * w + x] && (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1))) out[y * w + x] = 1;
+  for (let r = 0; r < sh_; r++) for (let c = 0; c < sw_; c++) {
+    const v = px[r * sw_ + c];
+    if (v < 2 || v > 4) continue;
+    const x = map(c, sw_, w), y = map(r, sh_, h);
+    if (m[y * w + x]) out[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = px[map(y, h, sh_) * sw_ + map(x, w, sw_)];
+    if (v >= 2 && v <= 4 && m[y * w + x]) out[y * w + x] = v;
+  }
+  return out;
+}
+// warp, but by shape (the game's warpShape): Puddle spends its meal squashed to 4 rows of its 9
+function warpShape(n, x, y, w, h, o) {
+  o = o || {};
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  const s = shapeScale(n, w, h);
+  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
+    const c = s[dy * w + dx];
+    let v = c === 1 || c === 3 ? 3 : c === 2 ? (o.shut ? 0 : 3) : c === 4 ? 2 : 0;
+    if (!v) continue;
+    if (o.mid && v === 3) v = 2;
+    set(x + dx + (o.dx ? o.dx(dy) : 0), y + dy, v);
+  }
+}
 const FOODK = { kind: 'meal' };
 const FD = () => FOODK.kind === 'meal' ? { n: ['MEAL', 'MEAL2', 'MEAL3'], w: 9, h: 5 } : { n: ['SNACK', 'SNACK2', 'SNACK3'], w: 5, h: 5 };
 // food centred on cx, top at y, stage 0..2 (3 = gone)
@@ -157,7 +204,7 @@ function puddle(t) {
   else if (t < 4.5) { const k = ez(pr(t, 3.6, 4.5)); w = Math.round(lerp(24, 14, k)); h = Math.round(lerp(4, 12, k)); left = Math.round(lerp(14, 20, k)); shut = true; }
   else { const k = pr(t, 4.5, 5.6); const e = Math.exp(-3 * k) * Math.cos(k * 14); w = Math.round(20 - 6 * e); h = Math.round(9 + 3 * e); left = 20 - Math.round((w - 14) / 3); shut = k < 0.6; }
   if (t >= 1.5 && t < 3.6) { food(fcx, 23, stage, { mid: true }); }
-  warp(open ? 'AD_PUDDLE_EAT' : 'AD_PUDDLE', left, 28 - h, w, h, { shut });
+  warpShape(open ? 'AD_PUDDLE_EAT' : 'AD_PUDDLE', left, 28 - h, w, h, { shut });
   if (t >= 1.7 && t < 3.7) for (let i = 0; i < 3; i++) { const k = ((t * 0.9 + i * 0.37) % 1); bubble(Math.round(18 + i * 7 + Math.sin(t * 5 + i) * 1.5), Math.round(22 - k * 9)); }
   if (t > 4.4 && t < 5.0) { const k = pr(t, 4.4, 5.0); bubble(24, Math.round(14 - k * 8)); }
   if (t > 5.6 && Math.floor(t * 5) % 2 === 0) spark(32, 14);
@@ -526,23 +573,29 @@ function fubz(t) {
 // to his mouth, he chews with his eyes shut, another bite, then he dabs his mouth with a napkin.
 // ---------------------------------------------------------------------------------------------
 function dapper(t) {
-  const x = 2, y0 = 12;
-  const fl = 24;
-  // plate
-  rect(fl - 1, 27, FD().w + 2, 1, 2);
-  const cut = t > 1.9, st = t < 3.2 ? 0 : t < 4.4 ? 1 : t < 5.3 ? 2 : 3;
-  if (t < 0.4) food(fl + 4, dropY(t, 0, 0.4, 22), 0); else if (st < 3 && !(t >= 3.0 && t < 3.2)) food(fl + 4, 22, st);
+  // he stands right up at the table: its top is just under his mouth. dy: the cutlery's lift over the old floor plate
+  const x = 7, y0 = 12, TOP = 22, fc = 31, fy = TOP - 6, fl = fc - 4, dy = fy - 22;
+  // the table (legs under a cloth), and the plate on it, rim turned up at each end
+  rect(23, TOP, 16, 1, 3); rect(23, TOP + 1, 16, 1, 2);
+  for (let i = 0; i < 16; i += 2) set(23 + i, TOP + 2, 2);
+  rect(25, TOP + 2, 1, 28 - TOP - 2, 3); rect(36, TOP + 2, 1, 28 - TOP - 2, 3);
+  rect(fc - 5, TOP - 1, 11, 1, 2); set(fc - 6, TOP - 2, 2); set(fc + 6, TOP - 2, 2);
+  const st = t < 3.2 ? 0 : t < 4.4 ? 1 : t < 5.3 ? 2 : 3;
+  if (t < 0.4) food(fc, dropY(t, 0, 0.4, fy), 0); else if (st < 3 && !(t >= 3.0 && t < 3.2)) food(fc, fy, st);
   const openm = (t > 3.0 && t < 3.5) || (t > 4.2 && t < 4.7);
   const shut = (t >= 3.5 && t < 4.2) || (t >= 4.7 && t < 5.4);
   const eat = openm ? 'S1C_EAT' : 'S1C_IDLE';
-  put(eat, x, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), { shut });
+  // mirrored, so his tail is on his left, away from the table (he's symmetric about column 7 and 16 wide: one dot
+  // left keeps his body where it was; only the tail swaps sides)
+  put(eat, x - 1, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), { shut, flip: true });
   // knife & fork
-  if (t >= 0.5 && t < 1.2) { const k = ez(pr(t, 0.5, 1.2)); put('FORK', fl + 6, Math.round(lerp(-5, 15, k))); put('KNIFE', fl + 1, Math.round(lerp(-5, 15, k))); }
-  else if (t >= 1.2 && t < 2.9) { const sw_ = t > 1.7 && t < 2.8 ? Math.round(Math.sin((t - 1.7) * 16) > 0 ? 1 : 0) : 0; put('FORK', fl + 6, 15 + 0); put('KNIFE', fl + 1 + sw_, 15); if (sw_ && Math.floor(t * 8) % 4 === 0) spark(fl + 3, 12); }
-  else if (t >= 2.9 && t < 3.5) { const k = ez(pr(t, 2.9, 3.5)); put('FORK', Math.round(lerp(fl + 6, x + 14, k)), Math.round(lerp(15, y0 + 8, k))); const ww = 3; warp(FD().n[2], Math.round(lerp(fl + 6, x + 14, k)) + 1, Math.round(lerp(15, y0 + 8, k)) - 3, ww, 3, {}); put('KNIFE', fl + 1, 15); }
-  else if (t >= 3.5 && t < 4.0) { const k = ez(pr(t, 3.5, 4.0)); put('FORK', Math.round(lerp(x + 14, fl + 6, k)), Math.round(lerp(y0 + 8, 15, k))); put('KNIFE', fl + 1, 15); }
-  else if (t >= 4.0 && t < 4.7) { const k = ez(pr(t, 4.0, 4.5)); put('FORK', Math.round(lerp(fl + 6, x + 14, k)), Math.round(lerp(15, y0 + 8, k))); warp(FD().n[2], Math.round(lerp(fl + 6, x + 14, k)) + 1, Math.round(lerp(15, y0 + 8, k)) - 3, 3, 3, {}); put('KNIFE', fl + 1, 15); }
-  else if (t >= 4.7 && t < 5.4) { const k = ez(pr(t, 4.7, 5.4)); put('FORK', Math.round(lerp(x + 14, fl + 6, k)), Math.round(lerp(y0 + 8, -6, k))); put('KNIFE', fl + 1, Math.round(lerp(15, -6, k))); }
+  const cy = 15 + dy;   // where the knife and fork hover to cut, just over the meal
+  if (t >= 0.5 && t < 1.2) { const k = ez(pr(t, 0.5, 1.2)); put('FORK', fl + 6, Math.round(lerp(-5 + dy, cy, k))); put('KNIFE', fl + 1, Math.round(lerp(-5 + dy, cy, k))); }
+  else if (t >= 1.2 && t < 2.9) { const sw_ = t > 1.7 && t < 2.8 ? Math.round(Math.sin((t - 1.7) * 16) > 0 ? 1 : 0) : 0; put('FORK', fl + 6, cy); put('KNIFE', fl + 1 + sw_, cy); if (sw_ && Math.floor(t * 8) % 4 === 0) spark(fl + 3, 12 + dy); }
+  else if (t >= 2.9 && t < 3.5) { const k = ez(pr(t, 2.9, 3.5)); put('FORK', Math.round(lerp(fl + 6, x + 14, k)), Math.round(lerp(cy, y0 + 8, k))); warp(FD().n[2], Math.round(lerp(fl + 6, x + 14, k)) + 1, Math.round(lerp(cy, y0 + 8, k)) - 3, 3, 3, {}); put('KNIFE', fl + 1, cy); }
+  else if (t >= 3.5 && t < 4.0) { const k = ez(pr(t, 3.5, 4.0)); put('FORK', Math.round(lerp(x + 14, fl + 6, k)), Math.round(lerp(y0 + 8, cy, k))); put('KNIFE', fl + 1, cy); }
+  else if (t >= 4.0 && t < 4.7) { const k = ez(pr(t, 4.0, 4.5)); put('FORK', Math.round(lerp(fl + 6, x + 14, k)), Math.round(lerp(cy, y0 + 8, k))); warp(FD().n[2], Math.round(lerp(fl + 6, x + 14, k)) + 1, Math.round(lerp(cy, y0 + 8, k)) - 3, 3, 3, {}); put('KNIFE', fl + 1, cy); }
+  else if (t >= 4.7 && t < 5.4) { const k = ez(pr(t, 4.7, 5.4)); put('FORK', Math.round(lerp(x + 14, fl + 6, k)), Math.round(lerp(y0 + 8, -6, k))); put('KNIFE', fl + 1, Math.round(lerp(cy, -6, k))); }
   if (t >= 5.2 && t < 6.4) { const k = pr(t, 5.2, 6.4), nx = Math.round(lerp(x + 15, x + 9, Math.min(1, k * 3))), wipe = Math.round(Math.sin(k * 20) * 1.2); rect(nx + wipe, y0 + 8, 4, 3, 2); rect(nx + wipe, y0 + 8, 4, 1, 3); }
   if (t > 6.4 && Math.floor(t * 5) % 2 === 0) spark(x + 16, y0 + 1);
 }

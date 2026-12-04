@@ -65,10 +65,11 @@ inline char at(const Spr& s, int r, int c) {
 
 // drawing options (the lab's `o` object)
 struct PO {
-  bool shut = false, mid = false, dark = false, noE = false, onlyE = false;
+  bool shut = false, mid = false, dark = false, noE = false, onlyE = false, flip = false;
   int rmin = -1, rmax = -1;
   int dxk = 0; D a = 0, b = 0, c = 0;   // per-row offset: 1 = round(sin(a + r*b) * c) (Jelly), 2 = round((5 - r) * a * 0.2) (Bean)
   PO& S(bool v) { shut = v; return *this; }
+  PO& F(bool v) { flip = v; return *this; }   // mirrored left to right (put only)
   PO& Mi(bool v) { mid = v; return *this; }
   PO& Dk(bool v) { dark = v; return *this; }
   PO& R(int a_, int b_) { rmin = a_; rmax = b_; return *this; }
@@ -86,7 +87,7 @@ void put(int id, D x, D y, const PO& o = PO()) {
   for (int r = 0; r < s.h; r++) {
     if (o.rmin >= 0 && (r < o.rmin || r > o.rmax)) continue;
     for (int c = 0; c < s.w; c++) {
-      const char ch = at(s, r, c);
+      const char ch = at(s, r, o.flip ? s.w - 1 - c : c);
       if (o.noE && ch == 'E') continue;
       if (o.onlyE && ch != 'E') continue;
       int v = ch == 'X' || ch == 'M' ? 3 : ch == 'E' ? (o.shut ? 0 : 3) : ch == 'G' ? 2 : 0;
@@ -577,21 +578,29 @@ void fubz(D t) {
   if (t > 6.2 && fl(t * 5) % 2 == 0) spark(x + 16, 13);
 }
 
-// DAPPER: fine dining. A knife and fork cut the meal, the fork feeds him two bites, he dabs his mouth.
+// DAPPER: fine dining. The meal drops onto a plate on his table, a knife and fork cut it, the fork feeds him two
+// bites, he dabs his mouth. He stands right up at the table: its top is just under his mouth.
 void dapper(D t) {
-  const D x = 2, y0 = 12, fv = 24;
-  rect(fv - 1, 27, FD().w + 2, 1, 2);
+  constexpr D x = 7, y0 = 12, TOP = 22, fc = 31, fy = TOP - 6, fv = fc - 4, dy = fy - 22;   // dy: the cutlery's lift
+  // the table (legs under a cloth), and the plate on it, rim turned up at each end
+  rect(23, TOP, 16, 1, 3); rect(23, TOP + 1, 16, 1, 2);
+  for (int i = 0; i < 16; i += 2) set(23 + i, TOP + 2, 2);
+  rect(25, TOP + 2, 1, 28 - TOP - 2, 3); rect(36, TOP + 2, 1, 28 - TOP - 2, 3);
+  rect(fc - 5, TOP - 1, 11, 1, 2); set(fc - 6, TOP - 2, 2); set(fc + 6, TOP - 2, 2);
   const int st = t < 3.2 ? 0 : t < 4.4 ? 1 : t < 5.3 ? 2 : 3;
-  if (t < 0.4) food(fv + 4, dropY(t, 0, 0.4, 22), 0); else if (st < 3 && !(t >= 3.0 && t < 3.2)) food(fv + 4, 22, st);
+  if (t < 0.4) food(fc, dropY(t, 0, 0.4, fy), 0); else if (st < 3 && !(t >= 3.0 && t < 3.2)) food(fc, fy, st);
   const bool openm = (t > 3.0 && t < 3.5) || (t > 4.2 && t < 4.7);
   const bool shut = (t >= 3.5 && t < 4.2) || (t >= 4.7 && t < 5.4);
-  put(openm ? SPR_S1C_EAT : SPR_S1C_IDLE, x, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), PO().S(shut));
-  if (t >= 0.5 && t < 1.2) { const D k = ez(pr(t, 0.5, 1.2)); put(X_FORK, fv + 6, jr(lerp(-5, 15, k))); put(X_KNIFE, fv + 1, jr(lerp(-5, 15, k))); }
-  else if (t >= 1.2 && t < 2.9) { const D sw_ = t > 1.7 && t < 2.8 ? jr(sin((t - 1.7) * 16) > 0 ? 1 : 0) : 0; put(X_FORK, fv + 6, 15); put(X_KNIFE, fv + 1 + sw_, 15); if (sw_ != 0 && fl(t * 8) % 4 == 0) spark(fv + 3, 12); }
-  else if (t >= 2.9 && t < 3.5) { const D k = ez(pr(t, 2.9, 3.5)); put(X_FORK, jr(lerp(fv + 6, x + 14, k)), jr(lerp(15, y0 + 8, k))); warp(FD().n[2], jr(lerp(fv + 6, x + 14, k)) + 1, jr(lerp(15, y0 + 8, k)) - 3, 3, 3); put(X_KNIFE, fv + 1, 15); }
-  else if (t >= 3.5 && t < 4.0) { const D k = ez(pr(t, 3.5, 4.0)); put(X_FORK, jr(lerp(x + 14, fv + 6, k)), jr(lerp(y0 + 8, 15, k))); put(X_KNIFE, fv + 1, 15); }
-  else if (t >= 4.0 && t < 4.7) { const D k = ez(pr(t, 4.0, 4.5)); put(X_FORK, jr(lerp(fv + 6, x + 14, k)), jr(lerp(15, y0 + 8, k))); warp(FD().n[2], jr(lerp(fv + 6, x + 14, k)) + 1, jr(lerp(15, y0 + 8, k)) - 3, 3, 3); put(X_KNIFE, fv + 1, 15); }
-  else if (t >= 4.7 && t < 5.4) { const D k = ez(pr(t, 4.7, 5.4)); put(X_FORK, jr(lerp(x + 14, fv + 6, k)), jr(lerp(y0 + 8, -6, k))); put(X_KNIFE, fv + 1, jr(lerp(15, -6, k))); }
+  // mirrored, so his tail is on his left, away from the table (he's symmetric about column 7 and 16 wide: one dot
+  // left keeps his body where it was; only the tail swaps sides)
+  put(openm ? SPR_S1C_EAT : SPR_S1C_IDLE, x - 1, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), PO().S(shut).F(true));
+  constexpr D cy = 15 + dy;   // where the knife and fork hover to cut, just over the meal
+  if (t >= 0.5 && t < 1.2) { const D k = ez(pr(t, 0.5, 1.2)); put(X_FORK, fv + 6, jr(lerp(-5 + dy, cy, k))); put(X_KNIFE, fv + 1, jr(lerp(-5 + dy, cy, k))); }
+  else if (t >= 1.2 && t < 2.9) { const D sw_ = t > 1.7 && t < 2.8 ? jr(sin((t - 1.7) * 16) > 0 ? 1 : 0) : 0; put(X_FORK, fv + 6, cy); put(X_KNIFE, fv + 1 + sw_, cy); if (sw_ != 0 && fl(t * 8) % 4 == 0) spark(fv + 3, 12 + dy); }
+  else if (t >= 2.9 && t < 3.5) { const D k = ez(pr(t, 2.9, 3.5)); put(X_FORK, jr(lerp(fv + 6, x + 14, k)), jr(lerp(cy, y0 + 8, k))); warp(FD().n[2], jr(lerp(fv + 6, x + 14, k)) + 1, jr(lerp(cy, y0 + 8, k)) - 3, 3, 3); put(X_KNIFE, fv + 1, cy); }
+  else if (t >= 3.5 && t < 4.0) { const D k = ez(pr(t, 3.5, 4.0)); put(X_FORK, jr(lerp(x + 14, fv + 6, k)), jr(lerp(y0 + 8, cy, k))); put(X_KNIFE, fv + 1, cy); }
+  else if (t >= 4.0 && t < 4.7) { const D k = ez(pr(t, 4.0, 4.5)); put(X_FORK, jr(lerp(fv + 6, x + 14, k)), jr(lerp(cy, y0 + 8, k))); warp(FD().n[2], jr(lerp(fv + 6, x + 14, k)) + 1, jr(lerp(cy, y0 + 8, k)) - 3, 3, 3); put(X_KNIFE, fv + 1, cy); }
+  else if (t >= 4.7 && t < 5.4) { const D k = ez(pr(t, 4.7, 5.4)); put(X_FORK, jr(lerp(x + 14, fv + 6, k)), jr(lerp(y0 + 8, -6, k))); put(X_KNIFE, fv + 1, jr(lerp(cy, -6, k))); }
   if (t >= 5.2 && t < 6.4) { const D k = pr(t, 5.2, 6.4), nx = jr(lerp(x + 15, x + 9, mn(1, k * 3))), wipe = jr(sin(k * 20) * 1.2); rect(nx + wipe, y0 + 8, 4, 3, 2); rect(nx + wipe, y0 + 8, 4, 1, 3); }
   if (t > 6.4 && fl(t * 5) % 2 == 0) spark(x + 16, y0 + 1);
 }

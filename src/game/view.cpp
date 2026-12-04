@@ -504,6 +504,8 @@ void Game::updateBlobWalk() {
   blinkT_ -= dt;
   if (blinkT_ < -0.15f) blinkT_ = pet.rndRange(2.0f, 5.0f);
   stepT_ -= dt;
+  if (form() == F_AD_PUDDLE) { slidePuddle(xmin, xmax); return; }
+  slideV_ = 0;
   if (stepT_ > 0) return;
   stepT_ = pet.rndRange(0.45f, 0.9f);
   // (the hop / bob frame alternates only while a step is really taken: standing still they rest on the idle look.
@@ -515,6 +517,66 @@ void Game::updateBlobWalk() {
   if (pet.rndf() < 0.3f) blobTx_ = (float)(int)pet.rndRange((float)xmin, (float)xmax + 0.99f);
   if (fabsf(blobX_ - blobTx_) >= 1) { faceLeft_ = blobTx_ < blobX_; blobX_ += blobTx_ < blobX_ ? -1 : 1; stepPhase_ = wasPhase ? 0 : 1; }
   else if (pet.rndf() < 0.15f) faceLeft_ = !faceLeft_;
+}
+
+// Puddle has no feet: it slides. A glide over to the far side of the floor (speeding up, then easing to a stop), a
+// rest of a second or two, and back the other way. Sick, it goes slowly.
+void Game::slidePuddle(int xmin, int xmax) {
+  stepPhase_ = 0;
+  if (pet.sleeping) { slideV_ = 0; return; }
+  const float vmax = sickShade() ? 2.5f : 6.0f, acc = 9.0f;
+  const float d = blobTx_ - blobX_;
+  if (fabsf(d) < 0.05f) {   // resting: then off to the other side
+    slideV_ = 0;
+    blobX_ = blobTx_;
+    if (stepT_ > 0) return;
+    if (xmax - xmin < 3) { stepT_ = 2; return; }
+    const float span = (float)(xmax - xmin), mid = xmin + span * 0.5f;
+    blobTx_ = (float)(int)(blobX_ > mid ? pet.rndRange((float)xmin, xmin + span * 0.3f + 0.99f)
+                                        : pet.rndRange(xmax - span * 0.3f, (float)xmax + 0.99f));
+    if (blobTx_ > xmax) blobTx_ = (float)xmax;
+    faceLeft_ = blobTx_ < blobX_;
+    return;
+  }
+  faceLeft_ = d < 0;
+  const float want = (d > 0 ? 1 : -1) * fminf(vmax, sqrtf(2 * acc * fabsf(d)));   // (eases into the stop)
+  const float dv = want - slideV_, step = acc * dt * 2;
+  slideV_ += dv > step ? step : dv < -step ? -step : dv;
+  blobX_ += slideV_ * dt;
+  if ((d > 0) != (blobTx_ - blobX_ > 0) || fabsf(blobTx_ - blobX_) < 0.05f) {   // there
+    blobX_ = blobTx_; slideV_ = 0; stepT_ = pet.rndRange(0.8f, 2.4f);
+    if (pet.rndf() < 0.3f) faceLeft_ = !faceLeft_;   // (a look back the way they came)
+  }
+}
+
+// Puddle at speed v (dots a second): stretched out along the floor and flattened as it goes faster, the top
+// leaning ahead, a ripple running through it; with a wet streak on the floor behind (streak). Drawn by its shape, so
+// the outline never breaks. x: where its own (unstretched) picture's left column would be.
+void Game::drawPuddle(float x, int floorY, bool flip, int mode, float v, bool streak) {
+  const int id = SPR_AD_PUDDLE, w0 = spriteW(id), h0 = spriteH(id);
+  const float s = fminf(1.0f, fabsf(v) / 6.0f);
+  const bool goLeft = v < 0;
+  const int ripple = s > 0.1f ? (int)lroundf(s * (0.5f + 0.5f * sinf(anim_ * 13.0f))) : 0;
+  const int W = w0 + (int)lroundf(2.0f * s) + ripple, H = h0 - (int)lroundf(s);
+  const int left = (int)lroundf(x) - (W - w0) / 2, top = floorY - H;
+  static uint8_t sh[SHAPE_MAX * SHAPE_MAX];
+  shapeScale(id, W, H, sh);
+  if (streak && s > 0.2f) {   // wet on the floor behind: every other dot, fading out
+    const int n = (int)(s * 6);
+    for (int i = 1; i <= n; i++) {
+      const int sx = goLeft ? left + W - 1 + i : left - i;
+      if (i & 1) m_.set(sx, floorY - 1, i <= n / 2 + 1 ? SH_MID : SH_FAINT);
+    }
+  }
+  const int lean = s > 0.45f ? (goLeft ? -1 : 1) : 0, leanRows = H / 3;
+  for (int r = 0; r < H; r++)
+    for (int c = 0; c < W; c++) {
+      const uint8_t k = sh[r * W + (flip ? W - 1 - c : c)];
+      if (!k) continue;
+      if (k == 2 && mode == 1 && r + 1 < H && sh[(r + 1) * W + (flip ? W - 1 - c : c)] == 2) continue;   // a blink: only the eyes' bottom row
+      m_.set(left + c + (r < leanRows ? lean : 0), top + r, k == 4 ? SH_MID : SH_INK);
+      if (lean && k == 1 && r == leanRows - 1) m_.set(left + c, top + r, SH_INK);   // (where the lean starts: the outline stays closed)
+    }
 }
 
 // What's wrong with them, beside the head: the sickness (cycling through each kind they have) with how many
@@ -554,7 +616,8 @@ void Game::drawScene(bool withBlob) {
       drawZzz(cx, cy, spriteW(idle), SH_INK);
     } else {
       const bool blink = blinkT_ < 0;
-      drawBlob(cx, cy, faceLeft_, blink ? 1 : 0, stepPhase_ == 1);
+      if (f == F_AD_PUDDLE && !sickShade()) drawPuddle(blobX_, FLOOR, faceLeft_, blink ? 1 : 0, slideV_, true);
+      else drawBlob(cx, cy, faceLeft_, blink ? 1 : 0, stepPhase_ == 1);
       drawSickIcon(cx, cy, spriteW(idle));
       if (pet.grump > 0 && ((int)(anim_ * 2) & 1)) m_.sprite(clampInt(cx - 3, 0, MW), clampInt(cy - 2, 0, MH), SPR_ANGRY);
     }
@@ -685,6 +748,7 @@ static uint32_t walkRoll(uint32_t n) { n = (n + 1) * 2654435761u; n ^= n >> 15; 
 void Game::drawWalkFella(int x, int floorY, bool blink, bool alt, float dist) {
   const Form f = form();
   const int art = lookSprite(f);
+  if (f == F_AD_PUDDLE && !sickShade()) { drawPuddle((float)x, floorY, false, blink ? 1 : 0, 4.5f, false); return; }   // (it slides along: the goo trail behind is the walk's own)
   if (f != F_BB_BLOBBERT && f != F_BB_BALLBOI) { drawBlob(x, floorY - spriteH(art), false, blink ? 1 : 0, alt); return; }
   const float k = fminf((float)WALK_BIG_W / spriteW(art), (float)WALK_BIG_H / spriteH(art));
   const int w = (int)lroundf(spriteW(art) * k), h = (int)lroundf(spriteH(art) * k);
