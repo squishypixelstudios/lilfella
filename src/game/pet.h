@@ -57,6 +57,23 @@ constexpr int SICK_MAX = 9;              // most sicknesses at once
 constexpr float SAD_UNIT = 600.0f;       // sadness: 10-minute units awake at zero happiness, cleared at half happy
 constexpr int SAD_LIMIT = 72;            // 12 awake hours in a row at zero happiness: they dissolve
 constexpr int SAD_WARN = 36;             // 6 hours: a warning
+// Petting: one pet is one heart floating up, PET_SECS long, and wins back PET_TRUST of trust. Only PET_BUDGET_SECS
+// of petting an hour counts (23 pets): then they've had enough until the hour, counted from the first pet, is up.
+constexpr float PET_SECS = 1.3f;
+constexpr float PET_TRUST = 1.0f;
+constexpr float PET_FUN = 4.0f;
+constexpr float PET_BUDGET_SECS = 30.0f;
+constexpr float PET_WINDOW = HOUR;
+// Woken in their sleep hours for food or play when they didn't need it (a hungry one wakes for a meal for free): the
+// first costs WAKE_COST_FIRST trust, and each more that night WAKE_COST_STEP more than the one before (6, 14, 22...),
+// though wake-ups alone never take trust past WAKE_COST_CAP lost. Each also costs WAKE_LOST_FRAC of their night,
+// counted with the time they're up like a night with the light on: 3 in a night and they wake up sick.
+constexpr float WAKE_COST_FIRST = 6.0f;
+constexpr float WAKE_COST_STEP = 8.0f;
+constexpr float WAKE_COST_CAP = 85.0f;
+constexpr float WAKE_LOST_FRAC = 0.05f;   // of their night (half an hour of a Lil Fella's 10 hours): 3 = the light sickness's 15%
+constexpr float WAKE_UP_SECS = 30.0f;   // up this long on the home screen after a wake-up (kept up while you feed or play), then back to sleep
+constexpr int WAKE_CLOCK_AT = 3;        // this many in a night: the clock blinks 12:00, and the next morning they ask CLOCK?
 constexpr float EXPLORE_BED_GAP = 300.0f; // no trip out exploring starts with less than this to go before bedtime (a trip is 2-4 minutes: they're home in time)
 
 // One past fella in the friends log (save layout fixed: 20 bytes).
@@ -79,14 +96,14 @@ struct PetData {
   float age;                  // fella-seconds
   float hunger, fun;          // 0..100
   uint16_t wearMin;           // hidden: minutes of life worn away by poor care (see lifeAge). It was half of the body clock (removed in v1.0.9), cleared once by FIX_WEAR
-  uint16_t upU;               // unused (the other half of the body clock): always 0
+  uint16_t petLeftS;          // petting: seconds left of the hour that began with its first pet (0 = none running). Was upU, the body clock's other half (0 since FIX_BODY)
   float health;               // 0..100
   float chonk;                // 0..100 (35 = ideal); 100 -> they dissolve
   float resent;               // 0..100; 100 -> they dissolve (END_RAN_AWAY, "Lost trust")
   uint8_t sick[4];            // sicknesses now: [0] starter bug, [1] from hunger, [2] from the light; [3] SF_ flags
   uint8_t droppings;          // in the litter box
   uint8_t floorMess;          // on the floor
-  uint8_t bubblesOnFloor;     // unused (the bubbles currency is gone)
+  uint8_t petsUsed;           // petting: pets this hour that won trust back (see PET_BUDGET_SECS). Was bubblesOnFloor (cleared by FIX_SICK)
   uint8_t giftOnFloor;        // Gift enum
   uint8_t sadness;            // 10-minute units spent awake at zero happiness (SAD_LIMIT -> they dissolve)
   uint8_t exploring;          // out exploring: the Place they're walking through (0 = at home; saves from before the places hold 1)
@@ -96,7 +113,7 @@ struct PetData {
   uint16_t giftCount;         // this fella's trophies
   uint16_t pad2;              // first-hour lessons
 };
-constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's: up far too long (asleep, whatever it says)
+constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's (now petLeftS): up far too long (asleep, whatever it says)
 constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2;   // the starter bug has happened; hunger hit 0 (re-armed once fed)
 
 struct SimCtx {
@@ -130,6 +147,9 @@ class Pet {
   float sadAcc = 0;           // seconds toward the next sadness unit (or back off one)
   float restAcc = 0, upAcc = 0;   // the body clock's odd seconds (under one saved unit)
   float wearAcc = 0;          // the wear's odd seconds (under one saved minute)
+  float petAcc = 0;           // the petting hour's odd seconds (under one saved second)
+  bool upLate = false;        // woken in their sleep hours and not back asleep yet: no trust is won back, and it's a bad night
+  float upT = 0;              // seconds more they stay up after being woken
   uint32_t rng = 12345;
 
   void newPet(uint32_t seed, const char* name);
@@ -139,10 +159,13 @@ class Pet {
   // player actions
   bool canFeed() const { return !sleeping && !d.exploring && d.hunger <= 98.0f; }   // a completely stuffed fella refuses food
   float feed(Food f, bool& overfed);       // returns chonk gained
-  void petIt(float amt);                  // affection
+  void petIt(float amt);                  // affection (a gift taken: THANKS!)
+  bool petHadEnough() const { return d.petLeftS && (d.petsUsed + 1) * PET_SECS > PET_BUDGET_SECS + 0.001f; }
+  bool petOnce();                         // a pet: trust and happiness back; false once they've had enough this hour
   void exercise(float funGain, float chonkLoss);   // a game played (games cost them nothing: play as much as you like)
   void disturb();                         // shaken while napping
   void wakeGently();
+  void wakeAtNight(float lostSleep);      // woken in their sleep hours when they didn't need it (the trust is Game::nightWake's)
   void cleanFloor() { if (d.floorMess) d.floorMess--; if (!d.floorMess) d.messAge = 0; }
   void takeGift() { d.giftOnFloor = GIFT_NONE; d.giftAge = 0; d.giftCount++; }
   int sickStack() const { return d.sick[0] + d.sick[1] + d.sick[2]; }   // how many sicknesses right now

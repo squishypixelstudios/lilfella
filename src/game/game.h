@@ -86,22 +86,29 @@ constexpr int iconY(int ic) { return iconSlot(ic) < 4 ? ICON_TOP_Y : ICON_BOT_Y;
 
 enum Screen : uint8_t {
   S_SETUP_CLOCK, S_SETUP_NAME, S_TITLE,
-  S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_JUMP, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK, S_ENDING,
-  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_POWER, S_COUNT
+  S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_JUMP, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK,
+  S_WAKE,   // WAKE UP? (Feed or Play while they're asleep for the night). (The LCD screens run S_MAIN..S_ENDING)
+  S_ENDING,
+  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_POWER,
+  S_COUNT
 };
 // The games (and POP, YEET, ...) use the whole screen: no icons, a taller LCD (GAME_MH rows), and a BACK button top right.
 constexpr bool isGameScreen(Screen s) { return s == S_DODGE || s == S_JUMP || s == S_ORBIT || s == S_POP || s == S_YEET; }
 enum AnimId : uint8_t {
   AN_NONE, AN_EAT_MEAL, AN_EAT_SNACK, AN_EAT_DIET, AN_REFUSE, AN_MEDS, AN_LOCK,
   AN_SQUEEZE, AN_GROW, AN_PET, AN_POTTY,
-  AN_LEVELUP   // about to grow up: they pulse small-big three times among stars, then the look picker opens
+  AN_LEVELUP,   // about to grow up: they pulse small-big three times among stars, then the look picker opens
+  AN_WOKEN      // woken in the night: eyes open, a broken heart floats up; then the meal or the Play menu they were woken for
 };
 constexpr float LEVELUP_SECS = 2.5f;
+constexpr float WOKEN_SECS = 1.6f;   // woken in the night: the broken heart floats up off them (AN_WOKEN)
 // The medicine (nothing can cut it short): the syringe comes in and sticks them at MEDS_JAB; a dose that cures them is
 // followed by MEDS_HEAL seconds of getting better and a moment as their own self again (MEDS_SECS in all). A dose
-// that leaves another sickness to cure is shorter (MEDS_MORE_SECS): they stay sick.
+// that leaves another sickness to cure is shorter (MEDS_MORE_SECS): they stay sick. Toasty gets a knife, not a syringe:
+// it saws through him and his sick face falls off and dissolves, which takes longer (view.cpp drawToastyMeds; medsSecs).
 constexpr float MEDS_JAB = 1.1f, MEDS_HEAL = 3.0f;
 constexpr float MEDS_SECS = MEDS_JAB + MEDS_HEAL + 0.7f, MEDS_MORE_SECS = 2.6f;
+constexpr float TOASTY_MEDS_SECS = 8.1f, TOASTY_MEDS_MORE_SECS = 7.0f;
 enum ConfirmId : uint8_t { CF_NONE, CF_NEWBLOB, CF_ERASE };
 
 // what the fella looks like right now
@@ -116,7 +123,7 @@ struct EvoChoice { Form form; const char* name; };
 int stageOfForm(Form f);   // 0 Lil Blob (and the dropper), 1 Lil Blub, 2 Lil Blunkus, 3 Lil Fella, 4 Big Blorbus
 
 // why the attention icon is lit (highest priority first)
-enum CallReason : uint8_t { CR_NONE, CR_HUNGRY, CR_BORED, CR_SICK, CR_MESS, CR_LIGHT, CR_UPSET, CR_HELLO, CR_CHECK };
+enum CallReason : uint8_t { CR_NONE, CR_HUNGRY, CR_BORED, CR_SICK, CR_MESS, CR_LIGHT, CR_UPSET, CR_HELLO, CR_CHECK, CR_CLOCK };   // CR_CLOCK: CLOCK? (the morning after a night of wake-ups)
 
 class Game {
  public:
@@ -336,6 +343,7 @@ public:
     float t, x, y, vx, vy, camX, camY, rest, spin, pullX, pullY, hitT, squash, landT, gustT;
     int rot, meters, lastHit, hearts, drawBot, gyScr;
     bool aiming, onGround, best, inMud, splatDone;
+    bool touched;            // they've hit the ground at least once this flight (Toasty: done flying rear-first)
     float nextOb;
     float bodyX;             // SpikyBoi: where his pot (the launcher) stands; only his cactus flies, on its spring
     float raise;             // SpikyBoi: how far the spring holds the cactus up over the pot while aiming (dots)
@@ -408,6 +416,19 @@ private:
   void screenLock();
   int lockSel_ = -1;
   void checkGrowth();
+  // Woken in their sleep hours for food or play (WAKE UP?): it costs trust (pet.h WAKE_COST_*). After 3 in a night the
+  // clock blinks 12:00, and the next morning they ask CLOCK? (setting it gives the night's trust back, once a fella).
+  void screenWake();
+  int wakeFor_ = -1;             // what they're woken for (IC_FEED, IC_PLAY): done once the broken heart has floated up
+  bool bedtimeAsleep() const { return pet.sleeping && isNight(hour, minute) && newbornT_ <= 0; }   // asleep for the night (not a nap)
+  void askWake(int ic);
+  void nightWake();
+  void nightTick();              // the morning after: CLOCK? and a joke about the night; a new night: the offer goes
+  bool clockFromCall_ = false;   // the clock page was opened by CLOCK? (it has CANCEL, and goes back home)
+  bool morningJoke_ = false;     // a joke about last night waits on the call icon
+public:
+  bool vcrClock() const { return sv.nightWakes >= WAKE_CLOCK_AT && isNight(hour, minute); }   // the time shows as a blinking 12:00
+private:
 
   // ---- view.cpp ----
   Matrix m_;
@@ -444,7 +465,7 @@ private:
 public:
   int eatRoutine() const;     // that routine for the current look (eatfx::Routine), 0 = the plain three bites
   float eatSecs() const;
-  uint8_t eatVar_ = 0;        // the routine's random variant, picked every feed (Marshy: which wall)
+  uint8_t eatVar_ = 0;        // the routine's random variant, picked every feed (eatfx.h VARIANTS: Marshy's wall, Toasty's seasoning)
   int eatFromX_ = 0;          // where they stood when the food came (the Lil Blob's meal is laid out from it: see drawAbsorb)
   const uint8_t* dots() const { return m_.d; }   // the LCD dots (tests)
 private:
@@ -456,6 +477,8 @@ private:
   void drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sick = 0);   // a sprite stretched to w x h dots (the body engulfing food)
   void drawBelly(int x, int y, int id, int ew, int eh, bool flip);   // a sprite with columns let into its side and rows into its belly
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
+  void drawToastyMeds(float t);                     // Toasty's medicine: a knife slices the sickness off him
+  float medsSecs(bool more) const;                  // how long the medicine plays (more: a sickness is left to cure)
   int gameSprite() const;     // the fella's size in the games (a smaller one for the young; a Big Blorbus plays at its Lil Fella's size)
   int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)
   float gameFit() const;   // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)

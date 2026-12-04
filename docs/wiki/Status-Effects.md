@@ -31,7 +31,7 @@ dose of medicine. There is no random sickness: only these three causes.
 | --- | --- | --- | --- |
 | | <img src="img/sick_bug-lcd.png" width="168" alt="Starter bug"> | <img src="img/sick_hunger-lcd.png" width="168" alt="Hunger sickness"> | <img src="img/sick_light-lcd.png" width="168" alt="Light sickness"> |
 | Icon by the head | a germ | a bowl, crossed out | a lit bulb |
-| Cause | Every new Lil Blob catches one at 2½ to 4½ minutes old. It's the medicine lesson | Hunger reached **zero** | The light was on for more than **15%** of a night's sleep (nights of 10 minutes or more). They wake up sick |
+| Cause | Every new Lil Blob catches one at 2½ to 4½ minutes old. It's the medicine lesson | Hunger reached **zero** | The light was on for more than **15%** of a night's sleep (nights of 10 minutes or more). Time [woken up](#waking-them-up) counts too: 3 wake-ups in a night is enough. They wake up sick |
 | Comes back? | Only if it went by without medicine while the lessons were still on | Once per empty tummy: it re-arms when they've been fed back up to a quarter full | Every lit night |
 | Counts on the Meter's SICK total | No | Yes | Yes |
 
@@ -56,6 +56,12 @@ tapping it says `SICK`, or `SICK X3`.
 trust. It works the moment you give it, and the animation can't be cut short: they look sick until the syringe sticks them,
 then get better over a few seconds (if that was their last sickness). Then `1 MORE` (or however many are
 left), or `BETTER` after the last one.
+
+Toasty gets no syringe: a knife comes down from the top of the screen, knocks against him and saws its way down
+through him, stroke by stroke, behind his face (only its point and handle show). The sick face it cut off his front
+teeters, falls forward and lands flat with a thud and a puff of dust, then slowly dissolves away. Behind it is his own
+healthy face. If he has another sickness left to cure, the face behind it is still a sick one. It takes longer than the
+syringe: about 8 seconds for a cure, 7 when there's another sickness to go.
 
 <img src="img/medicine_1-lcd.png" width="168" alt="The syringe"> <img src="img/medicine_2-lcd.png" width="168" alt="It's working"> <img src="img/medicine_better-lcd.png" width="168" alt="BETTER">
 
@@ -110,10 +116,41 @@ A brand new Lil Blob's bedtime waits 30 minutes, so one made at night can be loo
   minutes is a care mistake; for more than 15% of the night, [light sickness](#sick) in the morning.
 - With the light off the screen is dark, with only the Zs. Nothing
   can be touched, but a tap shows the time.
-- Play is refused (`ZZZ`). So is food, unless they're under 40% full: a hungry fella wakes for a meal and dozes off
-  again.
+- A hungry fella (under 40% full) wakes for a meal when you tap Feed, and dozes off again. That's free.
 - Growing up waits until they're awake with the light on.
 - In the morning they wake and the light comes back on by itself.
+
+### Waking them up
+
+<img src="img/wake_ask-lcd.png" width="168" alt="WAKE UP? A broken heart beside TRUST, YES and NO">
+
+Tap Feed (when they aren't hungry) or Play while they're asleep for the night, and the screen asks `WAKE UP?`. NO
+lets them sleep. YES wakes them: a broken heart floats up off them, they grumble `GRR!`, then they eat or the Play
+menu opens. They stay up while you feed them or play, and fall asleep again half a minute after you leave them be.
+
+It costs trust, more each time in the same night:
+
+| Wake-up that night | Trust lost | In all |
+| --- | --- | --- |
+| 1st | 6 | 6 |
+| 2nd | 14 | 20 |
+| 3rd | 22 | 42 |
+| 4th | 30 | 72 |
+
+Wake-ups alone never take trust past 85 lost. While they're up in the night, games and petting win no trust back.
+
+A broken night is bad for them too. Each wake-up costs a twentieth of their night's sleep (half an hour for a Lil
+Fella), and the time they're up counts like
+time with the light on, so **3 wake-ups in a night and they wake up with [light sickness](#sick)**.
+
+**Up all night?** After the 3rd wake-up of a night, the time (tap the screen) blinks `12:00`, like an old video
+recorder nobody set: surely the clock is wrong. The next morning the attention icon asks `CLOCK?`, and tapping it opens
+the clock page, headed `UP ALL NIGHT?`. Set the clock (OK, even if nothing changed) and they say `THANKS!`: it was the
+clock's fault, and the trust that night cost comes back. That works once in a fella's life, and the question goes when
+the next night starts. The morning after 2 or more wake-ups they have a joke about it waiting on the attention icon too.
+(In the browser the clock is the computer's, so there's nothing to set: `CLOCK?` just asks why you were both up.)
+
+A daytime nap is different: Play is refused with `ZZZ` and there's nothing to ask.
 
 <img src="img/zzz_refusal-lcd.png" width="168" alt="ZZZ">
 
@@ -149,6 +186,7 @@ If several things are wrong it names the most urgent, in this order:
 | `SICK`, `SICK X2`... | One or more [sicknesses](#sick) | <img src="img/sick_call.png" width="150" alt="SICK X3"> | Medicine |
 | `MESSY` | Anything on the floor, or 3 or more in the box | <img src="img/messy.png" width="150" alt="MESSY"> | Clean (the soap, or tap the box) |
 | `SLEEPY` | Asleep with the light on | <img src="img/asleep_light_on.png" width="150" alt="SLEEPY"> | Light off |
+| `CLOCK?` | The morning after 3 or more [wake-ups](#waking-them-up) in a night | | Tap it and set the clock: the night's trust comes back (once a fella) |
 | `UPSET` | Trust is low (see below) | <img src="img/upset.png" width="150" alt="UPSET"> | Look after them; it mends slowly |
 | `HELLO!`, `CHECK ME` | A first-hour lesson: a Lil Blob asking you to try an icon | <img src="img/lesson_hello.png" width="150" alt="HELLO!"> | Tap the icon it wants |
 
@@ -195,7 +233,7 @@ hour.
 <img src="img/meter_trust-lcd.png" width="168" alt="TRUST: two hearts">
 
 Trust is the Meter's TRUST page. It's lost slowly through neglect: going hungry, being bored, mess left lying, very
-low health.
+low health. It's lost quickly by [waking them up in the night](#waking-them-up).
 
 | Trust lost | What happens |
 | --- | --- |
@@ -203,8 +241,11 @@ low health.
 | 85% | Another sad sound; they always poop on the floor |
 | 100% | The life ends: **Lost trust** |
 
-It comes back at about 3.5 points an hour while they're well kept. Petting, playing and medicine each give a little
-back straight away. Lost trust also shortens their life (it is used up to 80% faster at the worst).
+Trust is out of 100, and each heart on the TRUST page is 25 of it, shown to the nearest quarter heart. A new Lil Blob
+starts at half (two hearts): they don't know you yet, and petting and play build it up. It comes back
+at about 1 point an hour while they're well kept. Each pet gives back 1 point, up to 23 pets an hour (see
+[Caring for Your Fella](Caring-for-Your-Fella.md#fun-and-happiness)). Playing and medicine (5 points a dose) give some back
+straight away too. Lost trust also shortens their life (it is used up to 80% faster at the worst).
 
 ---
 

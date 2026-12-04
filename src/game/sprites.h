@@ -115,6 +115,7 @@ enum SpriteId : uint8_t {
   SPR_SICK_HUNGER,
   SPR_SICK_LIGHT,
   SPR_SYRINGE,
+  SPR_KNIFE,
   SPR_FLOWER,
   SPR_STONE,
   SPR_BERRY,
@@ -144,6 +145,7 @@ enum SpriteId : uint8_t {
   SPR_IC_LOCK,
   SPR_IC_UNLOCK,
   SPR_IC_CALL,
+  SPR_HEART_B,
   SPR_COUNT
 };
 

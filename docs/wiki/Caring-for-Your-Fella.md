@@ -13,7 +13,10 @@ If the belly runs completely empty, your fella gets sick (see below).
 Your fella gets bored over time. Two things cheer them up:
 
 - **Play**: the mini-games raise happiness by how well you did (up to 4 hearts). See [Mini-Games](Mini-Games.md).
-- **Petting**: tap your fella.
+- **Petting**: tap your fella. Each pet sends a heart floating up and wins back 1 point of trust (out of 100), with
+  a little happiness. A pet counts once its heart has floated up, and about 30 seconds of petting (23 pets) counts
+  in an hour. After that they've had enough: they shake their head. An hour after the first pet, petting counts
+  again.
 
 A fella who stays at zero happiness for a long time becomes too sad to live. See [Endings](Endings.md).
 

@@ -18,7 +18,7 @@ constexpr D PI = 3.141592653589793;
 
 uint8_t* B = nullptr;   // the 40x28 frame being drawn
 bool MEAL = true;       // the big meal, else the snack
-int MV = 0;             // Marshy's wall
+int MV = 0;             // the feed's variant (eatfx.h: Marshy's wall, Toasty's seasoning)
 bool INV = false;       // lightning flash
 
 // ---- maths, exactly as the lab's
@@ -268,8 +268,14 @@ void puddle(D t) {
 
 // TOASTY: the crust (with his eyes) pops up like a toaster, the fish hops up and slides into the middle, the
 // crust comes down: a sandwich. His mouth on the bottom slice does the chewing.
+// Seasoned (1 feed in 5, eatfx.h): the fish gets in a little quicker and, before the crust comes down, he gives
+// himself a shake: a puff of grey powder off the crust, and a sprinkle of it settles on the fish.
 void toasty(D t) {
+  const bool salt = seasoned(MV);
   const D y0 = 19, mid = 20;
+  const D hop0 = salt ? 1.85 : 1.9, hop1 = salt ? 2.2 : 2.4, slid = salt ? SEASON_SHAKE : 3.0;   // the fish: hops up, slides in, is in
+  const D S0 = SEASON_SHAKE, S1 = S0 + 0.4;                                                      // the shake
+  const bool shake = salt && t >= S0 && t < S1;
   D x = 3, bob = 0, lid = 0, fx = 28, fy = 23;
   if (t < 0.4) fy = dropY(t, 0, 0.4, 23);
   if (t >= 0.4 && t < 1.5) { const D k = pr(t, 0.4, 1.5); x = 3 + jr(k * 11); bob = hop(k, 5, 1); }
@@ -282,9 +288,9 @@ void toasty(D t) {
   else if (t >= 4.3 && t < 4.9) lid = jr(lerp(3, 1, ez(pr(t, 4.3, 4.5))));
   else if (t >= 4.9 && t < 5.3) lid = jr(lerp(1, 0, ez(pr(t, 4.9, 5.1))));
   else if (t >= 5.3 && t < 5.9) lid = jr(sin(pr(t, 5.3, 5.9) * PI) * 4);
-  if (t >= 1.9 && t < 2.4) { const D k = ez(pr(t, 1.9, 2.4)); fy = jr(lerp(23, 18, k)) - jr(sin(k * PI) * 3); }
-  else if (t >= 2.4 && t < 3.0) { fy = 18; fx = jr(lerp(28, mid, ez(pr(t, 2.4, 3.0)))); }
-  else if (t >= 3.0) { fy = 18; fx = mid; }
+  if (t >= hop0 && t < hop1) { const D k = ez(pr(t, hop0, hop1)); fy = jr(lerp(23, 18, k)) - jr(sin(k * PI) * 3); }
+  else if (t >= hop1 && t < slid) { fy = 18; fx = jr(lerp(28, mid, ez(pr(t, hop1, slid)))); }
+  else if (t >= slid) { fy = 18; fx = mid; }
   const int fstage = t < 3.7 ? 0 : t < 4.3 ? 1 : t < 4.9 ? 2 : 3;
   const bool chew = t >= 3.3 && t < 5.1 ? fabs(sin((t - 3.3) * 6.5)) > 0.55 : false;
   const bool open = t >= 3.3 && t < 5.1 && fl((t - 3.3) * 6.5 / PI * 2) % 2 == 0;
@@ -292,9 +298,25 @@ void toasty(D t) {
   const bool happy = t >= 5.1 && t < 6.0;
   if (fstage < 3) food(fx, fy + (chew ? 1 : 0), fstage);
   const D by = y0 - bob;
-  put(spr, x, by, PO().R(4, 8).NoE());
-  put(spr, x, by - lid, PO().R(0, 3));
-  put(spr, x, by - lid, PO().R(4, 4).OnlyE().S(happy));
+  if (salt && t >= S0 && (t < 3.0 || lid > 5)) {   // (drawn under him; gone once the crust comes down over it)
+    const FDs F = FD();
+    const D cy = y0 - 9 + 3;   // the underside of the lifted crust
+    // the puff: grey dots burst out round the crust and are gone
+    const D pk = pr(t, S0, S0 + 0.3);
+    if (t < S0 + 0.3 && (pk < 0.6 || fl(t * 20) % 2 == 0))
+      for (int i = 0; i < 6; i++) { const D a = PI * i / 5; set(x + 6 + cos(a) * (4 + 4 * pk), cy + sin(a) * (1 + 2 * pk), 2); }
+    // the sprinkle: dots drift down off it and settle on the fish
+    for (int i = 0; i < 8; i++) {
+      const D t0 = S0 + 0.02 + i * 0.03, k = pr(t, t0, t0 + 0.2);
+      if (t < t0) continue;
+      const D px = x + 3 + rnd(i + 11) * 6, tx = mid - F.w / 2 + 1 + rnd(i + 3) * (F.w - 2);
+      set(lerp(px, tx, k), lerp(cy + 1, fy - 1, k * k), 2);
+    }
+  }
+  const D sx = shake ? (fl(t * 24) % 2 ? 1 : -1) : 0, sl = shake ? fl(t * 24) % 2 : 0;   // the shake: side to side, the crust jiggling
+  put(spr, x + sx, by, PO().R(4, 8).NoE());
+  put(spr, x + sx, by - lid + sl, PO().R(0, 3));
+  put(spr, x + sx, by - lid + sl, PO().R(4, 4).OnlyE().S(happy || shake));   // (eyes screwed shut for the shake)
   if (t >= 1.55 && t < 2.0 && fl(t * 12) % 2 == 0) { rect(x + 13, y0 - 8, 1, 3, 3); rect(x + 13, y0 - 4, 1, 1, 3); }
   if (t >= 3.7 && t < 5.1) for (int i = 0; i < 4; i++) { const D k = md((t - 3.7) * 1.6 + i * 0.25, 1); set(x + 6 + (rnd(i) - 0.5) * 18 * k, 21 + 6 * k * k * 3 - 6 * k, 2); }
   if (t > 6.0 && fl(t * 5) % 2 == 0) spark(x + 12, y0 - 1);
@@ -304,7 +326,7 @@ void toasty(D t) {
 // and ricochets into his open mouth. Three squishy chews.
 void marshy(D t) {
   const D x = 11, y0 = 18, mxx = 19.5, my = 23;
-  const FDs F = FD(); const bool flip = MV == 1;
+  const FDs F = FD(); const bool flip = (MV & 1) == 1;
   auto X = [&](D v) { return flip ? 39 - v : v; };
   const D cw = 0.5 + F.w / 2, headTop = y0 - F.h;
   D fx = 15, fy = -8, scl = 1; bool show = true;

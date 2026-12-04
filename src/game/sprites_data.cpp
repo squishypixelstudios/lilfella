@@ -1251,6 +1251,13 @@ static const uint8_t px_SYRINGE[] = {
   0,1,1,1,1,1,1,1,1,1,1,0,  // .XXXXXXXXXX.
   0,0,0,0,1,0,0,0,0,0,0,0,  // ....X.......
 };
+// Toasty's medicine: a bread knife (point left, edge down) that slices the sickness off him
+static const uint8_t px_KNIFE[] = {
+  1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,  // XXXXXXXXXXXXXXXXXXX
+  1,5,5,5,5,5,5,5,5,5,5,1,4,4,4,4,4,4,1,  // X----------XGGGGGGX
+  0,1,5,5,5,5,5,5,5,5,5,1,1,1,1,1,1,1,1,  // .X---------XXXXXXXX
+  0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,  // ..XXXXXXXXXX.......
+};
 // a found treasure: a flower
 static const uint8_t px_FLOWER[] = {
   0,1,0,1,0,  // .X.X.
@@ -1680,6 +1687,15 @@ static const uint8_t px_IC_CALL[] = {
   0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,  // ................
   0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,  // ................
 };
+// a broken heart: woken up in the night (the WAKE UP? question, and it floats up off them)
+static const uint8_t px_HEART_B[] = {
+  0,1,1,0,1,1,0,  // .XX.XX.
+  1,1,1,0,1,1,1,  // XXX.XXX
+  1,1,0,1,1,1,1,  // XX.XXXX
+  0,1,1,0,1,1,0,  // .XX.XX.
+  0,0,1,0,1,0,0,  // ..X.X..
+  0,0,0,1,0,0,0,  // ...X...
+};
 
 const Sprite SPRITES[SPR_COUNT] = {
   {9, 14, px_DROPPER},
@@ -1788,6 +1804,7 @@ const Sprite SPRITES[SPR_COUNT] = {
   {7, 6, px_SICK_HUNGER},
   {7, 6, px_SICK_LIGHT},
   {12, 5, px_SYRINGE},
+  {19, 4, px_KNIFE},
   {5, 5, px_FLOWER},
   {4, 3, px_STONE},
   {5, 5, px_BERRY},
@@ -1817,6 +1834,7 @@ const Sprite SPRITES[SPR_COUNT] = {
   {16, 16, px_IC_LOCK},
   {16, 16, px_IC_UNLOCK},
   {16, 16, px_IC_CALL},
+  {7, 6, px_HEART_B},
 };
 
 }  // namespace lf

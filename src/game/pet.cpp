@@ -48,9 +48,9 @@ const char* endingName(uint8_t e) {
 
 void Pet::newPet(uint32_t seed, const char* name) {
   memset(&d, 0, sizeof(d));
-  restAcc = upAcc = 0; wearAcc = 0;
+  restAcc = upAcc = 0; wearAcc = 0; petAcc = 0; upLate = false; upT = 0;
   strncpy(d.name, name, sizeof(d.name) - 1);
-  d.hunger = 20; d.fun = 20; d.health = 100; d.chonk = 34; d.resent = 0;   // a new Lil Blob arrives hungry and bored: lots to do
+  d.hunger = 20; d.fun = 20; d.health = 100; d.chonk = 34; d.resent = 50;   // a new Lil Blob arrives hungry, bored and unsure of you (trust at half): lots to do
   rng = seed * 2654435761u + 0x9E3779B9u;
   if (!rng) rng = 1;
   for (int i = 0; i < 5; i++) rnd();
@@ -153,10 +153,21 @@ void Pet::petIt(float amt) {
   clampAll();
 }
 
+bool Pet::petOnce() {
+  if (upLate) { d.fun += PET_FUN; clampAll(); return true; }   // up in the night: a cuddle, but no trust back for it (nor the hour's petting used)
+  if (petHadEnough()) return false;
+  if (!d.petLeftS) { d.petLeftS = (uint16_t)PET_WINDOW; d.petsUsed = 0; petAcc = 0; }   // the first pet starts the hour
+  d.petsUsed++;
+  d.fun += PET_FUN;
+  d.resent -= PET_TRUST;
+  clampAll();
+  return true;
+}
+
 void Pet::exercise(float funGain, float chonkLoss) {
   d.fun += funGain;
   d.chonk -= chonkLoss;
-  d.resent -= funGain * 0.2f;
+  if (!upLate) d.resent -= funGain * 0.2f;   // (woken in the night to play: fun, but it wins no trust back)
   clampAll();
 }
 
@@ -174,6 +185,14 @@ void Pet::wakeGently() {
   if (!sleeping) return;
   sleeping = false;
   push(EV_WAKE);
+}
+
+void Pet::wakeAtNight(float lostSleep) {
+  sleeping = false;
+  upLate = true;
+  upT = WAKE_UP_SECS;
+  d.nightLight += lostSleep;         // lying awake after: a bad night (judged in the morning, with the light)
+  push(EV_WOKE_ANGRY, 0);            // GRR!
 }
 
 float Pet::scoop(int n) {
@@ -208,9 +227,18 @@ void Pet::tick(float dt, const SimCtx& cx) {
   // Bedtime simply follows the clock (there was a body clock here that stopped a changed clock from skipping or
   // forcing sleep; it was taken out: setting the clock does move their sleep). Its two save fields stay, at 0.
   const bool want = !d.exploring && (night || nap > 0);   // (out exploring at bedtime: they are sent home first, below)
-  if (!sleeping && want && grump <= 0) { sleeping = true; push(EV_SLEEP); }
+  if (upT > 0) upT -= dt;
+  if (!night) upLate = false;   // (morning came while they were up)
+  if (!sleeping && want && grump <= 0 && upT <= 0) { sleeping = true; upLate = false; push(EV_SLEEP); }
   else if (sleeping && !want) { sleeping = false; push(EV_WAKE); }
-  d.upU = 0;
+
+  // ---- petting: the hour since the first pet runs out, and petting wins trust back again ----
+  if (d.petLeftS) {
+    petAcc += dt;
+    const float whole = floorf(petAcc);
+    if (whole >= d.petLeftS) { d.petLeftS = 0; d.petsUsed = 0; petAcc = 0; }
+    else { d.petLeftS = (uint16_t)(d.petLeftS - (int)whole); petAcc -= whole; }
+  }
 
   // ---- needs ----
   float hungerRate, funRate;
@@ -240,7 +268,8 @@ void Pet::tick(float dt, const SimCtx& cx) {
   if (d.hunger <= 0 && !(d.sick[3] & SF_HUNGER_LATCH)) { d.sick[3] |= SF_HUNGER_LATCH; getSick(SICK_HUNGER); }
   else if (d.hunger >= 25) d.sick[3] &= (uint8_t)~SF_HUNGER_LATCH;
   // a night's sleep with the light left on: count it, and judge it when the night is over
-  if (sleeping && night) { d.nightSleep += dt; if (!cx.lightOff) d.nightLight += dt; }   // (a newborn's test nap isn't a night's sleep)
+  // (woken up in the night: the time they're up counts as a night with the light on, see wakeAtNight)
+  if (night && (sleeping || upLate)) { d.nightSleep += dt; if (!sleeping || !cx.lightOff) d.nightLight += dt; }   // (a newborn's test nap isn't a night's sleep)
   else if (!cx.night && d.nightSleep > 0) {
     if (d.nightSleep >= 600.0f && d.nightLight > SICK_LIGHT_FRAC * d.nightSleep) getSick(SICK_LIGHT);
     d.nightSleep = 0; d.nightLight = 0;

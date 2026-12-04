@@ -275,10 +275,16 @@ const YeetPhys PHYS[5] = {
 enum ObKind : uint8_t { OB_TRAMP, OB_ROCK, OB_BIRD, OB_CLOUD, OB_GUST, OB_MUD, OB_SPRING, OB_BUMPER, OB_WALL, OB_KINDS };
 const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: a tall post, a rock to clear)
 // how each look flies, lands, and what it shouts when it goes
-enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF };
-// (TR_FEATHER is not a look's trail: it's the burst when a bird is hit)
-enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER };
-enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH, LD_STILL };   // (LD_STILL: no landing of their own, they just stop)
+enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF, FL_TOAST };
+// (TR_FEATHER is not a look's trail: it's the burst when a bird is hit. TR_POWDER: the grey flecks in TR_TOAST's)
+enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER, TR_TOAST, TR_POWDER };
+enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH, LD_STILL, LD_HERO };   // (LD_STILL: no landing of their own, they just stop)
+// Toasty (FL_TOAST): off the sling upright like anyone, then a quick flip round in the air and rear-first till he
+// first hits the ground, lying flat out with his crust trailing, glancing back over it; from there on he's upright
+// like anyone. A contrail of crumbs and powder falls behind him (TR_TOAST), and he lands like a hero: a big squash,
+// then he stands and holds it (LD_HERO).
+constexpr float TOAST_FLIP_AT = 0.3f, TOAST_FLIP_STEP = 0.06f;   // when the flip starts, and each quarter turn of it
+constexpr int TOAST_FLIP_STEPS = 5;                               // a turn and a quarter, ending rear-first
 struct Style { uint8_t fly, trail, land; const char* cry; };
 const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment names the Form, then the look)
   {FL_STRETCH, TR_GOO, LD_SPLAT, "WHEE!"},      // F_DROPPER: (the dropper: never plays)
@@ -299,7 +305,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_WOBBLE, TR_GOO, LD_SLOSH, "SLOSH!"},      // F_TN_SLOSH: Slosh: sloshes about, doesn't flatten
   {FL_WOBBLE, TR_STAR, LD_DIZZY, "WOBBLE"},     // F_TN_WOBBLES: Wobbles
   {FL_PUFF, TR_HEART, LD_HOP, "MALLOW"},        // F_TN_MALLOW: Mallow
-  {FL_SPINB, TR_CRUMB, LD_FACE, "TOAST!"},      // F_TN_TOASTY: Toasty
+  {FL_TOAST, TR_TOAST, LD_HERO, "TOAST!"},      // F_TN_TOASTY: Toasty: flies rear-first, lands like a hero
   {FL_STRETCH, TR_HEART, LD_HOP, "MARSH!"},     // F_AD_MARSHY: Marshy
   {FL_FLAIL, TR_STAR, LD_POSE, "BOOP!"},        // F_AD_BOOP: Boop
   {FL_FLAIL, TR_HEART, LD_DIZZY, "FUBZ!"},      // F_AD_FUBZ: Fubz
@@ -346,7 +352,7 @@ void Game::yeetLaunch(float pullX, float pullY) {
   if (sy + pullY + hh * 0.5f > GY) pullY = GY - hh * 0.5f - sy;   // (not down through the ground)
   Y.x = seatX(spriteW(id)) + pullX; Y.y = sy + pullY;
   Y.vx = -pullX * P.k; Y.vy = -pullY * P.k;
-  Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false;
+  Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false; Y.touched = false;
   sound(SND_WHOOSH);
 }
 
@@ -411,7 +417,11 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
       if (tiny) { const int mid = w / 2, extra = W2 - w; c = u < mid ? u : u <= mid + extra ? mid : u - extra; }
       const int r = rowOf[v < HR ? v : HR - 1];
       if (flip) c = w - 1 - c;
-      const uint8_t p = sp.px[r * w + c];
+      uint8_t p = sp.px[r * w + c];
+      if (mode == 2) {   // eyes moved a row up the picture (Toasty flying rear-first: looking back over his crust)
+        if (p == 2) p = 0;
+        if (r + 1 < h && sp.px[(r + 1) * w + c] == 2) p = 2;
+      }
       if (!p) continue;
       if (tiny && p == 2 && W2 > w) continue;   // (widened: the eyes are put back together in the middle, below)
       if (p == 2 && mode == 1 && r + 1 < h && sp.px[(r + 1) * w + c] == 2) continue;   // eyes squeezed shut
@@ -537,7 +547,7 @@ void Game::yeetStep(float dtReal) {
     if (Y.gustT > 0) Y.gustT -= h;
     // the ground
     if (Y.y + hy >= GY) {
-      Y.y = GY - hy;
+      Y.y = GY - hy; Y.touched = true;
       if (Y.vy > 10.0f && !Y.inMud) { Y.vy = -Y.vy * P.rest; Y.squash = 0.15f; sound(SND_BOUNCE); }
       else if (Y.vy >= 0) { if (!Y.splatDone) { Y.splatDone = true; sound(SND_SPLAT); } Y.vy = 0; Y.onGround = true; }   // (on their way up off the ground: leave them be)
     }
@@ -559,13 +569,18 @@ void Game::yeetStep(float dtReal) {
   if (st.fly == FL_ROLL) Y.spin += Y.vx * dtReal / (sw * 0.8f) * 4.0f / PI_F;
   else if (st.fly == FL_SPIN || st.fly == FL_SPINB) { if (!Y.onGround || fabsf(Y.vx) > 5) Y.spin += dtReal * speed * 0.12f; }
   // a trail behind them
-  if (st.trail != TR_NONE && !Y.onGround && speed > 8.0f && ((int)(Y.t * 12) != (int)((Y.t - dtReal) * 12))) {
+  const bool toast = st.trail == TR_TOAST;
+  const float rate = toast ? 20.0f : 12.0f;   // (Toasty's contrail: thicker)
+  if (st.trail != TR_NONE && !Y.onGround && speed > 8.0f && ((int)(Y.t * rate) != (int)((Y.t - dtReal) * rate))) {
     for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) {
-      Y.pt[k] = {Y.x - (Y.vx > 0 ? sw * 0.5f : -sw * 0.5f), Y.y + pet.rndRange(-2, 2), -Y.vx * 0.1f, st.trail == TR_GOO ? 6.0f : st.trail == TR_LEAF ? 3.0f : -1.0f, 0.6f, st.trail};
+      const float back = ((Y.rot & 1) ? sh : sw) * 0.5f;   // (from behind them, however they're turned)
+      if (toast)   // crumbs and flecks of powder that drift off behind and fall
+        Y.pt[k] = {Y.x - (Y.vx > 0 ? back : -back), Y.y + pet.rndRange(-2, 2), -Y.vx * 0.1f + pet.rndRange(-3, 3), pet.rndRange(-5, 0), 0.6f, (uint8_t)(pet.rnd() % 3 ? TR_TOAST : TR_POWDER)};
+      else Y.pt[k] = {Y.x - (Y.vx > 0 ? sw * 0.5f : -sw * 0.5f), Y.y + pet.rndRange(-2, 2), -Y.vx * 0.1f, st.trail == TR_GOO ? 6.0f : st.trail == TR_LEAF ? 3.0f : -1.0f, 0.6f, st.trail};
       break;
     }
   }
-  for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life > 0) { auto& q = Y.pt[k]; q.life -= dtReal; q.x += q.vx * dtReal; q.y += q.vy * dtReal; if (q.k == TR_GOO || q.k == TR_FEATHER) q.vy += 30.0f * dtReal; }
+  for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life > 0) { auto& q = Y.pt[k]; q.life -= dtReal; q.x += q.vx * dtReal; q.y += q.vy * dtReal; if (q.k == TR_GOO || q.k == TR_FEATHER || q.k == TR_TOAST || q.k == TR_POWDER) q.vy += 30.0f * dtReal; }
   // the camera follows (up too, when they go high)
   const float tx = Y.x - 13.0f > 0 ? Y.x - 13.0f : 0;
   Y.camX += (tx - Y.camX) * clampFloat(dtReal * 7.0f, 0, 1);
@@ -713,6 +728,7 @@ void Game::screenYeet() {
       case TR_PUFF: m_.rect(x, y, 2, 2, SH_MID); break;
       case TR_GOO: m_.set(x, y, SH_MID); break;
       case TR_FEATHER: m_.set(x, y, SH_INK); break;   // (the look the feathers always had)
+      case TR_POWDER: m_.set(x, y, SH_MID); break;
       default: m_.set(x, y, SH_INK); break;   // crumbs
     }
   }
@@ -739,9 +755,19 @@ void Game::screenYeet() {
       case FL_STIFF: mode = 1; break;
       case FL_FLAIL: if (air) { flip = (int)(Y.t * 7) & 1; bob = ((int)(Y.t * 10) & 1) ? -1.0f : 0.0f; } break;
       case FL_PUFF: if (air) { sxs = sys = 1.2f; } break;
+      case FL_TOAST: {   // upright off the sling, then the flip: quarter turns backwards till his rear leads
+        if (Y.touched) break;   // (down once: the stunt's over, he bounces along upright like anyone)
+        const int n = Y.t < TOAST_FLIP_AT ? 0 : (int)((Y.t - TOAST_FLIP_AT) / TOAST_FLIP_STEP) + 1;
+        const bool right = fabsf(Y.vx) >= 1.0f ? Y.vx > 0 : Y.rot != 1;   // (all but stopped: whichever way he was)
+        if (n < TOAST_FLIP_STEPS) rot = n ? (right ? -n : n) & 3 : 0;
+        else { rot = right ? 3 : 1; mode = 2; }   // flat out, rear first, crust trailing, looking back over it
+        break;
+      }
       default: break;
     }
-    if (Y.squash > 0) { sxs *= 1.3f; sys *= 0.7f; }
+    // a bounce squashes them wider and flatter on the screen: turned on their side, that's the picture's other way
+    // round (squashed the picture's way, a turned fella was pulled up tall and thin, his corners into spikes)
+    if (Y.squash > 0) { if (rot & 1) { sxs *= 0.7f; sys *= 1.3f; } else { sxs *= 1.3f; sys *= 0.7f; } }
     // Ballboi is a ball, but his picture is wider than it is tall: turned on its side it stood taller, and when he
     // stopped and turned upright he seemed to squash down. Turned, he's drawn to his upright size.
     if (f == F_AD_BALLBOI && (rot & 1)) { sxs *= (float)sh / sw; sys *= (float)sw / sh; }
@@ -761,6 +787,12 @@ void Game::screenYeet() {
       case LD_PUDDLE: { const float k = t < 0.6f ? t / 0.6f : t < 1.2f ? 1 : clampFloat(1 - (t - 1.2f) / 0.5f, 0, 1); sxs = 1 + 0.5f * k; sys = 1 - 0.65f * k; break; }
       case LD_SPINOUT: { rot = t < 1.2f ? (int)((1.2f * t - 0.5f * t * t) * 6.0f) & 3 : 0; break; }   // (a spin that slows, then stops upright)
       case LD_HOP: bob = -fabsf(sinf(t * 9.0f)) * 2.5f * clampFloat(1 - t / 1.5f, 0, 1); break;
+      case LD_HERO: {   // the superhero landing: a big squash, then he springs up straight and holds it, stock still, a glint off his crust
+        if (t < 0.3f) { const float k = 1 - t / 0.3f; sxs = 1 + 0.35f * k; sys = 1 - 0.38f * k; }   // (no stretch after: a taller toast doubled his eyes)
+        if (t >= 0.3f && t - dt < 0.3f) sound(SND_SPARKLE);
+        if (t > 0.45f && t < 1.15f && ((int)(t * 8) & 1)) m_.sprite(SXo(fx + sw * 0.5f - 1), SYo(fy - sh * 0.5f - 3), SPR_SPARK);
+        break;
+      }
       default: break;
     }
   }
@@ -778,7 +810,9 @@ void Game::screenYeet() {
   const bool odd = rot & 1;
   const int W2 = (int)lroundf(sw * sxs) < 1 ? 1 : (int)lroundf(sw * sxs), H2 = (int)lroundf(sh * sys) < 1 ? 1 : (int)lroundf(sh * sys);
   const float RH = (float)(odd ? W2 : H2);   // drawn height, as drawYeetFella works it out
-  if (Y.phase >= 2 && (Y.onGround || Y.phase == 3) && fy + (odd ? sw : sh) * 0.5f >= GY - 0.6f) fy = GY - RH * 0.5f - bob;
+  // (whether they're down is the physics' body, turned as it last was: drawn upright on landing, a fella who came
+  // down on his side would otherwise be left standing in the air)
+  if (Y.phase >= 2 && (Y.onGround || Y.phase == 3) && fy + ((Y.rot & 1) ? sw : sh) * 0.5f >= GY - 0.6f) fy = GY - RH * 0.5f - bob;
   if (fy + bob + RH * 0.5f > GY) fy = GY - RH * 0.5f - bob;
   if (spk) {   // SpikyBoi: his body on the ground, his head on its spring (as when he eats: eatfx.cpp spiky)
     rot = 0; Y.rot = 0;

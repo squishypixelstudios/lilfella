@@ -41,7 +41,6 @@ struct Reporter {
       if (total > pTotal) { b->poops += total - pTotal; cur.poops += total - pTotal; }
       if (d.floorMess > pFloor) b->floorPoops += d.floorMess - pFloor;
       if (g.pet.sleeping && !pSleep) b->sleepStarts++;
-      if (d.bubblesOnFloor > pHb) b->bubbles += d.bubblesOnFloor - pHb;
       if (d.pad1[0] > pMist) b->mistakes += d.pad1[0] - pMist;
       if (g.tutWant_ >= 0 && pTut < 0) { b->lessonAsk++; b->ask[g.tutWant_]++; }
       const bool done = d.pad2 & 0x4000;
@@ -52,7 +51,7 @@ struct Reporter {
       pForm = f;
       if (d.health < cur.minHealth) cur.minHealth = d.health;
     }
-    pTotal = total; pFloor = d.floorMess; pHb = d.bubblesOnFloor; pTut = g.tutWant_; pMist = d.pad1[0];
+    pTotal = total; pFloor = d.floorMess; pHb = 0; pTut = g.tutWant_; pMist = d.pad1[0];
     pSleep = g.pet.sleeping; pDone = d.pad2 & 0x4000; pScr = g.scr;
   }
   // frames: 33 ms while touching/watching closely, 100 ms otherwise (the game clamps dt to 0.1 s, so this stays exact)
@@ -129,8 +128,7 @@ struct Reporter {
       tapD(MW / 2, 20); cur.pick = pickWant; wait(2.5f); settle(); return true;
     }
     if (g.scr != S_MAIN) { tapI(IC_METER); settle(); if (g.scr != S_MAIN) { g.debugAct(-1); fr(); } return true; }
-    if (d.bubblesOnFloor) { tapD(0, MH - 2); wait(0.3f); return true; }
-    if (d.giftOnFloor) { tapD(d.bubblesOnFloor * 3 + 3, MH - 3); wait(0.3f); return true; }
+    if (d.giftOnFloor) { tapD(3, MH - 3); wait(0.3f); return true; }
     const CallReason why = g.callReason();
     if (why != CR_NONE && why != CR_HELLO && why != CR_CHECK) { tapI(IC_CALL); wait(0.8f); count(&Bin::checks); }   // look at what they want
     if (why == CR_SICK || d.health < 35) { tapI(IC_MEDS); count(&Bin::meds); wait(2.6f); if (trace) printf("   meds -> health %.0f scr %d an %d\n", d.health, (int)g.scr, (int)g.an_); return true; }
@@ -569,7 +567,7 @@ struct TouchMap {
       // the same scene, set up afresh before each tap
       auto scene = [&]() {
         d.age = L.age; d.pad0[0] = L.pad; d.exploring = 0; g->pet.sleeping = false; d.pad1[1] = 0; 
-        d.bubblesOnFloor = hb; d.giftOnFloor = gift; d.floorMess = mess; d.droppings = drop; d.giftAge = d.messAge = 0;
+        d.petsUsed = 0; d.petLeftS = 0; d.giftOnFloor = gift; d.floorMess = mess; d.droppings = drop; d.giftAge = d.messAge = 0;
         g->lastForm_ = g->form(); g->pottyPending_ = 0; d.digestTimer = 9999; g->msgT_ = 0; g->clockShowT_ = 0; g->petCd_ = 0;
         g->setScreen(S_MAIN); g->blobX_ = g->blobTx_ = startX;
         g->stepT_ = 99; g->updateBlobWalk();   // the walking limits only (no random steps), so every tap sees the same scene
@@ -587,7 +585,7 @@ struct TouchMap {
       if (overItems || overMess || overBox) { if (room < cw) forced++; else overlaps++; }
       // taps on the middle of each thing
       if (gift && !overItems) { scene(); taps++; R.tapD(3, FLOOR - 2); R.fr(); if (!d.giftOnFloor) tapsOk++; else printf("      miss gift: look %d x %d w %d\n", (int)g->form(), cx, cw); }
-      if (!overBox && !overMess) { scene(); taps++; R.tapD(cx + cw / 2, FLOOR - spriteH(idle) / 2); R.fr(); if (g->scr == S_ANIM && g->an_ == AN_PET) tapsOk++; else printf("      miss fella: look %d x %d w %d scr %d an %d hb %d->%d gift %d->%d clock %.1f catX %.1f sl %d\n", (int)g->form(), cx, cw, (int)g->scr, (int)g->an_, hb, d.bubblesOnFloor, gift, d.giftOnFloor, g->clockShowT_, g->blobX_, (int)g->pet.sleeping); }
+      if (!overBox && !overMess) { scene(); taps++; R.tapD(cx + cw / 2, FLOOR - spriteH(idle) / 2); R.fr(); if (g->scr == S_ANIM && g->an_ == AN_PET) tapsOk++; else printf("      miss fella: look %d x %d w %d scr %d an %d hb %d->%d gift %d->%d clock %.1f catX %.1f sl %d\n", (int)g->form(), cx, cw, (int)g->scr, (int)g->an_, hb, d.petsUsed, gift, d.giftOnFloor, g->clockShowT_, g->blobX_, (int)g->pet.sleeping); }
       if (!drop || cx + cw <= MW - 10) { scene(); taps++; R.tapD(MW - 5, FLOOR - 6); R.fr();   // the smell at the right edge opens the litter game when there is poop
         if (drop ? g->scr == S_SCRUB : g->scr != S_SCRUB) tapsOk++; else printf("      miss smell: look %d x %d w %d scr %d drop %d\n", (int)g->form(), cx, cw, (int)g->scr, drop); }
     }

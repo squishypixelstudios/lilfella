@@ -143,7 +143,7 @@ static int cmdShots() {
   for (int k = 2; k < 8; k++) { tapIcon(g, p, IC_METER); run(g, p, 0.2f); char nm[24]; snprintf(nm, sizeof nm, "meter_%d", k); shot(g, nm); }
   tapIcon(g, p, IC_METER); run(g, p, 0.3f);
   // stage 0 with mess and gifts
-  g.pet.d.age = 3 * HOUR; g.pet.d.pad0[0] = 1; g.pet.d.droppings = 2; g.pet.d.bubblesOnFloor = 2; g.pet.d.hunger = 60; g.pet.d.fun = 60;
+  g.pet.d.age = 3 * HOUR; g.pet.d.pad0[0] = 1; g.pet.d.droppings = 2; g.pet.d.hunger = 60; g.pet.d.fun = 60;
   run(g, p, 3); shot(g, "stage0_mess");
   tapIcon(g, p, IC_LITTER); run(g, p, 0.9f); shot(g, "cleaning");
   run(g, p, 1.5f);
@@ -156,7 +156,7 @@ static int cmdShots() {
   for (int i = 0; i < 300 && g.scr == S_DODGE; i++) step(g, p);
   run(g, p, 0.5f);
   // growing up: the picker opens at each stage; flip through every look, then pick
-  g.scr = S_MAIN; g.pet.d.droppings = 0; g.pet.d.bubblesOnFloor = 0; g.pet.d.health = 90; g.pet.d.pad0[0] = 0;
+  g.scr = S_MAIN; g.pet.d.droppings = 0; g.pet.d.health = 90; g.pet.d.pad0[0] = 0;
   const float ages[3] = {BABY_END + 60, CHILD_END + 60, TEEN_END + 60};
   const int counts[3] = {3, 3, 7};
   for (int st = 0; st < 3; st++) {
@@ -174,8 +174,8 @@ static int cmdShots() {
     run(g, p, 2.5f);
     char nm[32]; snprintf(nm, sizeof nm, "grown_stage%d", st + 1); shot(g, nm);
   }
-  g.pet.d.giftOnFloor = GIFT_FLOWER; g.pet.d.bubblesOnFloor = 1; g.pet.d.floorMess = 1; g.pet.d.droppings = 2; run(g, p, 1); shot(g, "adult_gift");
-  g.pet.d.giftOnFloor = 0; g.pet.d.bubblesOnFloor = 0; g.pet.d.floorMess = 0; g.pet.d.droppings = 0;
+  g.pet.d.giftOnFloor = GIFT_FLOWER; g.pet.d.floorMess = 1; g.pet.d.droppings = 2; run(g, p, 1); shot(g, "adult_gift");
+  g.pet.d.giftOnFloor = 0; g.pet.d.floorMess = 0; g.pet.d.droppings = 0;
   g.pet.d.pad0[0] = 42; run(g, p, 3); shot(g, "adult_loaf");
   // sleeping, light off
   g.pet.sleeping = true; run(g, p, 1); shot(g, "sleeping");
@@ -428,7 +428,7 @@ static int cmdFlows() {
     tapIcon(h, q, IC_LIGHT); h.pet.nap = 0; h.pet.wakeGently(); h.simulate(40, false); run(h, q, 0.5f);
     if (!d.droppings) { printf("FAIL no poop after waking\n"); bad++; }
     if (h.anim() != AN_POTTY) { printf("FAIL no trip to the box after waking (anim %d)\n", h.anim()); bad++; }
-    d.bubblesOnFloor = 0; d.giftOnFloor = 0;   // (a crowded floor leaves no room to wander)
+    d.giftOnFloor = 0;   // (a crowded floor leaves no room to wander)
     if (!h.displayOn()) { tap(h, q, 92, 120); run(h, q, 0.3f); }   // (the screen may have gone off: they only wander while it is on)
     const float before = h.blobX(); run(h, q, 3.0f); const float out = h.blobX(); float lowest = out, highest = out;
     for (int i = 0; i < 25 * 30; i++) { h.idleSec = 0; step(h, q); if (h.blobX() < lowest) lowest = h.blobX(); if (h.blobX() > highest) highest = h.blobX(); }   // (they wander at random: they just must not stay put)
@@ -1772,6 +1772,122 @@ struct NewTests {
     { SimPlat q; Game h(&q); h.begin(); hatch(h, q); h.pet.d.pad2 = (h.pet.d.pad2 & ~0xFF) | 0xBF;
       check(h.lessonsDone(), "all 7 lessons done without ever touching LOCK"); }
   }
+  // Petting: a pet a heart (PET_SECS), 1.0 trust each, 23 an hour (30 s of petting), then a shake of the head until
+  // the hour from the first pet is up. The meter: four hearts of 25, each filled by quarters.
+  void petting() {
+    printf("petting\n");
+    SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+    PetData& d = g.pet.d; d.digestTimer = 1e6f; d.droppings = 0; d.floorMess = 0; d.giftOnFloor = 0; d.hunger = 80; d.fun = 60;
+    g.setScreen(S_MAIN); run(g, p, 0.5f);
+    auto petTap = [&]() { g.blobX_ = g.blobTx_ = 10; tapDot(g, p, 13, FLOOR_ROW - 2); run(g, p, 0.1f); };
+    d.resent = 50; petTap();
+    check(g.an_ == AN_PET && fabsf(d.resent - (50 - PET_TRUST)) < 0.01f && d.petsUsed == 1 && d.petLeftS > 3500, "a pet: the heart, and exactly 1.0 trust back");
+    { const float r = d.resent; petTap(); check(fabsf(d.resent - r) < 0.01f && d.petsUsed == 1, "a tap while the heart floats up: nothing more"); }
+    int pets = 1, refused = 0;
+    for (int i = 0; i < 40; i++) {
+      run(g, p, PET_SECS + 0.3f); g.setScreen(S_MAIN);
+      const float r = d.resent; petTap();
+      if (g.an_ == AN_PET && d.resent < r - 0.5f) pets++; else if (g.an_ == AN_REFUSE && fabsf(d.resent - r) < 0.01f) refused++;
+    }
+    { char b[100]; snprintf(b, sizeof b, "an hour's petting: %d pets count (30 s / %.1f s), %d shakes of the head", pets, PET_SECS, refused);
+      check(pets == 23 && refused == 18 && fabsf(d.resent - 27) < 0.1f, b); }
+    run(g, p, 3.0f); g.setScreen(S_MAIN);
+    // the hour, counted from the first pet (on the fella alone: no bedtime or trip out to get in the way)
+    { SimCtx c; c.night = false; c.lightOff = false; c.away = false; d.exploreTimer = 1e9f;
+      const int left = d.petLeftS;
+      g.pet.tick((float)(left - 5), c);
+      check(g.pet.petHadEnough() && d.petLeftS > 0, "a few seconds short of the hour: still had enough");
+      g.pet.tick(10, c);
+      check(!g.pet.petHadEnough() && d.petLeftS == 0 && d.petsUsed == 0, "the hour is up: the petting starts afresh"); }
+    run(g, p, 0.5f); g.setScreen(S_MAIN);
+    { const float r = d.resent; petTap(); check(g.an_ == AN_PET && d.resent < r - 0.5f && d.petsUsed == 1, "after the hour: petting counts again"); }
+    // the TRUST page: every quarter (6.25) lights more dots than the one before, and 100 is four full hearts
+    { int prev = -1; bool up = true;
+      for (int q = 0; q <= 16; q++) {
+        d.resent = 100 - q * 6.25f; g.setScreen(S_METER); g.meterPage_ = 3; run(g, p, 0.1f);
+        int n = 0; for (int y = 15; y < 21; y++) for (int x = 3; x < 3 + 4 * 9; x++) if (g.dots()[y * MW + x] == SH_INK) n++;
+        if (n <= prev) { up = false; printf("    %d quarters: %d dots (%d before)\n", q, n, prev); }
+        prev = n;
+      }
+      check(up && prev == 4 * 27, "TRUST hearts fill by quarters, up to four full hearts"); }
+    g.setScreen(S_MAIN);
+  }
+  // Woken in the night: WAKE UP? first; 6, then 8 more each time (6, 14, 22...), never past 85 lost from wake-ups;
+  // no trust back from play or petting while they're up; after 3 the clock blinks 12:00; the broken night makes them
+  // sick; the next morning CLOCK? asks, and setting the clock gives the night's trust back (once a fella); a joke.
+  void nightWake() {
+    printf("night wake-ups\n");
+    SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+    PetData& d = g.pet.d; d.digestTimer = 1e6f; d.exploreTimer = 1e9f; d.droppings = 0; d.floorMess = 0; d.giftOnFloor = 0;
+    d.hunger = 80; d.fun = 80; d.health = 100; d.resent = 10; g.sv.eq[2] = 1;   // (auto off: never)
+    d.pad2 |= 0x1000; g.chatTip_ = false; g.chatReady_ = false;   // (the Settings tip already read: the call icon is free for the joke)
+    p.setClock(23, 0); g.setLight(true); run(g, p, 3.0f);
+    check(g.pet.sleeping && g.bedtimeAsleep(), "23:00: asleep for the night");
+    auto ico = [&](int ic) { tapIcon(g, p, ic); run(g, p, 0.3f); };
+    auto yes = [&]() { tapDot(g, p, 10, 23); step(g, p); };
+    // hungry: they wake for a meal, free
+    d.hunger = 30; ico(IC_FEED);
+    check(g.scr == S_ANIM && g.anim() == AN_EAT_MEAL && g.sv.nightWakes == 0 && fabsf(d.resent - 10) < 0.1f, "hungry in the night: a meal, no question, no cost");
+    run(g, p, g.eatSecs() + 2.0f); g.setScreen(S_MAIN); run(g, p, 1.0f); d.hunger = 80;
+    check(g.pet.sleeping, "...and straight back to sleep");
+    // not hungry: asks first
+    ico(IC_FEED);
+    check(g.scr == S_WAKE, "Feed, not hungry: WAKE UP? asks first");
+    tapDot(g, p, 30, 23); run(g, p, 0.2f);
+    check(g.scr == S_MAIN && g.pet.sleeping && fabsf(d.resent - 10) < 0.1f && g.sv.nightWakes == 0, "NO: they sleep on, nothing lost");
+    ico(IC_FEED); yes();
+    check(g.anim() == AN_WOKEN && !g.pet.sleeping && fabsf(d.resent - 16) < 0.1f && g.sv.nightWakes == 1, "YES: up, a broken heart, 6 trust lost");
+    run(g, p, WOKEN_SECS + 0.2f);
+    check(g.anim() == AN_EAT_MEAL, "...then the meal they were woken for");
+    run(g, p, g.eatSecs() + 1.0f); run(g, p, WAKE_UP_SECS + 2.0f);
+    check(g.pet.sleeping && !g.pet.upLate, "fed and left alone: back to sleep");
+    // 2nd: Play, 14 more; kept up in the menu; no trust back from play or petting
+    ico(IC_PLAY); yes();
+    check(fabsf(d.resent - 30) < 0.1f && g.sv.nightWakes == 2, "the 2nd wake-up of the night: 14 more");
+    run(g, p, WOKEN_SECS + 0.2f);
+    check(g.scr == S_MENU, "...then the Play menu");
+    run(g, p, 12.0f);
+    check(!g.pet.sleeping, "they stay up while you're in the menu");
+    { const float r = d.resent; g.pet.exercise(30, 0); const bool cuddle = g.pet.petOnce();
+      check(cuddle && d.resent >= r - 0.01f && d.petsUsed == 0, "up in the night: a game and a cuddle win no trust back"); }
+    g.setScreen(S_MAIN); run(g, p, WAKE_UP_SECS + 2.0f);
+    check(g.pet.sleeping && !g.vcrClock(), "back to sleep; two wake-ups: the clock still tells the time");
+    // 3rd: 22 more, and the clock blinks 12:00
+    ico(IC_PLAY); yes();
+    check(fabsf(d.resent - 52) < 0.2f && g.sv.nightWakes == 3 && g.sv.wakeLoss == 42 && g.vcrClock(), "the 3rd: 22 more (42 in all), and the clock blinks 12:00");
+    run(g, p, WOKEN_SECS + 0.2f); g.setScreen(S_MAIN);
+    // 4th and 5th: 30, then stopped at 85
+    g.nightWake(); run(g, p, WOKEN_SECS + 0.2f); g.nightWake(); run(g, p, WOKEN_SECS + 0.2f); g.setScreen(S_MAIN);
+    check(fabsf(d.resent - 85) < 0.2f && g.sv.nightWakes == 5 && g.sv.wakeLoss == 75, "wake-ups alone stop at 85 lost (30, then 3 of 38)");
+    // on to the morning
+    g.simulate(10 * 3600, false); run(g, p, 1.0f);
+    check(!isNightNow(g) && g.sv.nightWakes == 0 && (g.sv.nightFlags & NF_CLOCK_ASK) && !g.vcrClock(), "morning: CLOCK? is asked, the clock is back");
+    check(d.sick[SICK_LIGHT] > 0, "a broken night (5 wake-ups): they wake up sick");
+    check(g.morningJoke_, "...and have a joke about it waiting");
+    while (g.pet.sick()) g.pet.vetVisit();
+    g.setScreen(S_MAIN); run(g, p, 0.3f);
+    check(g.callReason() == CR_CLOCK, "well again: the call icon asks CLOCK? (before UPSET)");
+    ico(IC_CALL);
+    check(g.scr == S_SETUP_CLOCK && g.clockFromCall_, "CLOCK?: the clock page, with CANCEL");
+    tap(g, p, 55, 195); run(g, p, 0.3f);
+    check(g.scr == S_MAIN && (g.sv.nightFlags & NF_CLOCK_ASK), "CANCEL: home, still asking");
+    { const float r0 = d.resent, want = r0 - 75 < 0 ? 0 : r0 - 75;
+      ico(IC_CALL); tap(g, p, 129, 195); run(g, p, 0.3f);
+      check(g.scr == S_MAIN && fabsf(d.resent - want) < 0.2f && (g.sv.nightFlags & NF_FORGIVEN) && !(g.sv.nightFlags & NF_CLOCK_ASK) && g.sv.wakeLoss == 0,
+            "the clock set: the night's 75 trust given back"); }
+    run(g, p, 1.0f);
+    check(g.callReason() == CR_NONE && g.chatReady_, "then the joke lights the call icon");
+    ico(IC_CALL);
+    check(!g.morningJoke_ && g.longMsg_ && (strstr(g.longMsg_, "CLOCK") || strstr(g.longMsg_, "SLEPT")), "...about the night");
+    // forgiven once a fella: the next night of 3 doesn't ask
+    g.sv.nightWakes = 3; run(g, p, 0.3f);
+    check(g.sv.nightWakes == 0 && !(g.sv.nightFlags & NF_CLOCK_ASK) && g.sv.wakeLoss == 0, "forgiven once: the next bad night doesn't ask again");
+    // a nap in the day: Play still says ZZZ
+    g.pet.nap = TEST_NAP_SECS; run(g, p, 1.0f); ico(IC_PLAY);
+    check(g.pet.sleeping && g.scr == S_MAIN && !strcmp(g.msg_, "ZZZ"), "a nap in the day: ZZZ (no question)");
+    g.pet.nap = 0;
+  }
+  static bool isNightNow(const Game& g) { return g.isNight(g.hour, g.minute); }
   void sounds() {
     printf("sounds\n");
     // every sound renders: finite, audible, not clipping hard, the length the table says, at both rates
@@ -1994,7 +2110,7 @@ struct NewTests {
 }  // namespace lf
 static int cmdNew() {
   lf::NewTests t;
-  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.lock(); t.chaos(); t.clockCheats(); t.sounds();
+  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake();
   return t.fails ? (printf("new: %d FAILED\n", t.fails), 1) : (printf("new: all ok\n"), 0);
 }
 

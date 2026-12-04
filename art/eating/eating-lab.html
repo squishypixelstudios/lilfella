@@ -1557,10 +1557,18 @@ function puddle(t) {
 // TOASTY: walks to the food, pops his top crust up like a toaster ("ding!"), the food slides in, the crust slams
 // shut: a fish sandwich. He chews with a bounce and crumbs fly. Crust lifts, burp, all gone.
 // ---------------------------------------------------------------------------------------------
+const TOASTY = { v: 0 };   // 1: seasoned (1 feed in 5 in the game; the lab takes turns, plain then seasoned)
+const SEASON_SHAKE = 2.55;
 function toasty(t) {
   // The crust (with his eyes!) lifts off like a toaster; the fish hops up off the floor, slides into the middle
   // and the crust comes down on it: a sandwich. His mouth stays on the bottom slice and does the chewing.
+  // Seasoned: the fish gets in a little quicker and, before the crust comes down, he gives himself a shake: a puff
+  // of grey powder off the crust, and a sprinkle of it settles on the fish.
+  const salt = TOASTY.v === 1;
   const y0 = 19, mid = 20;   // mid: x of the middle of his body once he's parked
+  const hop0 = salt ? 1.85 : 1.9, hop1 = salt ? 2.2 : 2.4, slid = salt ? SEASON_SHAKE : 3.0;   // the fish: hops up, slides in, is in
+  const S0 = SEASON_SHAKE, S1 = S0 + 0.4;                                                      // the shake
+  const shake = salt && t >= S0 && t < S1;
   let x = 3, bob = 0, lid = 0, fx = 28, fy = 23, fstage = 0, fshow = true;
   if (t < 0.4) fy = dropY(t, 0, 0.4, 23);
   if (t >= 0.4 && t < 1.5) { const k = pr(t, 0.4, 1.5); x = 3 + Math.round(k * 11); bob = hop(k, 5, 1); }
@@ -1575,9 +1583,9 @@ function toasty(t) {
   else if (t >= 4.9 && t < 5.3) lid = Math.round(lerp(1, 0, ez(pr(t, 4.9, 5.1))));
   else if (t >= 5.3 && t < 5.9) lid = Math.round(Math.sin(pr(t, 5.3, 5.9) * Math.PI) * 4);
   // the fish: hops up off the floor, slides into the gap, rests on the bottom slice
-  if (t >= 1.9 && t < 2.4) { const k = ez(pr(t, 1.9, 2.4)); fy = Math.round(lerp(23, 18, k)) - Math.round(Math.sin(k * Math.PI) * 3); }
-  else if (t >= 2.4 && t < 3.0) { fy = 18; fx = Math.round(lerp(28, mid, ez(pr(t, 2.4, 3.0)))); }
-  else if (t >= 3.0) { fy = 18; fx = mid; }
+  if (t >= hop0 && t < hop1) { const k = ez(pr(t, hop0, hop1)); fy = Math.round(lerp(23, 18, k)) - Math.round(Math.sin(k * Math.PI) * 3); }
+  else if (t >= hop1 && t < slid) { fy = 18; fx = Math.round(lerp(28, mid, ez(pr(t, hop1, slid)))); }
+  else if (t >= slid) { fy = 18; fx = mid; }
   fstage = t < 3.7 ? 0 : t < 4.3 ? 1 : t < 4.9 ? 2 : 3;
   const chew = t >= 3.3 && t < 5.1 ? Math.abs(Math.sin((t - 3.3) * 6.5)) > 0.55 : false;
   const open = (t >= 1.5 && t < 3.0 && false) || (t >= 3.3 && t < 5.1 && Math.floor((t - 3.3) * 6.5 / Math.PI * 2) % 2 === 0);
@@ -1586,10 +1594,26 @@ function toasty(t) {
   if (fstage < 3 && !(t < 0.4 && false)) food(fx, fy + (chew ? 1 : 0), fstage);
   const by = y0 - bob + (chew ? 1 : 0) * 0;
   // bottom slice: everything below the crust, minus the eyes
-  put(spr, x, by, { rmin: 4, rmax: 8, noE: true });
-  // crust, with the eyes riding along on it
-  put(spr, x, by - lid, { rmin: 0, rmax: 3 });
-  put(spr, x, by - lid, { rmin: 4, rmax: 4, onlyE: true, shut: happy });
+  if (salt && t >= S0 && (t < 3.0 || lid > 5)) {   // (drawn under him; gone once the crust comes down over it)
+    const F = FD();
+    const cy = y0 - 9 + 3;   // the underside of the lifted crust
+    // the puff: grey dots burst out round the crust and are gone
+    const pk = pr(t, S0, S0 + 0.3);
+    if (t < S0 + 0.3 && (pk < 0.6 || Math.floor(t * 20) % 2 === 0))
+      for (let i = 0; i < 6; i++) { const a = Math.PI * i / 5; set(x + 6 + Math.cos(a) * (4 + 4 * pk), cy + Math.sin(a) * (1 + 2 * pk), 2); }
+    // the sprinkle: dots drift down off it and settle on the fish
+    for (let i = 0; i < 8; i++) {
+      const t0 = S0 + 0.02 + i * 0.03, k = pr(t, t0, t0 + 0.2);
+      if (t < t0) continue;
+      const px = x + 3 + rnd(i + 11) * 6, tx = mid - F.w / 2 + 1 + rnd(i + 3) * (F.w - 2);
+      set(lerp(px, tx, k), lerp(cy + 1, fy - 1, k * k), 2);
+    }
+  }
+  const sx = shake ? (Math.floor(t * 24) % 2 ? 1 : -1) : 0, sl = shake ? Math.floor(t * 24) % 2 : 0;   // the shake: side to side, the crust jiggling
+  put(spr, x + sx, by, { rmin: 4, rmax: 8, noE: true });
+  // crust, with the eyes riding along on it (screwed shut for the shake)
+  put(spr, x + sx, by - lid + sl, { rmin: 0, rmax: 3 });
+  put(spr, x + sx, by - lid + sl, { rmin: 4, rmax: 4, onlyE: true, shut: happy || shake });
   if (t >= 1.55 && t < 2.0 && Math.floor(t * 12) % 2 === 0) { rect(x + 13, y0 - 8, 1, 3, 3); rect(x + 13, y0 - 4, 1, 1, 3); }   // DING!
   if (t >= 3.7 && t < 5.1) for (let i = 0; i < 4; i++) { const k = ((t - 3.7) * 1.6 + i * 0.25) % 1; set(x + 6 + (rnd(i) - 0.5) * 18 * k, 21 + 6 * k * k * 3 - 6 * k, 2); }
   if (t > 6.0 && Math.floor(t * 5) % 2 === 0) spark(x + 12, y0 - 1);
@@ -2503,8 +2527,8 @@ const ANIMS = [
     blurb: 'Hops over, belly-flops on the food, springs up with it inside his see-through body. It floats up, fizzles out, and he burps a bubble.' },
   { id: 'puddle', name: 'Puddle', stage: 'Lil Fella', spr: 'AD_PUDDLE', dur: 6.6, fn: puddle, tag: 'Flow & glug',
     blurb: 'Flows flat across the food (you can see it inside him), three gulps with bubbles, bunches into a tall dome, burps, slumps back.' },
-  { id: 'toasty', name: 'Toasty', stage: 'Lil Blunkus', spr: 'TN_TOASTY', dur: 6.6, fn: toasty, tag: 'Toaster sandwich',
-    blurb: 'Pops his top crust up like a toaster (DING), eyes riding along on it. The fish hops off the floor and slides into the middle, the crust comes down: a fish sandwich. His mouth chews below.' },
+  { id: 'toasty', name: 'Toasty', stage: 'Lil Blunkus', spr: 'TN_TOASTY', dur: 6.6, fn: toasty, tag: 'Toaster sandwich', random: 'toasty',
+    blurb: 'Pops his top crust up like a toaster (DING), eyes riding along on it. The fish hops off the floor and slides into the middle, the crust comes down: a fish sandwich. His mouth chews below. About 1 feed in 5 he seasons it first: a shake, and a puff of grey powder sprinkles onto the fish.' },
   { id: 'marshy', name: 'Marshy', stage: 'Lil Fella', spr: 'AD_MARSHY', dur: 6.2, fn: marshy, tag: 'Pinball', random: 'marshy',
     blurb: 'The food falls from the sky, bounces off his head, bonks the side wall and ricochets straight into his open mouth. Three squishy marshmallow chews.' },
   { id: 'boop', name: 'Boop', stage: 'Lil Fella', spr: 'AD_BOOP', dur: 7.2, fn: boop, tag: 'Potion flask',
@@ -2550,7 +2574,7 @@ const ANIMS = [
     blurb: 'His eyes glow and a tractor beam lifts the food to his mouth. Three bites, a hiccup spins his bow tie, a paw straightens it (ding), and he burps out a tiny spiral galaxy.' },
 ];
 function render(a, t) { clr(); a.fn(t); }
-function restart(a) { if (a.random === 'marshy') MARSHY.v = Math.random() < 0.5 ? 0 : 1; }
+function restart(a) { if (a.random === 'marshy') MARSHY.v = Math.random() < 0.5 ? 0 : 1; if (a.random === 'toasty') TOASTY.v = 1 - TOASTY.v; }
 
 const PALS = { lcd: ['#c6c9be', '#b4b8ac', '#70746a', '#1e211c'], night: ['#000000', '#1e201d', '#686c64', '#d6dacd'] };
 let pal = 'lcd', speed = 1;
@@ -2579,7 +2603,7 @@ for (const a of ANIMS) {
   restart(a); setTag(st);
   (a.group === 2 ? grid2 : grid).appendChild(el); cards.push(st);
 }
-function setTag(s) { if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; }
+function setTag(s) { if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; if (s.a.random === 'toasty') s.tagEl.textContent = s.a.tag + ' · this feed: ' + (TOASTY.v ? 'SEASONED' : 'plain'); }
 function loop(now) {
   for (const s of cards) {
     const T = s.a.dur + 1.2, t = ((now - s.t0) / 1000 * speed) % T;
@@ -2594,5 +2618,5 @@ function seg(id, fn) { const el = document.getElementById(id); el.addEventListen
 seg('foodSeg', v => { FOODK.kind = v; cards.forEach(s => s.t0 = performance.now()); });
 seg('spdSeg', v => { speed = parseFloat(v); });
 seg('palSeg', v => { pal = v; });
-window.LAB = { ANIMS, render, MARSHY, buf, W, H, FOODK, get invert() { return invert; } };
+window.LAB = { ANIMS, render, MARSHY, TOASTY, buf, W, H, FOODK, get invert() { return invert; } };
 </script>

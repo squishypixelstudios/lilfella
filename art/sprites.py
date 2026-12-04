@@ -1000,6 +1000,12 @@ XX........XX
 .XXXXXXXXXX.
 ....X.......
 ''')
+spr('KNIFE', '''
+XXXXXXXXXXXXXXXXXXX
+X----------XGGGGGGX
+.X---------XXXXXXXX
+..XXXXXXXXXX.......
+''', "Toasty's medicine: a bread knife (point left, edge down) that slices the sickness off him")
 spr('FLOWER', '''
 .X.X.
 X.X.X
@@ -2038,6 +2044,14 @@ spr('IC_CALL', '''
 ................
 ................
 ''', 'attention: a round blob (no ears) and a !')
+spr('HEART_B', '''
+.XX.XX.
+XXX.XXX
+XX.XXXX
+.XX.XX.
+..X.X..
+...X...
+''', 'a broken heart: woken up in the night (the WAKE UP? question, and it floats up off them)')
 
 
 def render_sheet(path):

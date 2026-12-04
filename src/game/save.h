@@ -42,13 +42,20 @@ struct SaveData {
   uint16_t yeetBest;       // YEET: the farthest launch ever (metres)
   uint8_t sickCount;       // this fella's sicknesses so far (the starter bug doesn't count)
   uint8_t fixes;           // one-time save upgrades done (FIX_ bits)
-  uint8_t reserved5[24];
+  // Woken up in their sleep hours (Game::nightWake). This fella's, cleared for a new one.
+  uint8_t nightWakes;      // unneeded wake-ups this night (cleared in the morning)
+  uint8_t wakeLoss;        // trust they cost this night; kept through the next day while CLOCK? asks (a clock set then gives it back)
+  uint8_t nightFlags;      // NF_ bits
+  uint8_t reserved5[21];
 };
+constexpr uint8_t NF_CLOCK_ASK = 1;   // the morning after 3+ wake-ups: the call icon asks CLOCK? (until the next night)
+constexpr uint8_t NF_FORGIVEN = 2;    // the clock was set for a CLOCK? and the night's trust given back: only once a fella
 constexpr uint8_t FIX_SICK = 1;   // v0.07: sickness reworked, bubbles gone
 constexpr uint8_t FIX_LOCK = 2;   // v0.08: training gone; its save byte (PetData::pad0[1]) is the LOCK now
 constexpr uint8_t FIX_BODY = 8;      // the body clock uses bytes that held energy before v0.10: cleared once
 constexpr uint8_t FIX_NIGHT = 16;    // the screen's default (NIGHT on an AMOLED) has been applied to this save once
 constexpr uint8_t FIX_WEAR = 32;     // the hidden wear uses bytes that were the body clock's (v1.0.7-v1.0.8 left numbers there): cleared once
+constexpr uint8_t FIX_NIGHTWAKE = 64;   // the night wake-up bytes (were reserved5): cleared once
 constexpr uint8_t FIX_AUTOOFF = 4;   // v1.0.1: Auto off no longer waits for the device to lie flat; the old default (5 Sec) becomes 30 Sec
 static_assert(offsetof(SaveData, mode) == 12 && offsetof(SaveData, clockSet) == 18 && offsetof(SaveData, unused0) == 24 &&
               offsetof(SaveData, hasBlob) == 33 && offsetof(SaveData, eq) == 56 && offsetof(SaveData, lastSeen) == 68 &&

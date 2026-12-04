@@ -179,16 +179,18 @@ void Game::begin() {
   if (!(sv.fixes & FIX_SICK)) {
     sv.unused0 = 0;
     PetData& d = pet.d;
-    memset(d.sick, 0, sizeof d.sick); d.nightSleep = 0; d.nightLight = 0; d.bubblesOnFloor = 0;
+    memset(d.sick, 0, sizeof d.sick); d.nightSleep = 0; d.nightLight = 0; d.petsUsed = 0;
     if (d.age >= SICK_BUG_BY) d.sick[3] |= SF_BUG_DONE;
     if (sv.hasBlob && d.health < 35) d.sick[SICK_BUG] = 1;   // sick under the old rules: one dose sorts it
     sv.fixes |= FIX_SICK;
   }
   if (!(sv.fixes & FIX_LOCK)) { pet.d.pad0[1] = 0; sv.fixes |= FIX_LOCK; }
-  if (!(sv.fixes & FIX_BODY)) { pet.d.upU = 0; sv.fixes |= FIX_BODY; }   // (the body clock's bytes held energy before v0.10)
+  if (!(sv.fixes & FIX_BODY)) { pet.d.petLeftS = 0; sv.fixes |= FIX_BODY; }   // (the body clock's bytes held energy before v0.10)
   // The hidden wear (pet.h, lifeAge) lives where half of the body clock was: a save from v1.0.7 or v1.0.8 can have
   // numbers left there. Cleared once, so every fella starts with no wear.
   if (!(sv.fixes & FIX_WEAR)) { pet.d.wearMin = 0; sv.fixes |= FIX_WEAR; }
+  // The night wake-up bytes were reserved (never written) before: cleared once, to be sure.
+  if (!(sv.fixes & FIX_NIGHTWAKE)) { sv.nightWakes = 0; sv.wakeLoss = 0; sv.nightFlags = 0; sv.fixes |= FIX_NIGHTWAKE; }
   // v1.0.1 upgrade: Auto off is a plain timer now, and its default is 30 Sec. A save still on the old default
   // (5 Sec, which only applied laid flat) moves to 30 Sec once; after that whatever the player picks is kept.
   if (!(sv.fixes & FIX_AUTOOFF)) { if (sv.eq[2] == 0) sv.eq[2] = 3; sv.fixes |= FIX_AUTOOFF; }
@@ -261,6 +263,7 @@ void Game::newPet() {
   tutWant_ = -1; tutNext_ = DROP_AGE;   // (the first "HELLO!" waits for the drop to land, see lessonTick)
   pet.d.nextSick = 0; pet.d.sleepyMin = 0;   // scheduled on the first tick
   sv.sickCount = 0;
+  sv.nightWakes = 0; sv.wakeLoss = 0; sv.nightFlags = 0; morningJoke_ = false; wakeFor_ = -1;   // (a new fella's nights start afresh)
   sv.hasBlob = 1;
   pet.d.pad1[1] |= 2;   // looks use the evolution-tree packing
   sv.lifeBlobs++;
@@ -440,6 +443,7 @@ CallReason Game::callReason() const {
   if (pet.sick()) return CR_SICK;
   if (d.floorMess || d.droppings >= 3) return CR_MESS;
   if (pet.sleeping && !lightOff()) return CR_LIGHT;   // asleep with the light on: they want it off
+  if ((sv.nightFlags & NF_CLOCK_ASK) && !pet.sleeping) return CR_CLOCK;   // the morning after 3+ wake-ups: was the clock wrong? (before UPSET: the wake-ups are likely why, and this mends it)
   if (d.resent >= 60) return CR_UPSET;
   // a first-hour lesson (real needs above come first, so a lesson never hides one)
   if (tutWant_ >= 0 && lessonsOn() && !(d.pad2 & (1u << tutWant_))) {
@@ -489,6 +493,12 @@ static const char* const kChat[] = {
   "YOU HAVE A NICE FACE. BIG BUT NICE.",
   "I THINK THE BACK BUTTON IS WATCHING ME.",
 };
+// The morning after a night of 2 or more wake-ups, one of these waits on the call icon.
+static const char* const kMorning[] = {
+  "WHO SET YOUR CLOCK? A RACCOON?",
+  "MY CLOCK SAYS NIGHT. WHAT DOES YOURS SAY?",
+  "SLEPT 2 HOURS. THANKS A LOT.",
+};
 // The three Big Blorbus looks have three lines of their own each (half of what they say).
 static const char* const kChatBig[3][3] = {
   {"I'M NOT TOO BIG. THE SCREEN IS TOO SMALL.", "I ATE THE OTHER ONE. JUST KIDDING. MAYBE.", "EVERY DOT ON THIS SCREEN IS ME NOW."},            // Big Blobbert
@@ -512,6 +522,7 @@ void Game::chatTick() {
     if ((chatAge_ += dt) >= SAYING_SECS) { if (chatTip_) tipWait_ = 3600; chatReady_ = chatTip_ = false; }
     return;
   }
+  if (morningJoke_ && !pet.sleeping && !d.exploring) { chatReady_ = true; chatAge_ = 0; return; }   // about last night (chatLine)
   if (tipWait_ > 0) tipWait_ -= dt;
   if (!(d.pad2 & 0x1000) && d.age >= 900 && (d.pad2 & (1u << IC_CALL)) && tipWait_ <= 0) {
     chatTip_ = true; chatReady_ = true; chatAge_ = 0;
@@ -527,6 +538,7 @@ void Game::chatTick() {
 }
 const char* Game::chatLine() {
   if (chatTip_) { chatTip_ = false; pet.d.pad2 |= 0x1000; return kTip; }   // (read: not offered to this fella again)
+  if (morningJoke_) { morningJoke_ = false; return kMorning[pet.rnd() % (sizeof kMorning / sizeof kMorning[0])]; }
   // The pool: the general lines; the tip again, once its first showing has been read; and for a Big Blorbus its own
   // three, which make up half of what it says. Numbered 0.. general, kChatCount the tip, then the Big lines.
   const Form f = form();
@@ -682,7 +694,7 @@ void Game::updateClock() {
 
 void Game::backHomeForSleep() {
   if (!sv.hasBlob) return;
-  if (scr == S_MENU || scr == S_METER || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB || scr == S_LOCK || scr == S_SETTINGS || scr == S_CONFIRM) setScreen(S_MAIN);
+  if (scr == S_MENU || scr == S_METER || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB || scr == S_LOCK || scr == S_WAKE || scr == S_SETTINGS || scr == S_CONFIRM) setScreen(S_MAIN);
 }
 
 void Game::updatePower() {
@@ -731,9 +743,27 @@ SimCtx Game::ctx(bool away) const {
 
 void Game::stepSim(float seconds, bool away) {
   if (form() == F_DROPPER) return;   // the dropper waits for you to push it
+  if (pet.upLate && scr != S_MAIN && pet.upT < 10) pet.upT = 10;   // woken in the night: they stay up while you feed them or play
   pet.tick(seconds, ctx(away));
   if (newbornT_ > 0) newbornT_ -= seconds;
   careTick(seconds);
+  nightTick();
+}
+
+// After a night of wake-ups (nightWake), in the morning: 3 or more and the call icon asks CLOCK? for the day (setting
+// the clock then gives the night's trust back, once a fella: pageClock); 2 or more and they have a joke about it.
+// When the next night comes the question goes.
+void Game::nightTick() {
+  if (!sv.hasBlob) return;
+  if (isNight(hour, minute)) {
+    if (sv.nightFlags & NF_CLOCK_ASK) { sv.nightFlags = (uint8_t)(sv.nightFlags & ~NF_CLOCK_ASK); sv.wakeLoss = 0; }
+    return;
+  }
+  if (!sv.nightWakes) return;
+  if (sv.nightWakes >= WAKE_CLOCK_AT && !(sv.nightFlags & NF_FORGIVEN)) sv.nightFlags |= NF_CLOCK_ASK;
+  else sv.wakeLoss = 0;
+  if (sv.nightWakes >= 2) morningJoke_ = true;
+  sv.nightWakes = 0;
 }
 
 void Game::simulate(float seconds, bool away) {
@@ -933,6 +963,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       case S_YEET: screenYeet(); break;
       case S_SCRUB: screenScrub(); break;
       case S_LOCK: screenLock(); break;
+      case S_WAKE: screenWake(); break;
       case S_ENDING: screenEnding(); break;
       default: break;
     }

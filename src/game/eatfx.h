@@ -18,10 +18,17 @@ enum Routine : uint8_t {
 // how long the routine runs (seconds)
 float duration(int routine);
 // draw routine r at time t into buf (40x28 shades 0..3, cleared first). meal: the big meal (else the snack).
-// variant: Marshy's wall (0 left, 1 right). Returns true when the frame should be shown inverted (a lightning flash).
+// variant: see VARIANTS below (Marshy's wall, Toasty's seasoning). Returns true when the frame should be shown inverted (a lightning flash).
 bool render(int routine, double t, bool meal, int variant, uint8_t* buf);
 // the sound cues: times (seconds) at which a chomp/gulp sound plays; n returned through count
 const float* chomps(int routine, int& count);
+
+// The variant is picked every feed as rnd % VARIANTS. Bit 0: Marshy's wall. 0 or 5 (1 feed in 5): Toasty seasons
+// his fish: before the crust comes down he gives himself a shake (SND_SCRUB at SEASON_SHAKE) and grey powder sprinkles
+// onto it.
+constexpr int VARIANTS = 10;
+inline bool seasoned(int variant) { return variant % 5 == 0; }
+constexpr float SEASON_SHAKE = 2.55f;
 
 }  // namespace eatfx
 }  // namespace lf

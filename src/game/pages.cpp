@@ -92,8 +92,9 @@ void Game::pageClock(Frame& f) {
   const int dim = daysInMonth(c[0], c[1]);
   if (c[2] > dim) c[2] = dim;
   f.textCenter(W / 2, 92, "date", SH_FAINT);
-  const bool fromSettings = clockNext_ == S_SETTINGS;
-  if (fromSettings && pageButton(f, 22, 182, 66, 26, "CANCEL", true, 4)) { setScreen(S_SETTINGS); return; }
+  if (clockFromCall_) f.textCenter(W / 2, 36, "UP ALL NIGHT?", SH_MID);   // (CLOCK?: the morning after a night of wake-ups)
+  const bool fromSettings = clockNext_ == S_SETTINGS || clockFromCall_;   // (both can be cancelled)
+  if (fromSettings && pageButton(f, 22, 182, 66, 26, "CANCEL", true, 4)) { clockFromCall_ = false; setScreen(clockNext_); return; }
   if (pageButton(f, fromSettings ? 96 : 52, 182, fromSettings ? 66 : 80, 26, "OK", true, fromSettings ? 4 : 10)) {
     DateTime d = {(uint16_t)c[0], (uint8_t)c[1], (uint8_t)c[2], (uint8_t)c[3], (uint8_t)c[4], 0};
     plat->rtcSet(d);
@@ -101,6 +102,15 @@ void Game::pageClock(Frame& f) {
     turboOffset_ = 0;
     sv.fallbackClock = toEpoch(d) - nowMs / 1000;
     updateClock();
+    clockFromCall_ = false;
+    // CLOCK? answered (from the call icon or from Settings): it was the clock's fault, so last night's wake-ups are
+    // forgiven and the trust they cost comes back. Once a fella.
+    if (sv.nightFlags & NF_CLOCK_ASK) {
+      pet.d.resent = pet.d.resent - sv.wakeLoss < 0 ? 0 : pet.d.resent - sv.wakeLoss;
+      sv.wakeLoss = 0;
+      sv.nightFlags = (uint8_t)((sv.nightFlags & ~NF_CLOCK_ASK) | NF_FORGIVEN);
+      sound(SND_COO_SOFT); say("THANKS!", 2.5f);
+    }
     // The clock was lost while the device was off (battery out, or a date the clock chip can't hold): the time away
     // couldn't be worked out at the start, so it is now, from the time just given. (It used to cost nothing.)
     if (catchUpOwed_) {
@@ -312,7 +322,7 @@ void Game::pageSettings(Frame& f) {
         if (plat->clockFromHost()) { sound(SND_NOPE); break; }   // (the computer's clock: nothing to set)
         DateTime d = fromEpoch(epoch);
         clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
-        clockNext_ = S_SETTINGS; setScreen(S_SETUP_CLOCK); return;
+        clockNext_ = S_SETTINGS; clockFromCall_ = false; setScreen(S_SETUP_CLOCK); return;
       }
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
       case A_ERASE: confirm_ = CF_ERASE; setScreen(S_CONFIRM); return;

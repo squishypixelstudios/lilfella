@@ -636,6 +636,7 @@ struct V010 {
       memset(d.sick, 0, 3); d.hunger = d.fun = 80; d.health = 100; d.resent = 0; d.droppings = 0; d.floorMess = 0;
       d.giftOnFloor = 0; d.exploring = 0; d.digestTimer = 1e6f; d.exploreTimer = 1e6f; d.sadness = 0;
       g.pet.sleeping = false; g.pet.nap = 0; g.pet.grump = 0; g.msgT_ = 0; g.clockShowT_ = 0; g.pottyPending_ = 0;
+      g.pet.upLate = false; g.pet.upT = 0; g.sv.nightWakes = 0; g.sv.wakeLoss = 0; g.sv.nightFlags = 0; g.morningJoke_ = false;
       g.blobX_ = g.blobTx_ = 13; g.faceLeft_ = false; g.idleSec = 0;
       run(g, p, 1.2f); g.blobX_ = g.blobTx_ = 13; g.faceLeft_ = false; g.msgT_ = 0; step(g, p);
     };
@@ -662,7 +663,10 @@ struct V010 {
     g.setLight(false); d.nightSleep = 0; d.nightLight = 0;
     // worn out in the day: a nap
     reset(); g.pet.nap = TEST_NAP_SECS; run(g, p, 2.5f); g.blobX_ = g.blobTx_ = 13; step(g, p); shot(g, "nap");
-    reset(); p.setClock(23, 0); run(g, p, 2.5f); g.setLight(true); d.hunger = 80; tapIcon(g, p, IC_PLAY); run(g, p, 0.2f); g.setLight(false); step(g, p); shot(g, "zzz_refusal");
+    // (a nap: Play says ZZZ. Asleep for the night it asks WAKE UP? instead)
+    reset(); g.pet.nap = TEST_NAP_SECS; run(g, p, 2.5f); d.hunger = 80; tapIcon(g, p, IC_PLAY); run(g, p, 0.2f); step(g, p); shot(g, "zzz_refusal");
+    reset(); p.setClock(23, 0); run(g, p, 2.5f); d.hunger = 80; tapIcon(g, p, IC_PLAY); run(g, p, 0.3f); shot(g, "wake_ask");
+    g.wakeFor_ = -1; g.setScreen(S_MAIN);
     reset(); tapIcon(g, p, IC_LOCK); run(g, p, 0.3f); shot(g, "lock_ask"); tapDot(g, p, 10, 23); run(g, p, 1.0f); shot(g, "lock_shut"); run(g, p, 1.5f); still(); shot(g, "locked");
     g.setLocked(false);
     reset(); d.exploring = PLACE_HOOD; d.exploreLeft = 200; g.say("EXPLORING", 3); run(g, p, 0.3f); shot(g, "exploring");

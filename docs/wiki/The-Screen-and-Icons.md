@@ -28,13 +28,16 @@ Tap the **Meter** icon, then tap the screen to move through the pages. The first
 - **HUNGRY**: how full the belly is (hearts).
 - **HAPPY**: how happy your fella is (hearts).
 - **TRUST**: how much your fella trusts you (hearts).
+
+HUNGRY, HAPPY and TRUST show four hearts. Each heart is a quarter of the meter (25%), and fills from the left by
+quarters, so a heart a quarter full means about 6% more.
 - **GIFTS**: how many treasures this fella has brought you (see [Exploring and Gifts](Exploring-and-Gifts.md)).
 - **SICK**: how many sicknesses they have had.
 - The stage they are in.
 
 ## Other things on the screen
 
-- **Tap your fella** to pet them.
+- **Tap your fella** to pet them. Each pet sends a heart floating up (see [Caring for Your Fella](Caring-for-Your-Fella.md#fun-and-happiness)).
 - **The litter box** (bottom right) appears only while there is poop in it waiting to be cleaned. Tap it to clean up.
 - **Tap an empty spot** to see the time. This works in the dark too: any tap on the screen shows it.
 - **Hold the screen for about one second** to open [Settings](Settings.md). This works in the middle of an animation or an ending too; it carries on from the same spot after Back.

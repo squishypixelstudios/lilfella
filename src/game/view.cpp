@@ -232,7 +232,24 @@ void Game::updateBall() {
 // the dose works the moment it's given (doIcon), but they go on looking every bit as sick until the needle is in
 // (MEDS_JAB), and then get better over MEDS_HEAL seconds: the speckle goes dot by dot, the shivering stops, and
 // last of all the eyes open. (A dose that leaves them with another sickness changes nothing: they still are sick.)
+// Toasty's medicine has no needle: a knife comes down from the top and slices the sickness off him (drawToastyMeds).
+// It drops in over his head and glints; strikes, and knocks against him (a recoil); then saws its way down through
+// him, stroke by stroke (behind his face: only its point and its handle show), breaks through to the floor and goes
+// back up. The sick face it cut off the front of him teeters, falls forward, lands flat with a thud and a puff of
+// dust, and slowly dissolves away: grey, then motes drifting up. His own face is behind it.
+static constexpr float KNIFE_IN = 0.7f, KNIFE_STRIKE = 1.15f, KNIFE_HIT = 1.25f, KNIFE_SAW = 1.4f;   // drop, glint, strike, knock
+static constexpr int KNIFE_STROKES = 6;
+static constexpr float KNIFE_STROKE = 0.22f, KNIFE_THROUGH = KNIFE_SAW + KNIFE_STROKES * KNIFE_STROKE;   // sawing (to 2.72)
+static constexpr float KNIFE_FLOOR = KNIFE_THROUGH + 0.1f, KNIFE_UP = 3.05f, KNIFE_GONE = 3.4f;         // through, a beat, up and away
+static constexpr float KNIFE_TIP0 = 3.4f, KNIFE_FALL = 3.8f, KNIFE_LAND = 4.35f;                        // the face: teeters, falls, lands
+static constexpr float KNIFE_D0 = 4.65f, KNIFE_D1 = 6.65f;                                              // ...and dissolves
+static_assert(KNIFE_FLOOR < KNIFE_UP && KNIFE_GONE <= KNIFE_TIP0 && KNIFE_D1 + 0.3f < TOASTY_MEDS_MORE_SECS && TOASTY_MEDS_MORE_SECS < TOASTY_MEDS_SECS, "the knife's times fit Toasty's medicine");
+float Game::medsSecs(bool more) const {
+  if (form() == F_TN_TOASTY) return more ? TOASTY_MEDS_MORE_SECS : TOASTY_MEDS_SECS;
+  return more ? MEDS_MORE_SECS : MEDS_SECS;
+}
 float Game::sickLook() const {
+  if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0 && form() == F_TN_TOASTY) return anT_ < KNIFE_TIP0 ? 1.0f : 0.0f;   // (the sick slice comes off him in one go)
   if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0) return anT_ < MEDS_JAB ? 1.0f : anT_ >= MEDS_JAB + MEDS_HEAL ? 0.0f : 1.0f - (anT_ - MEDS_JAB) / MEDS_HEAL;
   return pet.sick() ? 1.0f : 0.0f;
 }
@@ -452,7 +469,7 @@ bool Game::inMatrix(int x, int y, int& dx, int& dy) const {
 void Game::startAnim(AnimId a, float len, int arg) {
   if (scr == S_ANIM && an_ == AN_MEDS && anT_ < anLen_) return;   // the medicine plays out: nothing cuts it short
   an_ = a; anT_ = 0; anLen_ = len; anArg_ = arg;
-  if (a == AN_EAT_MEAL || a == AN_EAT_SNACK || a == AN_EAT_DIET) { eatVar_ = (uint8_t)(pet.rnd() & 1); eatFromX_ = (int)blobX_; }
+  if (a == AN_EAT_MEAL || a == AN_EAT_SNACK || a == AN_EAT_DIET) { eatVar_ = (uint8_t)(pet.rnd() % eatfx::VARIANTS); eatFromX_ = (int)blobX_; }
   if (scr != S_ANIM) setScreen(S_ANIM);
 }
 
@@ -466,6 +483,7 @@ static const char* reasonText(CallReason r) {
     case CR_UPSET: return "UPSET";
     case CR_HELLO: return "HELLO!";
     case CR_CHECK: return "CHECK ME";
+    case CR_CLOCK: return "CLOCK?";
     default: return "HAPPY";
   }
 }
@@ -485,6 +503,15 @@ void Game::doIcon(int ic) {
     setScreen(S_MAIN); return;
   }
   if (ic == IC_CALL) {
+    if (why == CR_CLOCK) {   // the morning after a night of wake-ups: was the clock wrong? To the clock page (pageClock)
+      if (plat->clockFromHost()) {   // (the computer's clock can't be wrong: so it was you, up all night)
+        sv.nightFlags = (uint8_t)(sv.nightFlags & ~NF_CLOCK_ASK); sv.wakeLoss = 0;
+        sayLong("YOUR CLOCK IS RIGHT? THEN WHY WERE WE UP ALL NIGHT?"); setScreen(S_MAIN); return;
+      }
+      const DateTime d = fromEpoch(epoch);
+      clockSel_[0] = d.year; clockSel_[1] = d.month; clockSel_[2] = d.day; clockSel_[3] = d.hour; clockSel_[4] = d.minute;
+      clockNext_ = S_MAIN; clockFromCall_ = true; sound(SND_MENU); setScreen(S_SETUP_CLOCK); return;
+    }
     if (why == CR_SICK && pet.sickStack() > 1) { char b[12]; snprintf(b, sizeof b, "SICK X%d", pet.sickStack()); say(b, 2.5f); }
     else if (why != CR_NONE) { say(reasonText(why), 2.5f); if (why == CR_HELLO && sv.hasBlob && form() != F_DROPPER) markIcon(IC_CALL); }
     else if (chatReady_) { chatReady_ = false; sayLong(chatLine()); }
@@ -496,13 +523,19 @@ void Game::doIcon(int ic) {
   const bool asleep = pet.sleeping;
   switch (ic) {
     case IC_FEED:
-      if (asleep && pet.d.hunger >= 40) { sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return; }   // a hungry fella wakes up for food
+      if (asleep && pet.d.hunger >= 40) {   // a hungry fella wakes up for food (free); one that isn't can be woken, at a cost
+        if (bedtimeAsleep() && pet.d.hunger <= 98) { askWake(IC_FEED); return; }
+        sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return;
+      }
       feedMeal(); return;   // the Feed icon serves a meal, straight away
     case IC_PLAY:
-      if (asleep) { sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return; }
+      if (asleep) {
+        if (bedtimeAsleep()) { askWake(IC_PLAY); return; }
+        sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return;   // (a nap: let them be)
+      }
       sound(SND_MENU); setScreen(S_MENU); selIcon_ = ic; return;
     case IC_MEDS:
-      if (pet.sick()) { pet.vetVisit(); markIcon(IC_MEDS); sound(SND_MEDS); startAnim(AN_MEDS, pet.sick() ? MEDS_MORE_SECS : MEDS_SECS, pet.sickStack()); }   // the dose works at once (arg: sicknesses left). The medicine lesson: a sickness cured
+      if (pet.sick()) { pet.vetVisit(); markIcon(IC_MEDS); sound(SND_MEDS); startAnim(AN_MEDS, medsSecs(pet.sick()), pet.sickStack()); }   // the dose works at once (arg: sicknesses left). The medicine lesson: a sickness cured
       else startAnim(AN_REFUSE, 1.6f);
       selIcon_ = ic; return;
     case IC_LOCK:   // asks first, either way
@@ -863,6 +896,10 @@ void Game::drawMain(bool interactive) {
     char b[8];
     snprintf(b, sizeof b, "%02d:%02d", hour, minute);
     m_.rect(4, 0, 32, 9, 0);
+    if (vcrClock()) {   // a night of wake-ups: surely the clock is wrong. It blinks 12:00, like a video recorder nobody set
+      if ((int)(anim_ * 2) & 1) return;
+      snprintf(b, sizeof b, "12:00");
+    }
     m_.textCenter(1, b, shade);
   };
   if (lightOff()) {   // lights out: a dark LCD, only the Zs
@@ -929,7 +966,11 @@ void Game::mainInput() {
     case T_GIFT: pet.takeGift(); pet.petIt(5); sound(SND_COIN); say("THANKS!"); return;   // their treasure, for you
     case T_BOX: doIcon(IC_LITTER); return;   // tap the litter box to clean it
     case T_BLOB:
-      if (petCd_ <= 0) { pet.petIt(4); petCd_ = 2.0f; sound(petSound(form())); startAnim(AN_PET, 1.3f); }
+      // one pet a heart: no more until it has floated up. Past this hour's petting they've had enough: a shake of the head
+      if (petCd_ <= 0) {
+        if (pet.petOnce()) { petCd_ = PET_SECS; sound(petSound(form())); startAnim(AN_PET, PET_SECS); }
+        else { petCd_ = 1.6f; sound(SND_NOPE); startAnim(AN_REFUSE, 1.6f); }
+      }
       return;
   }
   clockShowT_ = 3.0f;   // empty spot: show the time
@@ -1174,8 +1215,9 @@ static int spriteTop(int id, int c0, int c1) {
 }
 
 // The petting heart: a full heart with a one-dot blank rim cut round it, so it reads over anything it crosses.
-static void drawPetHeart(Matrix& m, int x, int y) {
-  const Sprite& sp = SPRITES[SPR_HEART];
+// (Woken in the night it is the broken one, SPR_HEART_B.)
+static void drawPetHeart(Matrix& m, int x, int y, int id = SPR_HEART) {
+  const Sprite& sp = SPRITES[id];
   auto on = [&](int c, int r) { return c >= 0 && r >= 0 && c < sp.w && r < sp.h && sp.px[r * sp.w + c]; };
   for (int r = -1; r <= sp.h; r++)
     for (int c = -1; c <= sp.w; c++) {
@@ -1184,7 +1226,123 @@ static void drawPetHeart(Matrix& m, int x, int y) {
       for (int dy = -1; dy <= 1 && !near; dy++) for (int dx = -1; dx <= 1; dx++) if (on(c + dx, r + dy)) { near = true; break; }
       if (near) m.set(x + c, y + r, SH_BG);
     }
-  m.sprite(x, y, SPR_HEART);
+  m.sprite(x, y, id);
+}
+
+// Toasty's medicine (see KNIFE_IN above sickLook). The face in front is what he looked like (sick, eyes half shut);
+// behind it is what he is now: well, or, if this dose leaves another sickness to cure, the next sick face.
+void Game::drawToastyMeds(float t) {
+  const Sprite& sp = SPRITES[SPR_TN_TOASTY];
+  const int id = SPR_TN_TOASTY, w = sp.w, h = sp.h, kw = spriteW(SPR_KNIFE), kh = spriteH(SPR_KNIFE);
+  const int cx = clampInt((int)blobX_, 1, MW - kw + 1), cy = FLOOR - h;   // where he stands (room for the handle on his right)
+  blobX_ = blobTx_ = (float)cx; faceLeft_ = false;
+  const bool frontSick = anArg_ >= 0 || pet.sick();   // (anArg_ -1: the debug page's dose, and he wasn't sick)
+  auto once = [&](float at) { return t >= at && t - dt < at; };
+
+  // the knife (its edge is its bottom row): over his head; resting on it; two rows off the floor; on the floor
+  const int ky0 = -kh, kyOver = cy - 1 - kh, kyOn = cy - kh, kySawn = FLOOR - 1 - kh, kyFloor = FLOOR - kh + 1;
+  int ky = ky0, kdx = 0;
+  if (t < KNIFE_IN) { const float e = 1.0f - t / KNIFE_IN; ky = ky0 + (int)lroundf((kyOver - ky0) * (1.0f - e * e)); }
+  else if (t < KNIFE_STRIKE) ky = kyOver;
+  else if (t < KNIFE_HIT) ky = kyOver + (int)lroundf((kyOn - kyOver) * (t - KNIFE_STRIKE) / (KNIFE_HIT - KNIFE_STRIKE));
+  else if (t < KNIFE_SAW) ky = kyOn - (t < KNIFE_HIT + 0.08f ? 1 : 0);   // it knocks against him (a recoil), then sits on him
+  else if (t < KNIFE_THROUGH) {   // sawing: each stroke pushes it along (to the left) and a little deeper; drawn back, it holds
+    const float u = (t - KNIFE_SAW) / KNIFE_STROKE, f = u - (int)u, push = f < 0.6f ? f / 0.6f : 1.0f;
+    ky = kyOn + (int)lroundf((kySawn - kyOn) * ((int)u + push) / KNIFE_STROKES);
+    kdx = -(int)lroundf(2.0f * (f < 0.6f ? push : 1.0f - (f - 0.6f) / 0.4f));
+  }
+  else if (t < KNIFE_FLOOR) ky = kySawn + (int)lroundf((kyFloor - kySawn) * (t - KNIFE_THROUGH) / (KNIFE_FLOOR - KNIFE_THROUGH));   // through
+  else if (t < KNIFE_UP) ky = kyFloor;
+  else if (t < KNIFE_GONE) { const float e = (t - KNIFE_UP) / (KNIFE_GONE - KNIFE_UP); ky = kyFloor + (int)lroundf((ky0 - kyFloor) * e * e); }
+  if (once(KNIFE_STRIKE)) sound(SND_WHOOSH);
+  if (once(KNIFE_HIT)) sound(SND_BOUNCE);   // the knock
+  for (int i = 0; i < KNIFE_STROKES; i++) if (once(KNIFE_SAW + i * KNIFE_STROKE)) sound(SND_SCRATCH);   // each stroke of the saw
+  if (once(KNIFE_FLOOR)) sound(SND_BOUNCE);   // through, onto the floor
+
+  if (t < KNIFE_TIP0) {
+    // whole: the knife goes in behind his face, so only its point and its handle stick out of him
+    if (ky > ky0) m_.sprite(cx - 1 + kdx, ky, SPR_KNIFE);
+    int sx = cx;   // (where drawBlob's shiver puts him this frame)
+    if (sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) sx += ((int)(anim_ * 18) & 1) ? 1 : -1;
+    for (int r = 0; r < h; r++) {
+      int a = w, b = -1;
+      for (int c = 0; c < w; c++) if (sp.px[r * w + c]) { if (c < a) a = c; b = c; }
+      for (int c = a; c <= b; c++) m_.set(sx + c, cy + r, 0);
+    }
+    drawBlob(cx, cy, false, 0, false);   // (sickLook: sick, eyes half shut, the shiver)
+    if (t > KNIFE_IN && t < KNIFE_STRIKE && ((int)(t * 10) & 1)) m_.sprite(cx - 2, ky - 1, SPR_SPARK);   // the glint on its point
+  } else {
+    // behind: his own face (or the next sickness). The thud makes him jump a dot; well again, two little hops for joy
+    const float jolt = t - KNIFE_LAND, hop = t - (KNIFE_D1 + 0.2f);
+    int by = cy;
+    if (jolt >= 0 && jolt < 0.12f) by = cy - 1;
+    else if (!pet.sick() && hop > 0 && hop < 1.0f && fmodf(hop, 0.5f) < 0.3f) by = cy - (int)lroundf(sinf(fmodf(hop, 0.5f) / 0.3f * PI_F) * 2);
+    drawBlob(cx, by, false, t < KNIFE_LAND + 0.5f ? 1 : 0, false);   // (eyes shut till the old face is down, then open)
+
+    // the old face: teeters (leans out, rocks back, twice), falls forward faster and faster, its top coming down and
+    // its bottom edge forward, lands flat in front of him with a bounce, and lies there
+    int hs = h, bot = cy + h - 1;
+    if (t < KNIFE_FALL) {
+      const float k = (t - KNIFE_TIP0) / (KNIFE_FALL - KNIFE_TIP0);
+      hs = h - (fabsf(sinf(k * 2.0f * PI_F)) * (1.0f - 0.5f * k) > 0.45f ? 1 : 0);
+    } else if (t < KNIFE_LAND) {
+      const float k = (t - KNIFE_FALL) / (KNIFE_LAND - KNIFE_FALL), a = k * k * PI_F * 0.5f;
+      hs = clampInt((int)lroundf(h * cosf(a)), 3, h);
+      bot = cy + h - 1 + (a > PI_F * 0.25f ? 1 : 0);
+    } else {
+      const float b = t - KNIFE_LAND;
+      hs = 3 + (b < 0.25f && sinf(b / 0.25f * PI_F) > 0.5f ? 1 : 0);
+      bot = cy + h;
+    }
+    // ...then it slowly dissolves: dot by dot each goes grey, then is gone, and some drift up as motes as they go
+    const float g = clampFloat((t - KNIFE_D0) / (KNIFE_D1 - KNIFE_D0), 0, 1);
+    if (g < 1) {
+      const int top = bot - hs + 1;
+      static uint8_t s[SHAPE_MAX * SHAPE_MAX];
+      shapeScale(id, w, hs, s);   // (at his own height, the picture exactly)
+      const bool flat = hs <= 4;   // lying down: just its edges and the speckle (a face squashed that flat is a black bar)
+      for (int r = 0; r < hs; r++) {
+        int a = w, b = -1;
+        for (int c = 0; c < w; c++) if (s[r * w + c]) { if (c < a) a = c; b = c; }
+        for (int c = a; c <= b; c++) {
+          const int x = cx + c, y = top + r;
+          uint32_t q = (uint32_t)(x * 73 + y * 151 + 11) * 0x9E3779B1u; q ^= q >> 15;
+          const float th = (q & 255) / 256.0f * 0.55f;   // when this dot starts to go
+          if (g >= th + 0.25f) {
+            const float m = (g - th - 0.25f) / 0.2f;
+            if ((q >> 8) % 3 == 0 && m < 1) m_.set(x, y - 1 - (int)(m * 3), m < 0.5f ? SH_MID : SH_FAINT);   // a mote
+            continue;
+          }
+          const uint8_t v = flat && (s[r * w + c] == 2 || s[r * w + c] == 3) ? 0 : s[r * w + c];
+          const bool spot = frontSick && !((x + y) & 1);   // the sick speckle (and dark spots on his grey crust)
+          uint8_t sh = v == 4 ? (spot ? SH_INK : SH_MID) : v ? SH_INK : spot ? SH_MID : 0;   // (blank: it covers him)
+          if (g > th && sh) sh = sh == SH_INK ? SH_MID : SH_FAINT;   // going
+          m_.set(x, y, sh);
+        }
+        for (int c = a; c <= b; c++)   // its eyes, half shut when sick (as Matrix::sprite draws them: a dot longer)
+          if (s[r * w + c] == 2 && frontSick && !flat && c + 1 <= b && s[r * w + c + 1] != 2) m_.set(cx + c + 1, top + r, SH_INK);
+      }
+    }
+    // the landing kicks up a puff of dust either side
+    const float b = t - KNIFE_LAND;
+    if (b >= 0 && b < 0.45f)
+      for (int i = 0; i < 3; i++) {
+        const float k = b / 0.45f;
+        const int out = (int)lroundf(k * (2.0f + i * 1.5f)), up = (int)lroundf(sinf(k * PI_F) * (1 + (i & 1)));
+        const uint8_t sh = k < 0.6f ? SH_MID : SH_FAINT;
+        m_.set(cx + 1 - out, FLOOR - up, sh);
+        m_.set(cx + w - 2 + out, FLOOR - up, sh);
+      }
+  }
+  if (once(KNIFE_LAND)) sound(SND_SPLAT);   // the thud
+  if (once(KNIFE_D0)) sound(SND_MELT);      // dissolving
+  // the sparkle: it's gone (to the end for a cure; a moment of it when there's another sickness behind)
+  const float s0 = KNIFE_D1 - 0.2f;
+  if (once(s0)) sound(SND_SPARKLE);
+  if (t > s0 && (anArg_ <= 0 || t < s0 + 0.6f) && ((int)(t * 6) & 1)) {
+    m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
+    if (anArg_ <= 0 && t > s0 + 0.3f) m_.sprite(clampInt(cx - 3, 0, MW - 3), clampInt(cy + h / 2 - 1, 0, MH), SPR_SPARK);
+  }
 }
 
 void Game::screenAnim() {
@@ -1203,6 +1361,7 @@ void Game::screenAnim() {
         if (flash) for (int i = 0; i < MW * MH; i++) m_.d[i] = m_.d[i] == 0 ? SH_INK : m_.d[i] == SH_INK ? 0 : m_.d[i];
         int n = 0; const float* cue = eatfx::chomps(r, n);
         for (int i = 0; i < n; i++) if (t - dt < cue[i] && t >= cue[i]) sound(SND_EAT);
+        if (r == eatfx::R_TOASTY && eatfx::seasoned(eatVar_) && t - dt < eatfx::SEASON_SHAKE && t >= eatfx::SEASON_SHAKE) sound(SND_SCRUB);   // seasoning: shake shake
         break;
       }
       // Safety fallback (every look has a routine or absorbs; only the dropper fed from the debug page lands here):
@@ -1232,6 +1391,7 @@ void Game::screenAnim() {
       break;
     }
     case AN_MEDS: {
+      if (form() == F_TN_TOASTY) { drawToastyMeds(t); break; }   // (no needle for him: a knife slices the sickness off)
       const int cx = w > MW - 12 ? MW - 8 - w : 4;   // (the very widest squeeze up against the wall to leave room for it)
       // Sick until the needle is in, then better bit by bit (sickLook): the speckle thins out, the shiver stops, and
       // at the end their eyes open: their own self again, for a moment before BETTER. Still sick after this dose
@@ -1309,19 +1469,19 @@ void Game::screenAnim() {
       if (t > 0.6f && ((int)(t * 6) & 1)) { m_.sprite(clampInt(lx - 5, 0, MW - 3), ly + 2, SPR_SPARK); m_.sprite(clampInt(lx + 13, 0, MW - 3), ly + 5, SPR_SPARK); }
       break;
     }
-    case AN_PET: {   // eyes closed, a heart floats up
+    case AN_PET: case AN_WOKEN: {   // eyes closed, a heart floats up (woken in the night: eyes open, and the heart is broken)
       // Above their head, clear of it (it used to start four rows down into the head and only cleared it at the
       // end). A Big Blorbus fills the screen and there is no room above: the heart floats up over the top of them,
       // in front, its blank rim cutting it out of whatever it crosses.
       const int cx = (int)blobX_;
-      drawBlob(cx, cy, faceLeft_, 1, false);
+      drawBlob(cx, cy, faceLeft_, an_ == AN_WOKEN ? 0 : 1, false);
       const int hw = spriteW(SPR_HEART), hh = spriteH(SPR_HEART), RISE = 3;
       const int hx = clampInt(cx + w / 2 - hw / 2, 0, MW - hw);
       const int head = cy + spriteTop(idle, hx - cx - 1, hx - cx + hw);   // (the rim's columns too)
       const int rise = (int)(t * 2.4f) < RISE ? (int)(t * 2.4f) : RISE;
       const bool above = head - 1 - hh - RISE >= 1;                      // room for it (and its rim) above the head
       const int hy = above ? head - 1 - hh - rise : 1 + RISE - rise;   // (a dot clear of the head)
-      drawPetHeart(m_, hx, hy);
+      drawPetHeart(m_, hx, hy, an_ == AN_WOKEN ? SPR_HEART_B : SPR_HEART);
       break;
     }
     case AN_SQUEEZE: {
@@ -1405,7 +1565,40 @@ void Game::screenAnim() {
       } else sc = 1.36f;
       const int sw = (int)lroundf(w * sc), sh = (int)lroundf(h * sc);
       if (t >= 6 * BEAT + 0.12f && ((int)(t * 14) & 1)) m_.rect(0, 0, MW, MH, SH_INK);   // the flash: here it comes
-      else {
+      else if (form() == F_TN_TOASTY) {
+        // Toasty doesn't swell: on every beat his crust pops up like a toaster and a burst of toast crumbs flies out
+        // of him, a bigger one each time (the last with a glint or two). They rain down and stay where they land.
+        const Sprite& sp = SPRITES[idle];
+        const int x0 = (MW - w) / 2, y0 = FLOOR - h;
+        constexpr float G = 70.0f;                 // crumbs fall (dots/s/s)
+        const float gy = (float)(FLOOR - 1);       // ...onto the floor, where he stands
+        for (int b = 0; b <= beat && b < 6; b++) {
+          const int n = 4 + 2 * b;
+          for (int i = 0; i < n; i++) {
+            uint32_t hs = (uint32_t)(b * 131 + i * 977 + 7);   // (each crumb's own way out: the same every time)
+            hs ^= hs >> 16; hs *= 0x7feb352du; hs ^= hs >> 15; hs *= 0x846ca68bu; hs ^= hs >> 16;
+            const float r1 = (hs & 255) / 255.0f, r2 = ((hs >> 8) & 255) / 255.0f, r3 = ((hs >> 16) & 255) / 255.0f, r4 = (hs >> 24) / 255.0f;
+            const float tb = t - b * BEAT - 0.04f - r4 * 0.06f;   // since it left (each beat's pop, a little ragged)
+            if (tb < 0) continue;
+            const float vx = (r1 - 0.5f) * (26.0f + b * 8.0f), vy = -(16.0f + b * 5.0f) * (0.4f + 0.6f * r2);
+            const float sx = x0 + w * 0.5f + (r3 - 0.5f) * (w - 4), sy = (float)(y0 + 3);   // out of the gap under his crust
+            const float land = (-vy + sqrtf(vy * vy + 2 * G * (gy - sy))) / G, tt = tb < land ? tb : land;
+            const int cx = (int)lroundf(sx + vx * tt), cy2 = (int)lroundf(sy + vy * tt + 0.5f * G * tt * tt);
+            if (b == 5 && i < 3 && tb < land && (((int)(t * 10) + i) & 1)) m_.sprite(cx - 1, cy2 - 1, SPR_SPARK);
+            else m_.set(cx, cy2, i % 3 == 0 ? SH_MID : SH_INK);   // (every third a fleck of grey powder)
+          }
+        }
+        // him (drawn over the crumbs: the ones under his feet don't break his outline). The crust and the eyes on it
+        // lift together, as when he eats (eatfx.cpp toasty)
+        const float k = fmodf(t, BEAT) / BEAT;
+        const int lid = beat < 6 && k < 0.5f ? (int)lroundf(sinf(k * 2.0f * PI_F) * (2.0f + beat * 0.6f)) : 0;
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+          const uint8_t p = sp.px[r * w + c];
+          if (!p) continue;
+          const bool crust = r <= 3 || (r == 4 && p == 2);
+          m_.set(x0 + c, y0 + r - (crust ? lid : 0), p == 4 ? SH_MID : SH_INK);
+        }
+      } else {
         drawSquish((MW - sw) / 2, FLOOR - sh, idle, sw, sh, false);
         // stars around them: two to start, a pair more with every swell, twinkling
         static const int8_t ST[6][2] = {{3, 5}, {MW - 8, 8}, {8, 14}, {MW - 6, 17}, {1, 20}, {MW - 12, 2}};
@@ -1442,6 +1635,12 @@ void Game::screenAnim() {
       break;
     }
     case AN_LOCK: say(anArg_ ? "LOCKED" : "UNLOCKED", 2.0f); break;
+    case AN_WOKEN: {   // up: now what they were woken for
+      const int ic = wakeFor_; wakeFor_ = -1; an_ = AN_NONE; setScreen(S_MAIN);
+      if (ic == IC_FEED) feedMeal();
+      else if (ic == IC_PLAY) { sound(SND_MENU); selIcon_ = IC_PLAY; setScreen(S_MENU); }
+      return;
+    }
     case AN_SQUEEZE: case AN_GROW: say(lifeStageName(), 3.0f); sound(SND_LEVEL); break;   // the stage name ("LIL BLOB" etc.); the fanfare lands with the title
     case AN_LEVELUP:
       if (pendingEvolution() && (!pet.sleeping || devLevelUp_)) {   // now the picker (not if they've fallen asleep since: it comes back when they're up)
@@ -1460,10 +1659,22 @@ void Game::screenAnim() {
 // ---------------------------------------------------------------------------------------------
 // meter pages
 // ---------------------------------------------------------------------------------------------
-static void hearts(Matrix& m, int y, float v) {   // a meter (0-100) as up to four hearts
-  int n = v < 5 ? 0 : (int)ceilf(v / 25.0f);
-  if (n > 4) n = 4;
-  m.hearts(y, n);
+// A meter (0-100) as four hearts of 25 each, filled to the nearest quarter (6.25). A part heart fills from the left:
+// the outline, with the full heart's first 2, 4 or 5 columns of 7 drawn in (about a quarter, a half and three
+// quarters of its dots).
+static void hearts(Matrix& m, int y, float v) {
+  static constexpr int CUT[4] = {0, 2, 4, 5};
+  int q = (int)lroundf(v / 6.25f);
+  q = q < 0 ? 0 : q > 16 ? 16 : q;
+  const Sprite& full = SPRITES[SPR_HEART];
+  for (int i = 0; i < 4; i++) {
+    const int x = 3 + i * 9, part = q - i * 4;
+    if (part >= 4) { m.sprite(x, y, SPR_HEART); continue; }
+    m.sprite(x, y, SPR_HEART_E);
+    if (part <= 0) continue;
+    for (int r = 0; r < full.h; r++)
+      for (int c = 0; c < CUT[part]; c++) if (full.px[r * full.w + c]) m.set(x + c, y + r, SH_INK);
+  }
 }
 
 // The games' result cards: the score needed for each of the four hearts, and the word that goes with the count.
@@ -1492,6 +1703,44 @@ void Game::screenLock() {
   sound(SND_TAP);
   if (dx < 20) { setLocked(!was); startAnim(AN_LOCK, 1.8f, was ? 0 : 1); }   // (the padlock makes its own sound)
   else { sound(SND_BACK); setScreen(S_MAIN); }
+}
+
+// WAKE UP? Feed or Play while they're asleep for the night (and not hungry enough to wake for a meal): it asks first,
+// like LOCK, with a broken heart beside TRUST for what it costs.
+void Game::askWake(int ic) { sound(SND_MENU); wakeFor_ = ic; selIcon_ = ic; setScreen(S_WAKE); }
+void Game::screenWake() {
+  if (!bedtimeAsleep()) { wakeFor_ = -1; setScreen(S_MAIN); return; }   // (morning came, or they're up: nothing to ask)
+  m_.smallCenter(1, "WAKE UP?");
+  const int hw = spriteW(SPR_HEART_B), tw = Matrix::smallWidth("TRUST"), x0 = (MW - hw - 2 - tw) / 2;
+  m_.sprite(x0, 9, SPR_HEART_B);
+  m_.small(x0 + hw + 2, 10, "TRUST");
+  int dx, dy;
+  const int hover = in.down && inMatrix(in.px, in.py, dx, dy) && dy >= 18 ? (dx < 20 ? 0 : 1) : -1;
+  for (int x = 1; x < MW; x += 2) m_.set(x, 20, SH_MID);
+  for (int y = 21; y < MH; y += 2) m_.set(20, y, SH_MID);
+  m_.small(10 - Matrix::smallWidth("YES") / 2, 22, "YES"); m_.small(30 - Matrix::smallWidth("NO") / 2, 22, "NO");
+  if (hover == 0) m_.rect(4, 27, 12, 1, SH_INK); else if (hover == 1) m_.rect(26, 27, 8, 1, SH_INK);
+  if (scrT_ > 15) { wakeFor_ = -1; setScreen(S_MAIN); return; }
+  int ic;
+  if (iconTapped(ic)) { if (ic == wakeFor_) { sound(SND_BACK); wakeFor_ = -1; setScreen(S_MAIN); } else { wakeFor_ = -1; doIcon(ic); } return; }
+  if (!in.tap || !inMatrix(in.px, in.py, dx, dy) || dy < 18) return;
+  sound(SND_TAP);
+  if (dx < 20) nightWake();
+  else { sound(SND_BACK); wakeFor_ = -1; setScreen(S_MAIN); }
+}
+
+// YES: they're up. The n-th of the night costs 6 + 8 (n - 1) trust, though wake-ups alone never take it past
+// WAKE_COST_CAP lost; what it cost is kept for CLOCK? (nightTick). A broken heart floats up (AN_WOKEN), then the
+// meal or the Play menu.
+void Game::nightWake() {
+  if (sv.nightWakes < 250) sv.nightWakes++;
+  const float cost = WAKE_COST_FIRST + WAKE_COST_STEP * (sv.nightWakes - 1);
+  const float before = pet.d.resent;
+  if (before < WAKE_COST_CAP) pet.d.resent = before + cost > WAKE_COST_CAP ? WAKE_COST_CAP : before + cost;
+  const int lost = (int)lroundf(pet.d.resent - before);
+  sv.wakeLoss = (uint8_t)(sv.wakeLoss + lost > 255 ? 255 : sv.wakeLoss + lost);
+  pet.wakeAtNight(nightSecs() * WAKE_LOST_FRAC);   // (GRR! and a grumble: handleEvents)
+  startAnim(AN_WOKEN, WOKEN_SECS);
 }
 
 static constexpr int METER_PAGES = 5;
@@ -2397,7 +2646,8 @@ void Game::debugAct(int which) {
     case -1: setScreen(S_MAIN); break;
     case 0: case 1: { bool o = false; pet.d.hunger = 30; pet.feed(which ? FOOD_TREAT : FOOD_KIBBLE, o); startAnim(which ? AN_EAT_SNACK : AN_EAT_MEAL, eatSecs()); break; }
     case 2: startScrub(); break;
-    case 3: if (an_ != AN_MEDS) { const bool was = pet.vetVisit(); startAnim(AN_MEDS, pet.sick() || !was ? MEDS_MORE_SECS : MEDS_SECS, was ? pet.sickStack() : -1); } break;   // (-1: they weren't sick, so no getting better to show)
+    case 4: pet.getSick(SICK_BUG); setScreen(S_MAIN); break;   // make them sick (a bug: it isn't counted against them), to see the medicine
+    case 3: if (an_ != AN_MEDS) { const bool was = pet.vetVisit(); startAnim(AN_MEDS, medsSecs(pet.sick() || !was), was ? pet.sickStack() : -1); } break;   // (-1: they weren't sick, so no getting better to show)
     case 5: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
     case 6: meterPage_ = 0; setScreen(S_METER); break;
     case 7: setFrom_ = S_MAIN; setPage_ = 0; setScreen(S_SETTINGS); break;

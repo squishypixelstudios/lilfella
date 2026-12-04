@@ -88,7 +88,7 @@ for (const a of ANIMS) {
   restart(a); setTag(st);
   (a.group === 2 ? grid2 : grid).appendChild(el); cards.push(st);
 }
-function setTag(s) { if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; }
+function setTag(s) { if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; if (s.a.random === 'toasty') s.tagEl.textContent = s.a.tag + ' · this feed: ' + (TOASTY.v ? 'SEASONED' : 'plain'); }
 function loop(now) {
   for (const s of cards) {
     const T = s.a.dur + 1.2, t = ((now - s.t0) / 1000 * speed) % T;
@@ -103,5 +103,5 @@ function seg(id, fn) { const el = document.getElementById(id); el.addEventListen
 seg('foodSeg', v => { FOODK.kind = v; cards.forEach(s => s.t0 = performance.now()); });
 seg('spdSeg', v => { speed = parseFloat(v); });
 seg('palSeg', v => { pal = v; });
-window.LAB = { ANIMS, render, MARSHY, buf, W, H, FOODK, get invert() { return invert; } };
+window.LAB = { ANIMS, render, MARSHY, TOASTY, buf, W, H, FOODK, get invert() { return invert; } };
 </script>
