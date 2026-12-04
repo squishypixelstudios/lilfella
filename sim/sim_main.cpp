@@ -1,10 +1,9 @@
 #include <time.h>
 // Host-side simulator: runs the real game core with a fake board.
 //   ./sim shots <outdir>    scripted tour of the screens (PPM frames, 368x448, palette applied)
-//   ./sim life              raises fellas with simulated players and prints how they turn out
+//   ./sim life              raises fellas with simulated players and prints how they turn out (SEED=n for other luck)
 //   ./sim flows             taps through settings / menus and checks where it ends up
 #include "../src/game/game.h"
-#include "../src/game/breeds.h"
 #include "../src/game/synth.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +48,8 @@ static void tapDot(Game& g, SimPlat& p, int dx, int dy) { tap(g, p, MX + dx * DO
 // Settings: the BACK and MORE buttons under the rows
 static void setBack(Game& g, SimPlat& p) { tap(g, p, SETTINGS_BACK_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
 static void setMore(Game& g, SimPlat& p) { tap(g, p, SETTINGS_MORE_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
+// a game's BACK button, top right (on a result, REPLAY is its twin top left; a tap anywhere else no longer leaves)
+static void gameBack(Game& g, SimPlat& p) { tap(g, p, W - 30, 12); }
 // POP (the bubble shooter): a bot. popBotAngle looks along every aim, sees where each shot would land (the game's own
 // popTrace) and takes the one that pops the most; failing that, the one that lands beside the most of its own kind,
 // as high up as it can. `wobble` (radians) adds a human's unsteady hand; rs is its random state.
@@ -176,8 +177,6 @@ static int cmdShots() {
   g.pet.d.giftOnFloor = GIFT_FLOWER; g.pet.d.bubblesOnFloor = 1; g.pet.d.floorMess = 1; g.pet.d.droppings = 2; run(g, p, 1); shot(g, "adult_gift");
   g.pet.d.giftOnFloor = 0; g.pet.d.bubblesOnFloor = 0; g.pet.d.floorMess = 0; g.pet.d.droppings = 0;
   g.pet.d.pad0[0] = 42; run(g, p, 3); shot(g, "adult_loaf");
-  g.pet.d.evolving = 0; run(g, p, 1);
-  g.pet.d.breed = SP_PLAIN;
   // sleeping, light off
   g.pet.sleeping = true; run(g, p, 1); shot(g, "sleeping");
   tapIcon(g, p, IC_LIGHT); run(g, p, 1.0f); shot(g, "lights_off");
@@ -246,7 +245,7 @@ static int cmdShots() {
   g.pet.d.age = CHILD_END + 60; g.pet.d.pad0[0] = 0x05; run(g, p, 3);
   for (int i = 0; i < 60; i++) { step(g, p); if (i == 30) shot(g, "teen_walkframe"); }
   // litter boxes
-  g.scr = S_MAIN; g.pet.sleeping = false; g.pet.d.pad1[1] = 0; g.pet.d.breed = SP_PLAIN; run(g, p, 3.5f);
+  g.scr = S_MAIN; g.pet.sleeping = false; g.pet.d.pad1[1] = 0; run(g, p, 3.5f);
   g.pet.d.droppings = 2; g.pet.d.floorMess = 0; run(g, p, 0.5f); shot(g, "box0_two");
   g.pet.d.droppings = 5; g.pet.d.floorMess = 2; run(g, p, 0.5f); shot(g, "box0_full_floor");
   tapIcon(g, p, IC_LITTER); run(g, p, 1.6f); shot(g, "litter_game_start");
@@ -291,6 +290,7 @@ static int cmdLife() {
   const int NS = sizeof checks / sizeof checks[0], DAYONLY = 8;
   for (int style = 0; style < NS; style++) {
     SimPlat p;
+    if (getenv("SEED")) p.seed = (uint32_t)strtoul(getenv("SEED"), nullptr, 0);   // SEED=n ./sim life: another run of luck
     Game g(&p);
     g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f);
@@ -377,7 +377,7 @@ static int cmdFlows() {
   tap(g, p, 50, 124); expect(S_SETTINGS, "erase everything no");
   if (!g.sv.hasBlob) { printf("FAIL erase NO still erased\n"); bad++; }
   tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3: nothing under the two rows");
-  if (g.setPage_ != 2) { printf("FAIL page 3: a tap on the empty part changed the page\n"); bad++; }
+  if (g.settingsPage() != 2) { printf("FAIL page 3: a tap on the empty part changed the page\n"); bad++; }
   setBack(g, p); expect(S_SETTINGS, "page 3 back");
   setBack(g, p); expect(S_SETTINGS, "page 2 back");
   setBack(g, p); expect(S_MAIN, "back");
@@ -461,7 +461,7 @@ static int cmdFlows() {
   popPlay(g, p);
   run(g, p, 2.6f); expect(S_POP, "POP: the score");
   if (g.pop_.phase != 4) { printf("FAIL POP: no result card (phase %d)\n", g.pop_.phase); bad++; }
-  tap(g, p, 133, 214); expect(S_MAIN, "POP: tap the score away");
+  gameBack(g, p); expect(S_MAIN, "POP: BACK leaves the score");
   tapIcon(g, p, IC_LITTER); expect(S_MAIN, "nothing to scoop");
   // a poop while you're in a menu still plays the litter box animation when you come back
   g.pet.d.digestTimer = 2.5f; g.pet.d.resent = 0;
@@ -1075,7 +1075,9 @@ static int cmdEndings() {
     SimPlat p; Game g(&p); g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
     PetData& d = g.pet.d;
-    d.pad2 = 0xE0FF; d.age = 2 * DAY; d.nextSick = 1e9f; d.pad0[0] = 1 | 1 << 2;   // a Lil Blunkus (looks picked), lessons done, no scheduled sickness
+    // a Lil Blunkus, lessons done, no scheduled sickness, and its Lil Fella look picked already (their age waits at a
+    // stage whose look isn't picked: the recycled one would never reach the end of its month)
+    d.pad2 = 0xE0FF; d.age = 2 * DAY; d.nextSick = 1e9f; d.pad0[0] = Game::packLooks(1, 1, 1);
     float awakeH = 0, totalH = 0;
     for (int m = 0; m < 30 * 24 * 6 && g.sv.hasBlob; m++) {   // 10-minute steps, a caring player except for one thing
       if (c.want != END_SAD) d.fun = 80;
@@ -1158,7 +1160,11 @@ static int cmdEndings() {
       tap(g, p, 130, 124);   // YES
       if (g.scr != S_SETUP_NAME) { fail("new blob from settings"); break; }
       tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
-      for (int h = 0; h <= i; h++) { d.hunger = d.fun = 80; d.health = 100; d.droppings = d.floorMess = 0; g.simulate(3600, false); }
+      // i + 1 hours of life, every need met: looks picked (their age would stop at 1 hour for the first picker), no starter
+      // bug, and fed and played with every 10 minutes (a young blob awake is bored within the hour, and bored they grow
+      // slower: 8.95 hours is logged as 8)
+      d.pad0[0] = Game::packLooks(1, 1, 1); d.nextSick = 1e9f;
+      for (int m = 0; m < (i + 1) * 6; m++) { d.hunger = d.fun = 80; d.health = 100; d.droppings = d.floorMess = 0; g.simulate(600, false); }
     }
     if (g.sv.hallCount != HALL_MAX || g.sv.hall[0].ending != END_RESET || g.sv.hall[0].age != 9 || g.sv.hall[7].age != 2) fail("friends log after 10 new blobs");
     printf("  log: %d entries, newest %s (%s, %d h)\n", g.sv.hallCount, g.sv.hall[0].name, endingName(g.sv.hall[0].ending), g.sv.hall[0].age);
@@ -1247,8 +1253,8 @@ static int cmdEat() {
       g.orb_ = o0;
       check(hs[0] == 4 && hs[1] == 3 && hs[2] == 3, "Orbit Catch: PERFECT is 26+ planets with no spiky one (one hit: GREAT at most)"); }
     g.orb_.phase = 3; g.orb_.t = 0; g.orb_.stars = good ? 20 : 6; run(g, p, 1.0f);
-    check(g.orb_.t > 0.6f, "the Orbit Catch result screen's clock runs (so a tap can leave it)");
-    tap(g, p, 133, 214); run(g, p, 0.1f);
+    check(g.orb_.t > 0.6f, "the Orbit Catch result screen's clock runs (so BACK can leave it)");
+    gameBack(g, p); run(g, p, 0.1f);
     check(g.scr == S_MAIN, good ? "a good Orbit Catch round: straight back home (no snack: the game is for fun, not food)" : "a poor round: straight back home");
   }
   return fails ? (printf("eat: %d FAILED\n", fails), 1) : (printf("eat: all ok (every look, meal and snack)\n"), 0);
@@ -1434,9 +1440,9 @@ struct NewTests {
       d.hunger = 80; d.digestTimer = 1e6f; g.scr = S_MAIN; g.pet.sleeping = false; run(g, p, 0.3f);   // (no potty trip between the doses)
       tapIcon(g, p, IC_CALL); run(g, p, 0.2f);
       check(!strcmp(g.msg_, "SICK X2"), "the call says SICK X2");
-      tapIcon(g, p, IC_MEDS); run(g, p, 2.5f);
+      tapIcon(g, p, IC_MEDS); run(g, p, MEDS_MORE_SECS + 0.3f);   // (a dose that leaves one to cure: the short one)
       check(g.pet.sickStack() == 1 && !strcmp(g.msg_, "1 MORE"), "one dose: one sickness left (1 MORE)");
-      tapIcon(g, p, IC_MEDS); run(g, p, 2.5f);
+      tapIcon(g, p, IC_MEDS); run(g, p, MEDS_SECS + 0.3f);        // (the cure: the needle, getting better, then BETTER)
       check(!g.pet.sick() && !strcmp(g.msg_, "BETTER"), "second dose: better");
       tapIcon(g, p, IC_MEDS); run(g, p, 0.2f);
       check(g.anim() == AN_REFUSE, "not sick: medicine refused");
@@ -1496,18 +1502,24 @@ struct NewTests {
     check(g.anim() == AN_MEDS && g.pet.sickStack() == 1 && g.pet.d.health > h0, "the dose works the moment it's given");
     // try everything to cut it short: every icon, the LCD, a long press, the web page's Home button, a new look
     bool held = true; int k = 0;
-    while (g.scr == S_ANIM && g.anT_ < g.anLen_ && k < 200) {
+    // (up to a moment before it's due to end: a tap takes 4 frames, and one that lands after the medicine is over
+    // rightly does what it does, like Feed starting a meal)
+    while (g.scr == S_ANIM && g.anim() == AN_MEDS && g.anT_ < g.anLen_ - 0.2f && k < 200) {
       const int what = k % 12;
       if (what < 8) tapIcon(g, p, what);
       else if (what == 8) tapDot(g, p, 20, 14);
-      else if (what == 9) { for (int i = 0; i < 40; i++) step(g, p, true, MX + 80, MY + 50); step(g, p); }
+      else if (what == 9) {   // a long press opens Settings (whatever is playing is frozen), and Back carries it on
+        for (int i = 0; i < 40; i++) step(g, p, true, MX + 80, MY + 50);
+        step(g, p);
+        if (g.scr == S_SETTINGS) { setBack(g, p); if (g.scr != S_ANIM || g.anim() != AN_MEDS) held = false; }
+      }
       else if (what == 10) g.debugAct(-1);
       else { g.lastForm_ = F_BABY; step(g, p); }
       if (g.scr == S_ANIM && g.anT_ < g.anLen_ && g.anim() != AN_MEDS) held = false;
       if (g.scr != S_ANIM && g.anT_ < g.anLen_ - 0.05f) held = false;
       k++;
     }
-    check(held, "nothing cuts the medicine short (icons, taps, holds, Home, growing)");
+    check(held, "nothing cuts the medicine short (icons, taps, Home, growing; a hold's Settings carries it on after Back)");
     run(g, p, 0.3f);
     check(!strcmp(g.msg_, "1 MORE"), "then it says 1 MORE");
   }
@@ -1939,8 +1951,8 @@ struct NewTests {
       check(g.yt_.phase == 4, "they land, then the score");
       check(g.sv.yeetBest == g.yt_.meters && g.yt_.meters > 0, "the best is saved");
       check(g.pet.d.fun > 30 || g.yt_.hearts == 0, "fun goes up");
-      run(g, p, 0.7f); tap(g, p, 133, 214); run(g, p, 0.2f);
-      check(g.scr == S_MAIN, "tap the score away");
+      run(g, p, 0.7f); gameBack(g, p); run(g, p, 0.2f);
+      check(g.scr == S_MAIN, "BACK leaves the score");
       // a tiny pull just snaps back
       g.startYeet(); run(g, p, 0.4f); tapDot(g, p, 20, 14); run(g, p, 0.3f);
       step(g, p, true, MX + 100, MY + 50); step(g, p, true, MX + 96, MY + 50); step(g, p); run(g, p, 0.2f);

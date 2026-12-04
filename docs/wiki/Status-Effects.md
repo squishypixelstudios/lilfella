@@ -181,7 +181,7 @@ hour.
   Lil Blunkus every 3 hours (about 6), Lil Fella every 4 hours (about 5) and Big Blorbus every 5 hours (about 4).
   Asleep, they hold it until morning.
 - **Three poops in the box** is tolerated, though they call you (MESSY). **Four or more:** health and trust drain.
-- **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddle fills the box...). A protest on the floor is a grumpy squat where they stand.
+- **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddle pours itself over the wall and back...). A protest on the floor is a grumpy squat where they stand.
 - **Floor mess older than 20 minutes:** health and trust drain, faster with more of it.
 - A content fella always uses the box. One that's upset (trust lost past 60 with two or more already in the box, or
   past 85 whatever the box) goes on the floor in protest, with a grumble.

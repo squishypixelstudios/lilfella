@@ -183,7 +183,6 @@ void Game::popEnd(bool won) {
   // cleared before the ceiling moved: 4. Cleared after one drop: 3. Cleared at all: 2. Lost, but at least as many popped as there were at the start: 1.
   P.hearts = won ? (P.drops == 0 ? 4 : P.drops == 1 ? 3 : 2) : (P.popped >= P.start ? 1 : 0);
   pet.exercise(4.0f + 5.0f * P.hearts, 0.3f + 0.2f * P.hearts);
-  pet.train(ACC_CLEAN, 0.1f * P.hearts);
   sv.lifeGames++;
   sound(won ? SND_WIN : SND_LOSE);
 }

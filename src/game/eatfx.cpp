@@ -110,6 +110,20 @@ void warp(int id, D x, D y, D w, D h, const PO& o = PO()) {
     set(x + dx + dxOf(o, (int)dy), y + dy, v);
   }
 }
+// The same, but the outline stays whole however flat it's squashed (shapeScale): Puddle spends its meal squashed
+// down to 4 rows of its 9, and warp's skipped rows broke its outline up.
+void warpShape(int id, D x, D y, D w, D h, const PO& o = PO()) {
+  const int W = (int)mn(SHAPE_MAX, mx(1, jr(w))), H = (int)mn(SHAPE_MAX, mx(1, jr(h)));
+  static uint8_t s[SHAPE_MAX * SHAPE_MAX];
+  shapeScale(id, W, H, s);
+  for (int dy = 0; dy < H; dy++) for (int dx = 0; dx < W; dx++) {
+    const uint8_t c = s[dy * W + dx];
+    int v = c == 1 || c == 3 ? 3 : c == 2 ? (o.shut ? 0 : 3) : c == 4 ? 2 : 0;
+    if (!v) continue;
+    if (o.mid && v == 3) v = 2;
+    set(x + dx + dxOf(o, dy), y + dy, v);
+  }
+}
 struct FDs { D w, h; int n[3]; };
 FDs FD() { return MEAL ? FDs{9, 5, {SPR_MEAL, SPR_MEAL2, SPR_MEAL3}} : FDs{5, 5, {SPR_SNACK, SPR_SNACK2, SPR_SNACK3}}; }
 void food(D cx, D y, int stage, const PO& o = PO()) { const FDs f = FD(); if (stage >= 3) return; put(f.n[stage], jr(cx - f.w / 2), y, o); }
@@ -245,7 +259,7 @@ void puddle(D t) {
   else if (t >= 1.7 && t < 3.6) { left = 14; w = 24; h = 4 + jr(2 * mx(0, sin((t - 2.0) * 10.5) * (t > 2.0 && t < 3.3 ? 1 : 0))); shut = true; }
   else if (t >= 3.6 && t < 4.5) { const D k = ez(pr(t, 3.6, 4.5)); w = jr(lerp(24, 14, k)); h = jr(lerp(4, 12, k)); left = jr(lerp(14, 20, k)); shut = true; }
   else if (t >= 4.5) { const D k = pr(t, 4.5, 5.6); const D e = exp(-3 * k) * cos(k * 14); w = jr(20 - 6 * e); h = jr(9 + 3 * e); left = 20 - jr((w - 14) / 3); shut = k < 0.6; }
-  warp(SPR_AD_PUDDLE, left, 28 - h, w, h, PO().S(shut));
+  warpShape(SPR_AD_PUDDLE, left, 28 - h, w, h, PO().S(shut));
   if (t >= 1.7 && t < 3.7) for (int i = 0; i < 3; i++) { const D k = md(t * 0.9 + i * 0.37, 1); bubble(jr(18 + i * 7 + sin(t * 5 + i) * 1.5), jr(22 - k * 9)); }
   if (t > 4.4 && t < 5.0) { const D k = pr(t, 4.4, 5.0); bubble(24, jr(14 - k * 8)); }
   if (t > 5.6 && fl(t * 5) % 2 == 0) spark(32, 14);

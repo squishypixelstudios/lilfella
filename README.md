@@ -160,8 +160,6 @@ their old look until you pick. Growing up waits until they're awake with the lig
 
 Each pick limits the next (the evolution tree).
 
-A hidden breed (decided by care at 1 day old) changes them a little under the hood; it doesn't change how they look.
-
 ### The end, and a new blob
 Every life ends the same way: they melt into a puddle of liquid and the dropper (God) takes them back.
 

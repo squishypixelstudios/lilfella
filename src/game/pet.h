@@ -43,7 +43,6 @@ constexpr float TEST_NAP_SECS = 600.0f;  // the Lil Blob's one kind of daytime n
 constexpr float AGE_JUNIOR = 1 * DAY;    // Lil Blunkus: starts exploring, starts filling out
 constexpr float AGE_ADULT = 3 * DAY;     // Lil Fella: full-grown weight
 constexpr float AGE_BLORBUS = 8 * DAY;   // Big Blorbus: offered from here on (unless they are locked)
-constexpr float AGE_BREED = 1 * DAY;     // the hidden breed is decided by the care so far
 constexpr float AGE_SENIOR = 26 * DAY;
 constexpr float AGE_RETIRE = 31 * DAY;   // the best-kept fellas live a full month; poor care ages them faster
 constexpr float CHONK_LIMIT = 100.0f;    // this chonky and they can't go on: they dissolve
@@ -63,8 +62,8 @@ constexpr float EXPLORE_BED_GAP = 300.0f; // no trip out exploring starts with l
 // One past fella in the friends log (save layout fixed: 20 bytes).
 struct HallEntry {
   char name[12];
-  uint8_t breed;
   uint8_t ending;             // Ending
+  uint8_t pad;                // (spare: keeps the entry at 20 bytes with no hidden padding, which the save's CRC would cover)
   uint16_t age;               // hours (HE_HOURS set) or days (entries from older builds)
   uint16_t gift;
   uint8_t look;               // Form + 1 (0 = not recorded)
@@ -75,9 +74,8 @@ constexpr uint8_t HE_HOURS = 1;
 // Saved as-is (layout must not change).
 struct PetData {
   char name[12];
-  uint8_t breed;
-  uint8_t evolving;           // 1 = the hidden breed is decided at 1 day old (AGE_BREED)
   uint8_t pad0[2];            // [0] picked looks, [1] LOCK (packing notes at the top of game.cpp)
+  uint16_t sleepyMin;         // age in minutes of the one daytime sleepy nap (the light lesson); 0 = not set
   float age;                  // fella-seconds
   float hunger, fun;          // 0..100
   uint16_t wearMin;           // hidden: minutes of life worn away by poor care (see lifeAge). It was half of the body clock (removed in v1.0.9), cleared once by FIX_WEAR
@@ -97,13 +95,9 @@ struct PetData {
   float nextSick, messAge, nightLight, giftAge;    // nextSick: age (s) of the starter bug (0 = not set); nightLight: of nightSleep, seconds with the light on
   uint16_t giftCount;         // this fella's trophies
   uint16_t pad2;              // first-hour lessons
-  float acc[6];               // care habits while evolving: speed, clean, weight, strength, neglect, love
-  uint16_t cleanActs;
-  uint16_t sleepyMin;         // age in minutes of the one daytime sleepy nap (the light lesson); 0 = not set
 };
 constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's: up far too long (asleep, whatever it says)
 constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2;   // the starter bug has happened; hunger hit 0 (re-armed once fed)
-enum EvoAcc { ACC_SPEED, ACC_CLEAN, ACC_WEIGHT, ACC_STRENGTH, ACC_NEGLECT, ACC_LOVE };
 
 struct SimCtx {
   bool night;             // their bedtime (depends on the life stage)
@@ -138,7 +132,7 @@ class Pet {
   float wearAcc = 0;          // the wear's odd seconds (under one saved minute)
   uint32_t rng = 12345;
 
-  void newPet(uint32_t seed, int breed, const char* name);
+  void newPet(uint32_t seed, const char* name);
   void tick(float dt, const SimCtx& cx);
   bool pop(Event& e);
 
@@ -149,7 +143,7 @@ class Pet {
   void exercise(float funGain, float chonkLoss);   // a game played (games cost them nothing: play as much as you like)
   void disturb();                         // shaken while napping
   void wakeGently();
-  void cleanFloor() { if (d.cleanActs < 60000) d.cleanActs++; if (d.floorMess) d.floorMess--; if (!d.floorMess) d.messAge = 0; }
+  void cleanFloor() { if (d.floorMess) d.floorMess--; if (!d.floorMess) d.messAge = 0; }
   void takeGift() { d.giftOnFloor = GIFT_NONE; d.giftAge = 0; d.giftCount++; }
   int sickStack() const { return d.sick[0] + d.sick[1] + d.sick[2]; }   // how many sicknesses right now
   bool sick() const { return sickStack() > 0; }
@@ -163,9 +157,6 @@ class Pet {
   // alone; only the last goodbye (AGE_RETIRE) goes by this, so poor care shortens a life without hurrying them up.
   float lifeAge() const { return d.age + d.wearMin * 60.0f + wearAcc; }
   float idealWeight() const;              // 35 for the young, grows to 50 by 1 day old
-  void train(int acc, float amt) { if (d.evolving) d.acc[acc] += amt; }
-  int evolveChoice() const;               // which breed the care habits point at
-  void evolve();
   uint32_t rnd() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
   float rndf() { return (rnd() & 0xFFFFFF) / 16777216.0f; }
   float rndRange(float a, float b) { return a + (b - a) * rndf(); }

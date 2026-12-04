@@ -1,5 +1,4 @@
 #include "pet.h"
-#include "breeds.h"
 #include <string.h>
 #include <math.h>
 
@@ -47,11 +46,10 @@ const char* endingName(uint8_t e) {
   }
 }
 
-void Pet::newPet(uint32_t seed, int breed, const char* name) {
+void Pet::newPet(uint32_t seed, const char* name) {
   memset(&d, 0, sizeof(d));
   restAcc = upAcc = 0; wearAcc = 0;
   strncpy(d.name, name, sizeof(d.name) - 1);
-  d.breed = (uint8_t)breed;
   d.hunger = 20; d.fun = 20; d.health = 100; d.chonk = 34; d.resent = 0;   // a new Lil Blob arrives hungry and bored: lots to do
   rng = seed * 2654435761u + 0x9E3779B9u;
   if (!rng) rng = 1;
@@ -81,29 +79,6 @@ Stage Pet::stage() const {
   if (d.age < AGE_SENIOR) return STAGE_ADULT;
   return STAGE_SENIOR;
 }
-int Pet::evolveChoice() const {
-  float h = d.age / HOUR; if (h < 1) h = 1;
-  auto cl = [](float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); };
-  float speed = cl(d.acc[ACC_SPEED] / 4.0f), strength = cl(d.acc[ACC_STRENGTH] / 4.0f);
-  float clean = cl(d.acc[ACC_CLEAN] / (0.9f * h)) * 0.7f + cl(d.cleanActs / 5.0f) * 0.3f;
-  float wavg = d.acc[ACC_WEIGHT] / h, weight = cl((wavg - 0.35f) / 0.25f);
-  float neglect = cl(d.acc[ACC_NEGLECT] / h * 2.5f), love = cl(d.acc[ACC_LOVE] / (0.8f * h));
-  float sc[SP_COUNT];
-  sc[SP_PALE] = speed; sc[SP_BIG] = strength; sc[SP_PATCHY] = weight;
-  sc[SP_SMOOTH] = (clean > 0.75f && wavg < 0.27f) ? clean * 0.95f : clean * 0.4f;
-  sc[SP_SPECKLE] = (love + clean) * 0.5f * 0.85f;
-  sc[SP_VOID] = 0; (void)neglect;   // (the Void breed is gone: a neglected fella is whatever else it scores as)
-  sc[SP_PLAIN] = 0.42f;
-  int best = SP_PLAIN;
-  for (int i = 0; i < SP_COUNT; i++) if (sc[i] > sc[best]) best = i;
-  return best;
-}
-
-void Pet::evolve() {
-  d.breed = (uint8_t)evolveChoice();
-  d.evolving = 0;
-}
-
 float Pet::idealWeight() const {
   if (d.age < AGE_JUNIOR) return 35.0f;
   if (d.age >= AGE_ADULT) return 50.0f;
@@ -124,21 +99,20 @@ void Pet::clampAll() {
 float Pet::feed(Food f, bool& overfed) {
   overfed = false;
   const float before = d.hunger;
-  const Breed& b = BREEDS[d.breed < NUM_BREEDS ? d.breed : 0];
   float gained = 0;
   switch (f) {
     case FOOD_KIBBLE:
       d.hunger += 30;
       // a proper meal offsets the daily burn and gently pulls toward the ideal weight (so the young grow up)
-      gained = b.gain * (1.0f + clampf((idealWeight() - d.chonk) * 0.1f, -0.9f, 2.0f));
+      gained = 1.0f + clampf((idealWeight() - d.chonk) * 0.1f, -0.9f, 2.0f);
       overfed = before >= 85;
-      if (overfed) gained += 4.0f * b.gain;   // overfeeding: about 5 of these and they're visibly chonky
+      if (overfed) gained += 4.0f;   // overfeeding: about 5 of these and they're visibly chonky
       d.fun += 1;
       break;
     case FOOD_TREAT:
       d.hunger += 10;
       d.fun += 20;
-      gained = (3.5f + (before > 85 ? 1.5f : 0.0f)) * b.gain;
+      gained = 3.5f + (before > 85 ? 1.5f : 0.0f);
       overfed = before >= 90;
       d.resent -= 3;
       break;
@@ -204,7 +178,7 @@ void Pet::wakeGently() {
 
 float Pet::scoop(int n) {
   int removed = 0;
-  while (n-- > 0 && d.droppings > 0) { d.droppings--; removed++; if (d.cleanActs < 60000) d.cleanActs++; }
+  while (n-- > 0 && d.droppings > 0) { d.droppings--; removed++; }
   return (float)removed;
 }
 
@@ -377,7 +351,6 @@ void Pet::tick(float dt, const SimCtx& cx) {
   if (d.chonk > ideal + 25) pen += (d.chonk - ideal - 25) / 40.0f * 0.3f;
   pen += clampf(d.resent, 0, 100) / 100.0f * 0.8f;
   if (d.hunger < 20 || d.fun < 20) pen += 0.35f;
-  const bool held = !cx.locked && d.age >= cx.ageCap;   // waiting for a look to be picked
   if (!cx.locked) {   // (locked: time stands still for them)
     const float grow = clampf(1.0f - GROW_SLOW * pen, GROW_MIN, 1.0f);
     wearAcc += dt * (1.0f + pen - grow);
@@ -385,13 +358,6 @@ void Pet::tick(float dt, const SimCtx& cx) {
     d.age += dt * grow;
     if (d.age > cx.ageCap) d.age = cx.ageCap;
   }
-  if (d.evolving && !held) {   // (not while they wait: the habits are measured against their age)
-    if (d.chonk > 0) d.acc[ACC_WEIGHT] += hr * (d.chonk / 100.0f);
-    if (d.droppings == 0 && d.floorMess == 0) d.acc[ACC_CLEAN] += hr;
-    if (d.hunger < 25 || d.fun < 20 || d.resent > 40 || d.droppings >= 3 || d.floorMess > 0) d.acc[ACC_NEGLECT] += hr;
-    if (d.fun > 70 && d.resent < 10) d.acc[ACC_LOVE] += hr;
-  }
-  if (d.evolving && d.age >= AGE_BREED) evolve();
 
   clampAll();
 

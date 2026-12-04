@@ -1,5 +1,4 @@
 #include "game.h"
-#include "breeds.h"
 #include "pottyfx.h"
 #include <stdio.h>
 #include <string.h>
@@ -143,7 +142,6 @@ void Game::begin() {
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
-  if (pet.d.breed == SP_VOID) pet.d.breed = SP_PLAIN;   // (the Void breed is gone: a save with one is a Plain fella)
   if (sv.volume > 5) sv.volume = 3;
   if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 2;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
@@ -257,8 +255,7 @@ void Game::autosave(bool force, bool passive) {
 }
 
 void Game::newPet() {
-  pet.newPet(plat->randomSeed() ^ nowMs ^ epoch, 0, nameBuf_);
-  pet.d.evolving = 1;   // the breed (weight gain, bubble rate, coat) is decided by how they're raised
+  pet.newPet(plat->randomSeed() ^ nowMs ^ epoch, nameBuf_);
   pet.d.pad2 = 0x8000;  // first-hour lessons on
   sv.mode = MODE_EASY;  // set up (after Erase everything the save is MODE_UNSET until the next blob)
   tutWant_ = -1; tutNext_ = DROP_AGE;   // (the first "HELLO!" waits for the drop to land, see lessonTick)
@@ -282,7 +279,6 @@ void Game::logFriend(int ending) {
   HallEntry& h = sv.hall[0];
   memset(&h, 0, sizeof(h));
   memcpy(h.name, pet.d.name, sizeof(h.name) - 1);   // the last byte stays 0 (memset)
-  h.breed = pet.d.breed;
   h.ending = (uint8_t)ending;
   const float hours = pet.d.age / HOUR;
   h.age = (uint16_t)(hours > 65535 ? 65535 : hours);

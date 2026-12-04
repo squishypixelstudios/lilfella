@@ -1,0 +1,4 @@
+# Read by make and sh (sim/Makefile, web/build.sh): keep them LF on every checkout, Windows too
+sim/sources.txt text eol=lf
+sim/Makefile text eol=lf
+*.sh text eol=lf

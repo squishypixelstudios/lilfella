@@ -88,7 +88,7 @@ struct V010 {
       check(P.phase == 3 && P.won && P.hearts == 4, "the field is clear: won, 4 hearts (the ceiling never moved)");
       check(g.pet.d.fun > fun0 + 20 && g.sv.lifeGames == games0 + 1, "a win makes them happy, and counts as one game");
       run(g, p, 2.6f); check(g.scr == S_POP && P.phase == 4, "then the result card");
-      tap(g, p, 133, 214); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts the result away");
+      gameBack(g, p); run(g, p, 0.2f); check(g.scr == S_MAIN, "BACK puts the result away");
     }
     {   // a different kind doesn't pop
       popOpen(g, p, true); P.g[0][3] = P.g[0][4] = PK_X; P.cur = PK_BLACK;
@@ -153,7 +153,7 @@ struct V010 {
       check(P.phase == 3 && !P.won && P.hearts == 0, "a bubble below the line ends the game: lost, no hearts");
       check(g.pet.d.fun > fun0 && g.pet.d.fun < fun0 + 6, "a loss is still a little fun");
       run(g, p, 2.6f); check(P.phase == 4, "then the result card");
-      tap(g, p, 133, 214); run(g, p, 0.2f); check(g.scr == S_MAIN, "a tap puts it away");
+      gameBack(g, p); run(g, p, 0.2f); check(g.scr == S_MAIN, "BACK puts it away");
     }
     {   // hearts
       popOpen(g, p, true); P.g[0][3] = P.g[0][4] = PK_X; P.cur = PK_X; P.drops = 1; P.phase = 2; g.popLand(1, 3);
@@ -327,7 +327,6 @@ struct V010 {
       auto pile = [&]() { static const int8_t PX[3] = {1, 4, 7}; int n = 0; for (int i = 0; i < 3; i++) if (g.dots()[(FLOOR_ROW - 1) * MW + BOX_X + PX[i] + 1] == SH_INK) n++; return n; };
       run(g, p, 0.3f);
       const int pile0 = g.scr == S_MAIN ? pile() : -1;
-      const int acts0 = d.cleanActs;
       tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
       check(g.scr == S_SCRUB && g.sc_.np == 4, "the scrub opens: 3 in the box, 1 on the floor");
       // rub back and forth right over one poop (4 dots a frame) until it's gone, or for so many frames
@@ -341,7 +340,7 @@ struct V010 {
       const Game::Scrub before = g.sc_;
       check(before.poo[0].hp <= 0 && before.poo[1].hp > 0 && before.poo[1].hp < before.poo[1].hp0 && before.poo[2].hp > 0 && before.poo[3].hp > 0 && !before.done,
             "one poop scrubbed away, the next one part-worn, not finished");
-      check(d.droppings == 2 && d.floorMess == 1 && d.cleanActs == acts0 + 1, "the one scrubbed away is out of the box there and then");
+      check(d.droppings == 2 && d.floorMess == 1, "the one scrubbed away is out of the box there and then");
       tapIcon(g, p, IC_LITTER); run(g, p, 0.3f);
       check(g.scr == S_MAIN && d.droppings == 2 && d.floorMess == 1, "leaving part-way: the box holds what's left (2 in it, 1 on the floor)");
       check(pile0 == 3 && pile() == 2, "...and the home screen shows it: two poops in the box where there were three");
@@ -635,7 +634,7 @@ struct V010 {
     auto reset = [&]() {
       g.debugAct(-1); p.setClock(14, 0); g.setLocked(false); g.setLight(false);
       memset(d.sick, 0, 3); d.hunger = d.fun = 80; d.health = 100; d.resent = 0; d.droppings = 0; d.floorMess = 0;
-      d.giftOnFloor = 0; d.exploring = 0; d.digestTimer = 1e6f; d.exploreTimer = 1e6f; d.evolving = 0; d.breed = SP_PLAIN; d.sadness = 0;
+      d.giftOnFloor = 0; d.exploring = 0; d.digestTimer = 1e6f; d.exploreTimer = 1e6f; d.sadness = 0;
       g.pet.sleeping = false; g.pet.nap = 0; g.pet.grump = 0; g.msgT_ = 0; g.clockShowT_ = 0; g.pottyPending_ = 0;
       g.blobX_ = g.blobTx_ = 13; g.faceLeft_ = false; g.idleSec = 0;
       run(g, p, 1.2f); g.blobX_ = g.blobTx_ = 13; g.faceLeft_ = false; g.msgT_ = 0; step(g, p);

@@ -375,9 +375,10 @@ private:
   void wake() { idleSec = 0; screenOn_ = true; offByButton_ = false; }      // only for a tap, the button or power-on
 public:
   bool touchWakes() const { return !offByButton_; }   // screen off: does a touch turn it back on? (not after the button put it out)
+  void setScreen(Screen s);
+  int settingsPage() const { return setPage_; }   // Settings page showing: 0, 1, 2 (tests)
 private:
   void stayAwake() { if (screenOn_) idleSec = 0; }   // something happened: keep a lit screen lit, never switch it on
-  void setScreen(Screen s);
   void sound(Sound s);
   bool tapPending_ = false;   // a plain tap sounds only if nothing else did that frame (see sound())
   void autosave(bool force, bool passive = false);   // passive: nobody asked for it (the screen going off)
@@ -434,7 +435,6 @@ private:
   void screenDodge();
   void screenEvolve();
   void screenEnding();
-  uint8_t coatFill() const;
   uint8_t sickShade() const;   // the sickly speckle shade (0 = not sick)
   float sickLook() const;      // how sick they look: 1 sick, 0 well, in between while the medicine works
   void drawSickIcon(int cx, int cy, int w);
@@ -455,8 +455,10 @@ private:
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
   int gameSprite() const;     // the fella's size in the games (a smaller one for the young; a Big Blorbus plays at its Lil Fella's size)
   int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)
-  float gameFit() const;
-  int orbitResultHearts() const;   // ORBIT CATCH: the hearts for the round so far (view.cpp)      // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
+  float gameFit() const;   // the scale that shrinks gameArtSprite() into gameSprite()'s box (1 = no shrinking)
+public:
+  int orbitResultHearts() const;   // ORBIT CATCH: the hearts for the round so far (view.cpp)
+private:
   int jumpSprite() const;     // JUMP's box: gameSprite(), but Puff, Loaf and Puddle (19-20 dots, too wide to clear things with one jump) get hand-drawn 13-dot ones
   void drawGameBlob(int x, int y, bool flip, int mode, bool alt);
   void drawJumpFella(int x, int y, int mode, bool alt);   // JUMP: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)

@@ -608,33 +608,74 @@ void loaf(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// PUDDLE: flows into the box and takes its shape, then pours back out and leaves them behind.
+// PUDDLE: flows up to the box and pours itself against its wall: up the outside, over the top and down in, until
+// all of it is in the box (the box's shape, bulging over the walls). Goes, then reverses out the same way, back over
+// the wall, and backs off home, leaving it behind.
 // ---------------------------------------------------------------------------------------------------------
+// Puddle at w x h, left column x, bottom row on the floor. outline: the outline's shade (into the silhouette: 1);
+// face: the eyes and mouth too (eyes left out when shut). Scaled by its shape, so the outline never breaks.
+void puddleShape(D x, D w, D h, int outline, bool face, bool shut) {
+  const int W = (int)mn(SHAPE_MAX, mx(1, jr(w))), H = (int)mn(SHAPE_MAX, mx(1, jr(h)));
+  static uint8_t s[SHAPE_MAX * SHAPE_MAX];
+  shapeScale(SPR_AD_PUDDLE, W, H, s);
+  for (int r = 0; r < H; r++) for (int c = 0; c < W; c++) {
+    const uint8_t v = s[r * W + c];
+    if (v == 1 ? outline : face && (v == 3 || (v == 2 && !shut))) set(x + c, FL - H + 1 + r, v == 1 ? outline : 3);
+  }
+}
+// the pour's path, s 0..1: up the outside of the wall, over the top, down the inside
+void pourAt(D s, D& px, D& py) {
+  const D xw = BX - 1.5, top = FL - 3.5, xi = BX + 2.5, a = 0.38, b = 0.66;   // (a, b: where the legs meet)
+  if (s < a) { px = xw; py = lerp(FL - 2, top, s / a); }
+  else if (s < b) { const D k = (s - a) / (b - a); px = lerp(xw, xi, k); py = top - sin(k * PI) * 1.5; }
+  else { px = xi; py = lerp(top, FL - 2, (s - b) / (1 - b)); }
+}
+// ^ (eyes shut)
+void caret(D x, D y) { set(x - 1, y + 1, 3); set(x, y, 3); set(x + 1, y + 1, 3); }
+// One frame of the pour: k 0 = all of them outside, pressed to the wall (left column x); 1 = all of them in the box.
+// Body, stream and pool are one shape with one outline; the face goes with whichever holds most of them.
+void puddlePour(D k, D x, bool shut) {
+  const D head = ez(pr(k, 0, 0.35)), tail = ez(pr(k, 0.72, 1));   // the stream's front and back, along its path
+  const D body = 1 - ez(pr(k, 0.2, 0.85)), pool = ez(pr(k, 0.3, 0.95));
+  const D bw = jr(lerp(4, 20, body)), bh = jr(lerp(2, 9, sqrt(body))), bl = x + 20 - bw;   // (right side stays at the wall)
+  const int ph = (int)jr(lerp(1, 7, pool));
+  maskClear();
+  if (body > 0.02) { silBegin(); puddleShape(bl, bw, bh, 1, false, false); silEnd(); }
+  if (head > tail) for (D s = tail; s <= head + 1e-9; s += 0.02) { D px, py; pourAt(s, px, py); maskDisc(px, py, 1.5); }
+  if (pool > 0.02)   // the box's shape from the floor up, wall to wall; over the walls its top corners round off
+    for (int y = FL - ph + 1; y <= FL; y++) {
+      const int in = y == FL - ph + 1 && ph > 3 ? 1 : 0;
+      for (int xx = BX + in; xx <= BX + BWD - 1 - in; xx++) if (y >= 0 && xx >= 0 && xx < EW) MASK[y * EW + xx] = 1;
+    }
+  maskOutline();
+  if (k < 0.45) {   // on the body
+    puddleShape(bl, bw, bh, 0, true, shut);
+    if (shut) { const D ey = FL - bh + 1 + jr(3 * (bh - 1) / 8); caret(bl + jr(6 * (bw - 1) / 19), ey); caret(bl + jr(12 * (bw - 1) / 19), ey); }
+  } else if (k > 0.75 && ph >= 6) {   // in the box
+    const D ey = FL - ph + 3;
+    for (D ex : {(D)BX + 3, (D)BX + 7}) { if (shut) caret(ex, ey); else { set(ex, ey, 3); set(ex, ey + 1, 3); } }
+    set(BX + 5, ey + 2, 3);
+  }   // (in between, it's all on its way over the wall)
+}
 void puddle(D t) {
-  const D tIn = 1.3, tGo = 1.9, tOut = 2.4 + EX(), tHome = tOut + 1.3;
-  cue(0.3, SND_SPLAT); cue(tIn, SND_BUBBLE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOut, SND_SPLAT); cue(tHome, SND_SPARKLE);
-  D x = X0, w = 20, h = 9;
-  if (t < 0.7) { const D k = ez(pr(t, 0, 0.7)); x = jr(lerp(X0, 8, k)); w = jr(lerp(20, 24, k)); h = jr(lerp(9, 5, k)); }
-  else if (t < tIn) { const D k = ez(pr(t, 0.7, tIn)); x = jr(lerp(8, 30, k)); w = jr(lerp(24, 9, k)); h = jr(lerp(5, 7, k)); }
-  else if (t < tOut) { x = 30; w = 9; h = 7; }
-  else if (t < tOut + 0.6) { const D k = ez(pr(t, tOut, tOut + 0.6)); x = jr(lerp(30, 8, k)); w = jr(lerp(9, 24, k)); h = jr(lerp(7, 5, k)); }
-  else { const D k = ez(pr(t, tOut + 0.6, tHome)); x = jr(lerp(8, X0, k)); w = jr(lerp(24, 20, k)); h = jr(lerp(5, 9, k)); }
-  const bool in = t >= tIn && t < tOut;
+  const D tAt = 0.6, tIn = tAt + 1.6, tGo = tIn + 0.3, tOut = tGo + 0.4 + EX(), tOff = tOut + 1.6, tHome = tOff + 0.7;
+  cue(tAt, SND_SPLAT); cue(tAt + 0.3, SND_BUBBLE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
+  cue(tOut + 0.2, SND_BUBBLE); cue(tOff, SND_SPLAT); cue(tHome, SND_SPARKLE);
+  const D wallX = BX - 20;   // their left column, pressed up to the box's wall
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
-  box(BEFORE + (t >= tOut ? NP : 0));
+  box(BEFORE + landed);   // (hidden under them while they're in the box: left behind when they pour back out)
   open();
-  if (in) {   // the shape of the box: square sides, a flat bottom, a little dome on top, eyes up there
-    const D top = FL - h;
-    for (D xx = x; xx < x + w; xx++) { set(xx, top + (xx == x || xx == x + w - 1 ? 1 : 0), 3); set(xx, FL - 1, 3); }
-    for (D yy = top + 1; yy < FL; yy++) { set(x, yy, 3); set(x + w - 1, yy, 3); }
-    const bool sh = t > tGo - 0.3 && t < tGo + EX();
-    if (!sh) { set(x + 2, top + 2, 3); set(x + 6, top + 2, 3); } else { set(x + 1, top + 2, 3); set(x + 3, top + 2, 3); set(x + 5, top + 2, 3); set(x + 7, top + 2, 3); }
-    set(x + 4, top + 4, 3);
-    if (t > tGo && fl(t * 6) % 2) set(x + 4 + (fl(t * 3) % 3) - 1, top + 5, 2);   // bubbles inside
-  } else warp(SPR_AD_PUDDLE, x, FL - h + 1, w, h, PO().S(t > tOut && t < tOut + 0.6));
+  if (t < tAt || t >= tOff) {   // flowing over to the wall, and backing off home after: themselves, sloshing a little
+    const D k = t < tAt ? ez(pr(t, 0, tAt)) : 1 - ez(pr(t, tOff, tHome));
+    const D slosh = sin((t < tAt ? k : 1 - k) * PI);
+    puddleShape(jr(lerp(X0, wallX, k)), jr(20 + slosh), jr(9 - slosh), 3, true, false);
+  } else {
+    const D k = t < tIn ? pr(t, tAt, tIn) : t < tOut ? 1 : 1 - pr(t, tOut, tOff);   // (back out: the pour in reverse)
+    puddlePour(k, wallX, (k > 0.15 && k < 0.95) || (t > tGo - 0.3 && t < tGo + EX() + 0.2));
+    if (t >= tIn && t < tOut && fl(t * 6) % 2) set(BX + 4 + (fl(t * 3) % 3) - 1, FL - 3, 2);   // bubbles while they go
+  }
   close();
-  if (in) tray();
-  (void)landed;
+  if (t >= tAt && t < tOff) tray();   // (the box's walls in front of the part of them that's in it)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1166,7 +1207,7 @@ const Entry TABLE[] = {
   {curly, 3.8, G, "I'm a little teapot"},
   {dapper, 9.0, 1.0, "The gentleman's toilet"},   // (a page turned for every poop, then he flushes)
   {loaf, 4.6, G, "Long loaf"},
-  {puddle, 3.9, G, "Fills the box"},
+  {puddle, 5.2, G, "Over the wall"},   // (in over the wall, go, and back out the same way)
   {jelly, 4.9, G, "Jellyfish swim"},
   {sprout, 4.7, G, "Helicopter leaf"},
   {spiky, 5.1, G, "Ceiling cactus, pot hat"},

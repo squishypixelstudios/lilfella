@@ -1,6 +1,5 @@
 // The dot-matrix LCD: the fella, their mess, icons, animations, meters and the two mini-games.
 #include "game.h"
-#include "breeds.h"
 #include "eatfx.h"
 #include "pottyfx.h"
 static_assert((int)lf::pottyfx::P_BLOB == (int)lf::F_BABY && (int)lf::pottyfx::P_ALIEN == (int)lf::F_BB_ALIEN, "one potty routine per look, in Form order");
@@ -166,10 +165,6 @@ const char* Game::lookName(int f) {
 }
 int Game::lookSprite(int f) const { int idle, alt, sl; blobSprite((Form)f, idle, alt, sl); return idle; }   // a look's standing sprite
 
-uint8_t Game::coatFill() const {
-  return 0;   // (no look is filled in any more: the Void breed, dark grey all over, was taken out: it read as sick)
-}
-
 // Big Ballboi: the ball and, inside it, a hamster that slides around with the ball's motion
 void Game::drawBallboi(int x, int y, bool still) {
   m_.sprite(x, y, SPR_BB_BALL_SHELL);
@@ -210,7 +205,7 @@ float Game::sickLook() const {
   if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0) return anT_ < MEDS_JAB ? 1.0f : anT_ >= MEDS_JAB + MEDS_HEAL ? 0.0f : 1.0f - (anT_ - MEDS_JAB) / MEDS_HEAL;
   return pet.sick() ? 1.0f : 0.0f;
 }
-uint8_t Game::sickShade() const { return sickLook() > 0 ? (coatFill() == SH_MID ? SH_FAINT : SH_MID) : 0; }
+uint8_t Game::sickShade() const { return sickLook() > 0 ? SH_MID : 0; }
 
 // mode: 0 awake, 1 eyes closed, 2 mouth open, 3 asleep. alt: second frame (walk / hop)
 // flip: facing left. The looks are drawn facing right (or straight on), except Loaf: his head is at the left of his
@@ -237,13 +232,13 @@ void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
   }
   if (mode == 3) {
     if (f == F_BABY) { m_.sprite(x, y, alt ? SPR_BABY_SLEEP2 : SPR_BABY_SLEEP1, flip, 0, 0, SH_INK, sk); return; }
-    if (sl != idle) { m_.sprite(x, y + spriteH(idle) - spriteH(sl), sl, flip, 0, coatFill(), SH_INK, sk); return; }
-    m_.sprite(x, y, idle, flip, 1, coatFill(), SH_INK, sk);
+    if (sl != idle) { m_.sprite(x, y + spriteH(idle) - spriteH(sl), sl, flip, 0, 0, SH_INK, sk); return; }
+    m_.sprite(x, y, idle, flip, 1, 0, SH_INK, sk);
     return;
   }
   if (f == F_BABY && mode == 1) { m_.sprite(x, y, SPR_BABY_BLINK, flip, 0, 0, SH_INK, sk); return; }
-  if (alt && a2 >= 0) { m_.sprite(x + (spriteW(idle) - spriteW(a2)) / 2, y + spriteH(idle) - spriteH(a2), a2, flip, mode, coatFill(), SH_INK, sk); return; }
-  m_.sprite(x, y - (alt ? 1 : 0), idle, flip, mode, coatFill(), SH_INK, sk);
+  if (alt && a2 >= 0) { m_.sprite(x + (spriteW(idle) - spriteW(a2)) / 2, y + spriteH(idle) - spriteH(a2), a2, flip, mode, 0, SH_INK, sk); return; }
+  m_.sprite(x, y - (alt ? 1 : 0), idle, flip, mode, 0, SH_INK, sk);
 }
 
 // The games draw the young smaller, so they fit between falling things; older looks play full size.
@@ -857,7 +852,6 @@ void Game::feedMeal() {
   bool over = false;
   pet.feed(FOOD_KIBBLE, over);
   sound(SND_SCOOP);   // the food is served
-  if (pet.d.evolving) pet.train(ACC_LOVE, 0.05f);
   sv.lifeFed++;
   startAnim(AN_EAT_MEAL, eatSecs());
 }
@@ -1073,7 +1067,7 @@ void Game::screenAnim() {
       const int left = bite >= 3 ? 3 : bite + (open ? 0 : 1);   // pieces eaten so far
       const int bw = spriteW(idle);
       const int cx = (MW - bw - 11) / 2;
-      if (open) m_.sprite(cx, cy, eatSprite(idle), false, 0, coatFill());
+      if (open) m_.sprite(cx, cy, eatSprite(idle), false, 0, 0);
       else drawBlob(cx, cy - (bite < 3 && fmodf(t, 0.8f) < 0.55f ? 1 : 0), false, 1, false);   // chomp: a little bounce
       static const uint8_t meal[3] = {SPR_MEAL, SPR_MEAL2, SPR_MEAL3};
       static const uint8_t snack[3] = {SPR_SNACK, SPR_SNACK2, SPR_SNACK3};
@@ -1406,10 +1400,9 @@ void Game::screenMeter() {
 // One hit ends it. The score is how long they lasted: it speeds up until nobody can survive past ~30 s.
 // ---------------------------------------------------------------------------------------------
 static int dodgeHearts(float secs) { return heartsFor(secs, DODGE_HEART_AT); }
-// a Move or Jump game is over: the exercise and training it earns (by hearts), the count, the best so far
+// a Move or Jump game is over: the exercise it earns (by hearts), the count, the best so far
 static void gameDone(Game& g, int hs, float score, float& best) {
   g.pet.exercise(4.0f + 6.0f * hs, 0.4f + 0.3f * hs);
-  if (g.pet.d.evolving) g.pet.train(ACC_SPEED, 0.15f * hs);
   g.sv.lifeGames++;
   if (score > best) best = score;
 }

@@ -197,4 +197,44 @@ void Matrix::render(Frame& f, uint8_t offShade, uint8_t bgShade) const {
   }
 }
 
+void shapeScale(int id, int w, int h, uint8_t* out) {
+  const Sprite& sp = SPRITES[id];
+  const int sw = sp.w, sh = sp.h;
+  memset(out, 0, (size_t)(w * h));
+  if (w == sw && h == sh) { memcpy(out, sp.px, (size_t)(w * h)); return; }
+  // drawn dot -> sprite dot, end points to end points (and the other way round: a sprite dot -> where it lands)
+  auto map = [](int i, int n, int sn) { return n > 1 ? (i * (sn - 1) * 2 + (n - 1)) / ((n - 1) * 2) : 0; };
+  // outside the picture: its empty dots reachable from its border (4-connected)
+  static uint8_t outside[SHAPE_MAX * SHAPE_MAX];
+  static int16_t q[SHAPE_MAX * SHAPE_MAX];
+  static uint8_t m[SHAPE_MAX * SHAPE_MAX];
+  if (sw > SHAPE_MAX || sh > SHAPE_MAX) return;
+  memset(outside, 0, sizeof outside);
+  int qh = 0, qt = 0;
+  auto seed = [&](int x, int y) { const int i = y * sw + x; if (!sp.px[i] && !outside[i]) { outside[i] = 1; q[qt++] = (int16_t)i; } };
+  for (int x = 0; x < sw; x++) { seed(x, 0); seed(x, sh - 1); }
+  for (int y = 0; y < sh; y++) { seed(0, y); seed(sw - 1, y); }
+  while (qh < qt) {
+    const int i = q[qh++], x = i % sw, y = i / sw;
+    if (x > 0) seed(x - 1, y); if (x < sw - 1) seed(x + 1, y); if (y > 0) seed(x, y - 1); if (y < sh - 1) seed(x, y + 1);
+  }
+  // the filled shape at the new size, and its edge as the outline
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) m[y * w + x] = !outside[map(y, h, sh) * sw + map(x, w, sw)];
+  auto in = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && m[y * w + x]; };
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+    if (m[y * w + x] && (!in(x - 1, y) || !in(x + 1, y) || !in(x, y - 1) || !in(x, y + 1))) out[y * w + x] = 1;
+  // the face: every eye, mouth and grey dot lands somewhere (squashed, none is skipped); then the drawn dots that
+  // fall on one take it (stretched, they fill in)
+  for (int r = 0; r < sh; r++) for (int c = 0; c < sw; c++) {
+    const uint8_t v = sp.px[r * sw + c];
+    if (v < 2 || v > 4) continue;
+    const int x = map(c, sw, w), y = map(r, sh, h);
+    if (m[y * w + x]) out[y * w + x] = v;
+  }
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+    const uint8_t v = sp.px[map(y, h, sh) * sw + map(x, w, sw)];
+    if (v >= 2 && v <= 4 && m[y * w + x]) out[y * w + x] = v;
+  }
+}
+
 }  // namespace lf

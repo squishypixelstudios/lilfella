@@ -6,7 +6,7 @@
 namespace lf {
 
 constexpr uint32_t SAVE_MAGIC = 0xC47F00D5u;
-constexpr uint16_t SAVE_VERSION = 7;
+constexpr uint16_t SAVE_VERSION = 8;   // 8: the hidden breed and its care counters taken out of PetData (older saves start fresh)
 constexpr int HALL_MAX = 8;
 
 // The layout is fixed so saves from every earlier build keep loading. Bytes no longer used (left over from an
@@ -53,7 +53,7 @@ constexpr uint8_t FIX_AUTOOFF = 4;   // v1.0.1: Auto off no longer waits for the
 static_assert(offsetof(SaveData, mode) == 12 && offsetof(SaveData, clockSet) == 18 && offsetof(SaveData, unused0) == 24 &&
               offsetof(SaveData, hasBlob) == 33 && offsetof(SaveData, eq) == 56 && offsetof(SaveData, lastSeen) == 68 &&
               offsetof(SaveData, lifeFed) == 76 && offsetof(SaveData, hall) == 96 && offsetof(SaveData, pet) == 256 &&
-              offsetof(SaveData, journal) == 376 && offsetof(SaveData, yeetBest) == 380 && sizeof(SaveData) == 408, "the save layout must not change (old saves would be lost)");
+              offsetof(SaveData, journal) == 348 && offsetof(SaveData, yeetBest) == 352 && sizeof(SaveData) == 380, "the save layout must not change (old saves would be lost)");
 
 void saveDefaults(SaveData& s);
 void saveSeal(SaveData& s);

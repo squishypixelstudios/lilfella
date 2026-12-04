@@ -185,7 +185,6 @@ void Game::screenScrub() {
             // screen's box holds what is still here to scrub, not what it held before.
             sound(SND_BUBBLE);
             if (best < S.box) pet.scoop(1); else pet.cleanFloor();
-            pet.train(ACC_CLEAN, 0.1f);
           }
         }
         for (int j = 0; j < d && j < 3; j++) {
@@ -383,6 +382,11 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
       if (!shown) rowOf[best] = (int8_t)er;
     }
   }
+  // Puddle is all outline and thin: squashed flat (FLAT flight, the SPLOOSH landing) the rows skipped above broke his
+  // outline up. He is scaled by his shape instead (shapeScale), which keeps every bit of it.
+  static uint8_t shp[SHAPE_MAX * SHAPE_MAX];
+  const bool byShape = id == SPR_AD_PUDDLE && (W2 != w || H2 != h) && W2 <= SHAPE_MAX && H2 <= SHAPE_MAX;
+  if (byShape) shapeScale(id, W2, H2, shp);
   for (int ry = 0; ry < RH; ry++)
     for (int rx = 0; rx < RW; rx++) {
       int u, v;
@@ -391,6 +395,14 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
         case 2: u = W2 - 1 - rx; v = H2 - 1 - ry; break;
         case 3: u = W2 - 1 - ry; v = rx; break;
         default: u = rx; v = ry; break;
+      }
+      if (byShape) {
+        const int uu = flip ? W2 - 1 - u : u;
+        const uint8_t p = shp[v * W2 + uu];
+        if (!p) continue;
+        if (p == 2 && mode == 1 && v + 1 < H2 && shp[(v + 1) * W2 + uu] == 2) continue;   // eyes squeezed shut
+        m_.set(x0 + rx, y0 + ry, p == 4 ? SH_MID : SH_INK);
+        continue;
       }
       int c = W2 > 1 ? (u * (w - 1) * 2 + (W2 - 1)) / ((W2 - 1) * 2) : (w - 1) / 2;   // (columns end to end too)
       if (tiny) { const int mid = w / 2, extra = W2 - w; c = u < mid ? u : u <= mid + extra ? mid : u - extra; }
@@ -575,7 +587,6 @@ void Game::yeetStep(float dtReal) {
     const int m = Y.meters;
     Y.hearts = m >= 150 ? 4 : m >= 100 ? 3 : m >= 60 ? 2 : m >= 30 ? 1 : 0;
     pet.exercise(4.0f + 5.0f * Y.hearts, 0.3f + 0.2f * Y.hearts);
-    pet.train(ACC_STRENGTH, 0.1f * Y.hearts);
     sv.lifeGames++;
     if (m > sv.yeetBest) { Y.best = true; sv.yeetBest = (uint16_t)(m > 65535 ? 65535 : m); }
   }

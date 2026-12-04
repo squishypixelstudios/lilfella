@@ -55,10 +55,6 @@ From 8 days old, some looks are offered a Big Blorbus form. You can also turn it
 
 Big Blorbus gets hungry and eats like a Lil Fella. In the Play menu, ORBIT CATCH takes the place of MOVE (see [Mini-Games](Mini-Games.md)).
 
-## Hidden breed
-
-At one day old, the care your fella has had decides a hidden breed. It changes them a little under the hood. It doesn't change how they look.
-
 ## Where the looks are kept
 
 The Journal records every look you have raised, by stage (see [Old Friends and Journal](Old-Friends-and-Journal.md)).

@@ -84,4 +84,12 @@ class Matrix {
 inline int spriteW(int id) { return SPRITES[id].w; }
 inline int spriteH(int id) { return SPRITES[id].h; }
 
+// A sprite drawn at w x h dots with its outline kept whole. Plain nearest-dot scaling skips rows and columns of the
+// picture when it is drawn smaller, and the outline lost dots with them (Puddle, squashed flat, came apart). Here
+// the picture's filled shape is scaled, its edge is drawn as a one-dot outline, and its eyes, mouth and grey are put
+// back (each one lands somewhere; stretched, they fill in). At its own size it is the picture exactly.
+// out: w * h dots, the codes of Sprite::px (0 empty, 1 outline, 2 eye, 3 mouth, 4 grey). w, h: 1..SHAPE_MAX.
+constexpr int SHAPE_MAX = 64;
+void shapeScale(int id, int w, int h, uint8_t* out);
+
 }  // namespace lf
