@@ -362,6 +362,7 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
   // (forehead, middle and chin get longer; ears, eyes and sides stay exactly as drawn). Taller: rows repeat as usual.
   const bool tiny = w <= 8 && h <= 6;
   if (tiny) { if (W2 < w) W2 = w; if (H2 < h) H2 = h; }
+  if (id == SPR_BB_BLOBBERT && H2 < 5) H2 = 5;   // (Big Blob, drawn by his shape below: no flatter than this)
   rot &= 3;
   const int RW = rot & 1 ? H2 : W2, RH = rot & 1 ? W2 : H2;
   const int x0 = (int)lroundf(cx - RW / 2.0f), y0 = (int)lroundf(cy - RH / 2.0f);
@@ -383,9 +384,11 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
     }
   }
   // Puddle is all outline and thin: squashed flat (FLAT flight, the SPLOOSH landing) the rows skipped above broke his
-  // outline up. He is scaled by his shape instead (shapeScale), which keeps every bit of it.
+  // outline up. He is scaled by his shape instead (shapeScale), which keeps every bit of it. So is Big Blob: shrunk to
+  // his Lil Fella's size, skipped rows and columns took most of his outline. (He's never drawn under 5 dots tall, see
+  // above: flatter than that, a SPLAT with his eyes shut, his eyes sit in the outline and the shut ones leave holes.)
   static uint8_t shp[SHAPE_MAX * SHAPE_MAX];
-  const bool byShape = id == SPR_AD_PUDDLE && (W2 != w || H2 != h) && W2 <= SHAPE_MAX && H2 <= SHAPE_MAX;
+  const bool byShape = (id == SPR_AD_PUDDLE || id == SPR_BB_BLOBBERT) && (W2 != w || H2 != h) && W2 <= SHAPE_MAX && H2 <= SHAPE_MAX;
   if (byShape) shapeScale(id, W2, H2, shp);
   for (int ry = 0; ry < RH; ry++)
     for (int rx = 0; rx < RW; rx++) {

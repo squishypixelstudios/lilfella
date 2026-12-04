@@ -224,16 +224,17 @@ void shapeScale(int id, int w, int h, uint8_t* out) {
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
     if (m[y * w + x] && (!in(x - 1, y) || !in(x + 1, y) || !in(x, y - 1) || !in(x, y + 1))) out[y * w + x] = 1;
   // the face: every eye, mouth and grey dot lands somewhere (squashed, none is skipped); then the drawn dots that
-  // fall on one take it (stretched, they fill in)
+  // fall on one take it (stretched, they fill in). A grey dot never takes an outline dot: grey there is a gap in
+  // the outline (Big Blob's shine, squashed small, landed on it).
+  auto face = [&](int x, int y, uint8_t v) { if (m[y * w + x] && !(v == 4 && out[y * w + x] == 1)) out[y * w + x] = v; };
   for (int r = 0; r < sh; r++) for (int c = 0; c < sw; c++) {
     const uint8_t v = sp.px[r * sw + c];
     if (v < 2 || v > 4) continue;
-    const int x = map(c, sw, w), y = map(r, sh, h);
-    if (m[y * w + x]) out[y * w + x] = v;
+    face(map(c, sw, w), map(r, sh, h), v);
   }
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
     const uint8_t v = sp.px[map(y, h, sh) * sw + map(x, w, sw)];
-    if (v >= 2 && v <= 4 && m[y * w + x]) out[y * w + x] = v;
+    if (v >= 2 && v <= 4) face(x, y, v);
   }
 }
 

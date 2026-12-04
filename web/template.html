@@ -187,7 +187,7 @@ const WASM_B64 = "__WASM__";
     pressed = false;
     if (X.display_on()) {
       if (r) { img.data.set(new Uint8Array(X.memory.buffer, X.fb_ptr(), 368 * 448 * 4)); ctx.putImageData(img, 0, 0); }
-      cv.style.filter = 'brightness(' + Math.max(.25, X.brightness() / 255).toFixed(2) + ')';
+      cv.style.filter = 'brightness(' + Math.pow(Math.min(1, X.brightness() / 220), 1 / 3).toFixed(2) + ')';   // backlight PWM looks far brighter than linear: cube-root it (setting 2 = 0.61, dimmed ~0.35)
     } else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 368, 448); }
     let s; while ((s = X.snd_pop()) >= 0) play(s);
     if (X.save_dirty()) {

@@ -1003,6 +1003,25 @@ void Game::drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sic
       if (r > cmax[c]) cmax[c] = (int8_t)r;
     }
   }
+  // Big Blob is an outline, two eyes and a shine: he's scaled by his shape (shapeScale), so his outline is whole and
+  // even at any size. (Below, squeezed against a wall or shrunk for the games, it came out lopsided, doubled up on
+  // one side and thin on the other, with a flat double lid when he was stretched taller.)
+  static uint8_t shp[SHAPE_MAX * SHAPE_MAX];
+  int8_t srmin[SHAPE_MAX], srmax[SHAPE_MAX], scmin[SHAPE_MAX], scmax[SHAPE_MAX];   // (sick: his spans at this size)
+  const bool byShape = id == SPR_BB_BLOBBERT && (w != sp.w || h != sp.h) && w >= 1 && h >= 1 && w <= SHAPE_MAX && h <= SHAPE_MAX;
+  if (byShape) {
+    shapeScale(id, w, h, shp);
+    if (spans) {
+      for (int r = 0; r < h; r++) { srmin[r] = 127; srmax[r] = -1; }
+      for (int c = 0; c < w; c++) { scmin[c] = 127; scmax[c] = -1; }
+      for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) if (shp[r * w + c]) {
+        if (c < srmin[r]) srmin[r] = (int8_t)c;
+        if (c > srmax[r]) srmax[r] = (int8_t)c;
+        if (r < scmin[c]) scmin[c] = (int8_t)r;
+        if (r > scmax[c]) scmax[c] = (int8_t)r;
+      }
+    }
+  }
   for (int dy = 0; dy < h; dy++)
     for (int dx = 0; dx < w; dx++) {
       // (end points map to end points, so squashing never drops the bottom row of the outline)
@@ -1011,8 +1030,8 @@ void Game::drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sic
       // Drawn smaller than it is, each dot stands for a little block of the picture: it's lit if any dot of the block
       // is (grey only if grey is all there is). Taking one dot of the block dropped the rest: squashed against a
       // wall, Big Blobbert's outline came out with gaps.
-      uint8_t v = sp.px[sy * sp.w + sx];
-      if (v != 1 && (w < sp.w || h < sp.h)) {
+      uint8_t v = byShape ? (shp[dy * w + mx] == 4 ? 4 : shp[dy * w + mx] ? 1 : 0) : sp.px[sy * sp.w + sx];
+      if (!byShape && v != 1 && (w < sp.w || h < sp.h)) {
         const int ax = w < sp.w ? mx * sp.w / w : sx, bx = w < sp.w ? (mx + 1) * sp.w / w : sx + 1;   // (blocks side by side, none shared: nothing is drawn twice as thick)
         const int ay = h < sp.h ? dy * sp.h / h : sy, by = h < sp.h ? (dy + 1) * sp.h / h : sy + 1;
         for (int yy = ay; yy < by && yy < sp.h && v != 1; yy++) for (int xx = ax; xx < bx && xx < sp.w; xx++) {
@@ -1021,8 +1040,11 @@ void Game::drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sic
           if (q == 4 && !v) v = 4;
         }
       }
-      if (v) m_.set(x + dx, y + dy, v == 4 ? SH_MID : SH_INK);
-      else if (spans && !((x + dx + y + dy) & 1) && sx > rmin[sy] && sx < rmax[sy] && sy > cmin[sx] && sy < cmax[sx] && m_.speckleAt(sx, sy)) m_.set(x + dx, y + dy, sick);
+      if (v) { m_.set(x + dx, y + dy, v == 4 ? SH_MID : SH_INK); continue; }
+      if (!spans || ((x + dx + y + dy) & 1)) continue;
+      const bool inner = byShape ? mx > srmin[dy] && mx < srmax[dy] && dy > scmin[mx] && dy < scmax[mx]
+                                 : sx > rmin[sy] && sx < rmax[sy] && sy > cmin[sx] && sy < cmax[sx];
+      if (inner && m_.speckleAt(sx, sy)) m_.set(x + dx, y + dy, sick);
     }
 }
 
@@ -1997,11 +2019,15 @@ void Game::screenOrbit() {
         const float eo = (fx * fx) / ((ax + 0.5f) * (ax + 0.5f)) + (fy * fy) / ((ay + 0.5f) * (ay + 0.5f));
         if (eo >= 1) continue;
         const float ei = (fx * fx) / ((ax - 0.5f) * (ax - 0.5f)) + (fy * fy) / ((ay - 0.5f) * (ay - 0.5f));
+        // squashed into an oval (Big Blob), the band between the two ovals thinned to nothing in places and the ring
+        // had holes: a dot with a side neighbour outside the outer oval is on the edge, so it's outline too
+        auto outer = [&](float px, float py) { return (px * px) / ((ax + 0.5f) * (ax + 0.5f)) + (py * py) / ((ay + 0.5f) * (ay + 0.5f)) >= 1; };
+        const bool edge = ei >= 1 || (ax != ay && (outer(fx + 1, fy) || outer(fx - 1, fy) || outer(fx, fy + 1) || outer(fx, fy - 1)));
         float rel = atan2f(fy, fx) - face;
         while (rel > PI_F) rel -= TAU_F;
         while (rel < -PI_F) rel += TAU_F;
         if (mouth > 0 && fabsf(rel) < mouth && d2 > 0.6f) continue;                 // the open mouth
-        m_.set((int)lroundf(cx) + dx, (int)lroundf(cy) + dy, ei >= 1 ? SH_INK : sick ? SH_MID : 0);   // (green-grey inside with a tummy ache)
+        m_.set((int)lroundf(cx) + dx, (int)lroundf(cy) + dy, edge ? SH_INK : sick ? SH_MID : 0);   // (green-grey inside with a tummy ache)
       }
       // the eye: a little forward and a quarter turn back from the mouth, so the open mouth never swallows it;
       // a tummy ache screws it shut
