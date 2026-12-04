@@ -710,30 +710,20 @@ bool EspPlatform::batteryCharging() { battPoll(); return battChg; }
 
 static Preferences prefs;
 
-// The save lives in NVS namespace "lilfella". Builds before v0.03 used an older namespace name: a save found there is
-// loaded once, written to "lilfella" on the next save, and the old copy is then erased.
+// The save lives in NVS namespace "lilfella".
 static const char* const NVS_NS = "lilfella";
-static const char* const NVS_OLD_NS = "kitten";
-static bool fromOldNs = false;
 
-static bool loadFrom(const char* ns, void* buf, uint32_t len) {
-  if (!prefs.begin(ns, true)) return false;
+bool EspPlatform::loadSave(void* buf, uint32_t len) {
+  if (!prefs.begin(NVS_NS, true)) return false;
   bool ok = prefs.getBytesLength("save") == len && prefs.getBytes("save", buf, len) == len;
   prefs.end();
   return ok;
-}
-
-bool EspPlatform::loadSave(void* buf, uint32_t len) {
-  if (loadFrom(NVS_NS, buf, len)) return true;
-  fromOldNs = loadFrom(NVS_OLD_NS, buf, len);
-  return fromOldNs;
 }
 
 bool EspPlatform::storeSave(const void* buf, uint32_t len) {
   if (!prefs.begin(NVS_NS, false)) return false;
   bool ok = prefs.putBytes("save", buf, len) == len;
   prefs.end();
-  if (ok && fromOldNs && prefs.begin(NVS_OLD_NS, false)) { prefs.clear(); prefs.end(); fromOldNs = false; }
   return ok;
 }
 

@@ -1912,7 +1912,7 @@ function sprout(t) {
 
 // ---------------------------------------------------------------------------------------------
 // FUBZ: three polite bites... then the hack: he heaves (body jolts and stretches), and a fuzzy grey
-// hairball the size of the meal rolls out and tumbles away. Relieved.
+// fuzzball the size of the meal rolls out and tumbles away. Relieved.
 // ---------------------------------------------------------------------------------------------
 function fubz(t) {
   const x = 3, bite = Math.min(3, Math.floor(t / 0.8)), openb = t < 2.4 && (t % 0.8) < 0.4;
@@ -1925,7 +1925,7 @@ function fubz(t) {
   const shut = (!openb && t >= 0.8 && t < 2.5 && (t % 0.8) > 0.4) || heave || (t > 5.2 && t < 6.2);
   const h = 13 + st;
   warp(sprn, x + dxs, 28 - h - (bounce ? 1 : 0), 17, h, { shut });
-  if (t >= 4.1 && t < 6.2) {   // the hairball comes out of his mouth and rolls away
+  if (t >= 4.1 && t < 6.2) {   // the fuzzball comes out of his mouth and rolls away
     const k = pr(t, 4.1, 5.2), bx = x + 9 + k * 20, by = 24 - Math.sin(Math.min(1, k) * Math.PI) * 8;
     const roll = t > 5.2 ? Math.min(8, (t - 5.2) * 14) : 0;
     const cx = Math.round(bx + roll), cy = Math.round(t > 5.2 ? 25 : by);
@@ -2545,8 +2545,8 @@ const ANIMS = [
     blurb: 'Zoomed out, he runs in from off-screen inside his hamster ball: the shell spins twice round him while he stays at the bottom, upright, bobbing as he runs and leaning into the front. Skids to a stop, then zooms back in and stuffs his cheeks one gulp at a time. Chews, eyes shut, then ptooey: a fish skeleton flies out.' },
   { id: 'sprout', name: 'Sprout', stage: 'Lil Blunkus', spr: 'TN_SPROUT', dur: 7.2, fn: sprout, tag: 'Photosynthesis',
     blurb: 'Hops onto the food, which fizzles into glowing dots that travel up his stem. The fronds shoot up, a flower blooms, sways, then pops into drifting petals.' },
-  { id: 'fubz', name: 'Fubz', stage: 'Lil Fella', spr: 'AD_FUBZ', dur: 7, fn: fubz, tag: 'Hairball',
-    blurb: 'Three polite bites... then the hack. He heaves and a fuzzy hairball rolls out and tumbles away. Very relieved.' },
+  { id: 'fubz', name: 'Fubz', stage: 'Lil Fella', spr: 'AD_FUBZ', dur: 7, fn: fubz, tag: 'Fuzzball',
+    blurb: 'Three polite bites... then the hack. He heaves and a fuzzball rolls out and tumbles away. Very relieved.' },
   { id: 'dapper', name: 'Dapper', stage: 'Lil Fella', spr: 'S1C_IDLE', dur: 7.2, fn: dapper, tag: 'Fine dining',
     blurb: 'A floating knife and fork cut the meal (tink!). The fork delivers a bite, he chews with eyes shut, another bite, then dabs his mouth with a napkin.' },
   // ----- round 2: the rest of the cast -----

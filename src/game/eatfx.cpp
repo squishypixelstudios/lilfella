@@ -577,7 +577,7 @@ void sprout(D t) {
   if (t > 6.2 && fl(t * 5) % 2 == 0) spark(x + 14, y0 + 1);
 }
 
-// FUBZ: three polite bites... then he heaves and a fuzzy hairball rolls out and away.
+// FUBZ: three polite bites... then he heaves and a fuzzball rolls out and away.
 void fubz(D t) {
   const D x = 3; long bite = fl(t / 0.8); if (bite > 3) bite = 3;
   const bool openb = t < 2.4 && md(t, 0.8) < 0.4;
