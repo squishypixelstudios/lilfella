@@ -1625,8 +1625,13 @@ struct NewTests {
       p.epochOffset += 5 * 3600;
       Game h(&p); h.begin(); run(h, p, 5.0f);
       check(h.sv.hasBlob && h.pet.d.giftOnFloor == GIFT_SHELL && h.pet.d.giftAge < 120, "5 hours off: the gift on the floor is still there when they're back");
-      h.pet.sleeping = false; h.simulate(900, false);
-      check(h.pet.d.giftOnFloor == GIFT_NONE, "(and it still goes after its 15 minutes with the game open)");
+      h.pet.sleeping = false; h.simulate(3 * 3600, false);
+      check(h.pet.d.giftOnFloor == GIFT_SHELL, "(and hours with the game open don't take it either: it waits to be opened)");
+      const int g0 = h.pet.d.giftCount;
+      h.scr = S_MAIN; tapDot(h, p, 3, MH - 3); run(h, p, 0.1f);
+      check(h.scr == S_ANIM && h.an_ == AN_GIFT && h.anArg_ == GIFT_SHELL && h.pet.d.giftOnFloor == GIFT_NONE && h.pet.d.giftCount == g0 + 1, "tapped: it opens (a shell inside), and it's counted");
+      run(h, p, GIFT_SECS + 0.2f);
+      check(h.scr == S_MAIN && !strcmp(h.msg_, "THANKS!"), "then THANKS!, and home");
     }
     {   // Old friends: a Big Blorbus fits its row
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));

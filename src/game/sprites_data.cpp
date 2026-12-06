@@ -1295,6 +1295,29 @@ static const uint8_t px_SHELL[] = {
   1,1,0,1,1,  // XX.XX
   0,1,1,1,0,  // .XXX.
 };
+// a gift, still wrapped: it waits on the floor until it is tapped
+static const uint8_t px_GIFT[] = {
+  0,1,1,0,1,1,0,  // .XX.XX.
+  0,0,1,1,1,0,0,  // ..XXX..
+  1,1,1,1,1,1,1,  // XXXXXXX
+  1,5,5,4,5,5,1,  // X--G--X
+  1,5,5,4,5,5,1,  // X--G--X
+  1,5,5,4,5,5,1,  // X--G--X
+  1,1,1,1,1,1,1,  // XXXXXXX
+};
+// the gift opening: its lid and bow, popping off
+static const uint8_t px_GIFT_LID[] = {
+  0,1,1,0,1,1,0,  // .XX.XX.
+  0,0,1,1,1,0,0,  // ..XXX..
+  1,1,1,1,1,1,1,  // XXXXXXX
+};
+// the gift opening: the box with its lid off (the treasure rises out from behind it)
+static const uint8_t px_GIFT_OPEN[] = {
+  1,5,5,5,5,5,1,  // X-----X
+  1,5,5,4,5,5,1,  // X--G--X
+  1,5,5,4,5,5,1,  // X--G--X
+  1,1,1,1,1,1,1,  // XXXXXXX
+};
 static const uint8_t px_ANGRY[] = {
   1,0,1,  // X.X
   0,1,0,  // .X.
@@ -1810,6 +1833,9 @@ const Sprite SPRITES[SPR_COUNT] = {
   {5, 5, px_BERRY},
   {5, 4, px_GEM},
   {5, 5, px_SHELL},
+  {7, 7, px_GIFT},
+  {7, 3, px_GIFT_LID},
+  {7, 4, px_GIFT_OPEN},
   {3, 3, px_ANGRY},
   {3, 3, px_SPARK},
   {3, 2, px_TRAIL},

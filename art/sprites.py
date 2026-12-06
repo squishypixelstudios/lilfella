@@ -1038,6 +1038,26 @@ X.X.X
 XX.XX
 .XXX.
 ''', 'a found treasure: a shell')
+spr('GIFT', '''
+.XX.XX.
+..XXX..
+XXXXXXX
+X--G--X
+X--G--X
+X--G--X
+XXXXXXX
+''', 'a gift, still wrapped: it waits on the floor until it is tapped')
+spr('GIFT_LID', '''
+.XX.XX.
+..XXX..
+XXXXXXX
+''', 'the gift opening: its lid and bow, popping off')
+spr('GIFT_OPEN', '''
+X-----X
+X--G--X
+X--G--X
+XXXXXXX
+''', 'the gift opening: the box with its lid off (the treasure rises out from behind it)')
 spr('ANGRY', '''
 X.X
 .X.

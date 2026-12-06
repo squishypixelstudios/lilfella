@@ -98,8 +98,11 @@ enum AnimId : uint8_t {
   AN_NONE, AN_EAT_MEAL, AN_EAT_SNACK, AN_EAT_DIET, AN_REFUSE, AN_MEDS, AN_LOCK,
   AN_SQUEEZE, AN_GROW, AN_PET, AN_POTTY,
   AN_LEVELUP,   // about to grow up: they pulse small-big three times among stars, then the look picker opens
-  AN_WOKEN      // woken in the night: eyes open, a broken heart floats up; then the meal or the Play menu they were woken for
+  AN_WOKEN,     // woken in the night: eyes open, a broken heart floats up; then the meal or the Play menu they were woken for
+  AN_GIFT       // the gift on the floor is opened (arg: Gift): it shakes, the lid pops off and the treasure rises out
 };
+// The gift opening: a shake, the lid pops off (GIFT_POP), the treasure rises out and is up at GIFT_SHOWN, sparkling.
+constexpr float GIFT_POP = 0.6f, GIFT_RISE = 0.8f, GIFT_SHOWN = 1.5f, GIFT_SECS = 3.0f;
 constexpr float LEVELUP_SECS = 2.5f;
 constexpr float WOKEN_SECS = 1.6f;   // woken in the night: the broken heart floats up off them (AN_WOKEN)
 // The medicine (nothing can cut it short): the syringe comes in and sticks them at MEDS_JAB; a dose that cures them is

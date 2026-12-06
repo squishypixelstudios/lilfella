@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lil Fella Gift Opening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: a header, one control bar, five LCD cards in a wrapping grid, then a filmstrip of key frames.
+     One visual world (the toy's own LCD greys), so a single theme by choice. */
+  color-scheme: light;
+  --page: #e4e6dc;
+  --shell: #f3f4ee;
+  --ink: #1e211c;
+  --soft: #5d6157;
+  --line: #b4b8ac;
+  --accent: #c8432b;
+  --lcd-bg: #c6c9be;
+  --lcd-faint: #b4b8ac;
+  --lcd-mid: #70746a;
+  --display: "Silkscreen", "Courier New", monospace;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 48px; display: flex; flex-direction: column; gap: 24px; }
+h1 { font-family: var(--display); font-size: 26px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 15px; font-weight: 400; margin: 0 0 10px; letter-spacing: 0.02em; }
+p { margin: 0; max-width: 65ch; color: var(--soft); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; background: var(--shell); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+button { font-family: var(--display); font-size: 13px; color: #fff; background: var(--accent); border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer; min-width: 84px; }
+button:hover { filter: brightness(1.08); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.scrub { flex: 1 1 220px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scrub input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.time { font-family: var(--display); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 13ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.card { background: var(--shell); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.name { font-family: var(--display); font-size: 14px; }
+.odds { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 3px solid var(--ink); border-radius: 4px; background: var(--lcd-bg); }
+.say { font-family: var(--display); font-size: 12px; color: var(--soft); min-height: 1.5em; }
+.say.on { color: var(--accent); }
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.strip figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.strip figcaption { font-size: 13px; color: var(--soft); }
+.strip b { font-family: var(--display); font-weight: 400; color: var(--ink); font-size: 12px; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Gift opening</h1>
+    <p>A gift now arrives wrapped and waits on the floor until it is tapped. The tap opens it: the box shakes, the lid pops off, and the treasure rises out. Each screen below is the 40 by 28 dot LCD, drawn from the game's own sprites and timings.</p>
+  </div>
+
+  <div class="bar">
+    <button id="play" type="button">Pause</button>
+    <label class="scrub" for="scrub">
+      <span class="time" id="time">0.00 s</span>
+      <input id="scrub" type="range" min="0" max="5.5" step="0.01" value="0" aria-label="Position in the loop">
+    </label>
+  </div>
+
+  <section>
+    <h2>What is inside</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section>
+    <h2>Key frames (the gem)</h2>
+    <div class="strip" id="strip"></div>
+  </section>
+</main>
+
+<script>
+// The sprites, copied from art/sprites.py. X ink, E eye, G mid grey, - blank that covers what is behind, . empty.
+const SPR = {
+  FELLA: ["X....XXX....X",".X.XX...XX.X.","XXX.X...X.XXX","..X.X...X.X..","XXX...X...XXX","...XX...XX...","..X..XXX..X..",".X.........X.","X...........X","X..EE...EE..X","X...........X",".X.........X.","..XXXXXXXXX.."],
+  FLOWER: [".X.X.","X.X.X",".X.X.","..X..","..X.."],
+  SHELL: ["..X..",".XXX.","X.X.X","XX.XX",".XXX."],
+  STONE: [".XX.","X.XX",".XX."],
+  BERRY: ["...X.","..X..",".XXX.","XX.XX",".XXX."],
+  GEM: [".XXX.","X.X.X",".X.X.","..X.."],
+  GIFT: [".XX.XX.","..XXX..","XXXXXXX","X--G--X","X--G--X","X--G--X","XXXXXXX"],
+  GIFT_LID: [".XX.XX.","..XXX..","XXXXXXX"],
+  GIFT_OPEN: ["X-----X","X--G--X","X--G--X","XXXXXXX"],
+  SPARK: [".X.","XXX",".X."]
+};
+const ITEMS = [
+  { key: "FLOWER", name: "Flower", odds: "45%" },
+  { key: "SHELL", name: "Shell", odds: "25%" },
+  { key: "STONE", name: "Pebble", odds: "15%" },
+  { key: "BERRY", name: "Berry", odds: "10%" },
+  { key: "GEM", name: "Gem", odds: "5%, rare" }
+];
+const MW = 40, MH = 28, FLOOR = MH - 1;
+// The same numbers as game.h
+const GIFT_POP = 0.6, GIFT_RISE = 0.8, GIFT_SHOWN = 1.5, GIFT_SECS = 3.0;
+const WAIT = 1.2, AFTER = 1.3, LOOP = WAIT + GIFT_SECS + AFTER;
+
+function sprite(buf, x, y, id) {
+  const rows = SPR[id];
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
+    const ch = rows[r][c]; if (ch === ".") continue;
+    const px = x + c, py = y + r;
+    if (px < 0 || px >= MW || py < 0 || py >= MH) continue;
+    buf[py * MW + px] = ch === "-" ? 0 : ch === "G" ? 2 : 3;
+  }
+}
+const W = id => SPR[id][0].length, H = id => SPR[id].length;
+
+// One frame of the room. t: seconds into the opening (below 0 the gift is waiting; past GIFT_SECS it has been taken).
+// This follows case AN_GIFT in src/game/view.cpp line for line.
+function frame(t, item) {
+  const buf = new Uint8Array(MW * MH);
+  const fx = 20, fy = FLOOR - H("FELLA");
+  const boxTop = FLOOR - H("GIFT"), lidH = H("GIFT_LID"), gw = W("GIFT");
+  if (t < 0) { sprite(buf, fx, fy, "FELLA"); sprite(buf, 0, boxTop, "GIFT"); return buf; }
+  if (t >= GIFT_SECS) { sprite(buf, fx, fy, "FELLA"); return buf; }
+  const hop = t >= GIFT_SHOWN && (Math.floor(t * 6) & 1);
+  sprite(buf, fx, fy - (hop ? 1 : 0), "FELLA");
+  if (t < GIFT_POP) { sprite(buf, (Math.floor(t * 12) & 1) && t > 0.1 ? 1 : 0, boxTop, "GIFT"); return buf; }
+  const iw = W(item), ih = H(item), ix = Math.floor((gw - iw) / 2);
+  const r = Math.min(1, Math.max(0, (t - GIFT_RISE) / (GIFT_SHOWN - GIFT_RISE))), e = 1 - (1 - r) * (1 - r);
+  const bottom = FLOOR - 2 - Math.round(e * 5) - (t >= GIFT_SHOWN && (Math.floor(t * 4) & 1) ? 1 : 0);
+  const iy = bottom + 1 - ih;
+  if (t >= GIFT_RISE) sprite(buf, ix, iy, item);
+  sprite(buf, 0, FLOOR - H("GIFT_OPEN"), "GIFT_OPEN");
+  const k = (t - GIFT_POP) / 0.55;
+  const ly = boxTop - Math.floor(k * k * (boxTop + lidH + 1));
+  if (ly > -lidH) sprite(buf, Math.floor(k * 2), ly, "GIFT_LID");
+  if (t >= GIFT_SHOWN) {
+    const a = Math.floor(t * 6) & 1;
+    if (a) sprite(buf, gw + 1, iy - 2, "SPARK"); else sprite(buf, 0, Math.max(0, iy - 5), "SPARK");
+    if (item === "GEM" && !a) sprite(buf, gw + 2, iy + 3, "SPARK");
+  }
+  return buf;
+}
+
+const css = getComputedStyle(document.documentElement);
+const SHADES = ["--lcd-bg", "--lcd-faint", "--lcd-mid", "--ink"].map(v => css.getPropertyValue(v).trim());
+const DOT = 6;
+function paint(cv, buf) {
+  const g = cv.getContext("2d");
+  g.fillStyle = SHADES[0]; g.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const s = buf[y * MW + x];
+    g.fillStyle = s ? SHADES[s] : "rgba(30,33,28,0.035)";   // unlit dots show faintly, as on the glass
+    g.fillRect(x * DOT, y * DOT, DOT - 1, DOT - 1);
+  }
+}
+function lcd() { const c = document.createElement("canvas"); c.width = MW * DOT; c.height = MH * DOT; return c; }
+
+const grid = document.getElementById("grid"), cards = [];
+for (const it of ITEMS) {
+  const card = document.createElement("div"); card.className = "card";
+  const head = document.createElement("header");
+  const n = document.createElement("span"); n.className = "name"; n.textContent = it.name;
+  const o = document.createElement("span"); o.className = "odds"; o.textContent = it.odds;
+  head.append(n, o);
+  const cv = lcd(); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "The gift opening to show a " + it.name.toLowerCase());
+  const say = document.createElement("div"); say.className = "say";
+  card.append(head, cv, say); grid.append(card);
+  cards.push({ it, cv, say });
+}
+
+const strip = document.getElementById("strip");
+const KEYS = [
+  [-1, "Waiting", "Wrapped, bottom left. It stays until it is tapped."],
+  [0.3, "0.3 s: shake", "Tapped. The box rattles side to side."],
+  [0.75, "0.75 s: pop", "The lid and bow shoot up off the screen."],
+  [1.1, "1.1 s: rising", "The treasure comes up out of the box."],
+  [1.9, "1.9 s: shown", "It bobs and sparkles. The fella hops."],
+  [3.0, "3.0 s: taken", "THANKS! The GIFTS count goes up by one."]
+];
+for (const [t, title, text] of KEYS) {
+  const fig = document.createElement("figure"), cv = lcd(), cap = document.createElement("figcaption"), b = document.createElement("b");
+  paint(cv, frame(t, "GEM")); b.textContent = title; cap.append(b, text); fig.append(cv, cap); strip.append(fig);
+}
+
+const playBtn = document.getElementById("play"), scrub = document.getElementById("scrub"), timeEl = document.getElementById("time");
+let pos = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = performance.now();
+if (!playing) pos = WAIT + 1.9;   // at rest: the treasure shown
+function draw() {
+  const t = pos - WAIT;
+  for (const c of cards) {
+    paint(c.cv, frame(t, c.it.key));
+    const done = t >= GIFT_SECS;
+    c.say.textContent = t < 0 ? "Waiting to be opened" : done ? "THANKS!  GIFTS +1" : t < GIFT_POP ? "Tapped" : t < GIFT_SHOWN ? "Opening" : c.it.name + "!";
+    c.say.classList.toggle("on", done);
+  }
+  scrub.value = pos.toFixed(2);
+  timeEl.textContent = t < 0 ? "waiting" : t >= GIFT_SECS ? "taken" : t.toFixed(2) + " s";
+  playBtn.textContent = playing ? "Pause" : "Play";
+}
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { pos = (pos + dt) % LOOP; draw(); }
+  requestAnimationFrame(tick);
+}
+playBtn.addEventListener("click", () => { playing = !playing; draw(); });
+scrub.addEventListener("input", () => { playing = false; pos = parseFloat(scrub.value); draw(); });
+draw(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

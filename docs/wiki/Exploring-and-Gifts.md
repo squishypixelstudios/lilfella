@@ -58,13 +58,13 @@ If there is a treasure, it is one of:
 | Berry | 10% |
 | Gem (rare) | 5% |
 
-A "GIFT!" message and a sound tell you a treasure has come back. If there is no treasure, the fella just returns, with no message.
+A "GIFT!" message and a sound tell you a gift has come back. It arrives wrapped: you find out which treasure it is when you open it. If there is no treasure, the fella just returns, with no message.
 
-## Collecting it
+## Opening it
 
-The treasure appears on the floor at the bottom left of the screen. **Tap it** to take it. The screen says "THANKS!", you get a little happiness, and the GIFTS count goes up by one.
+The gift appears on the floor at the bottom left of the screen, as a little wrapped box with a bow. **Tap it** to open it. The box shakes, the lid pops off, and the treasure rises out and sparkles (a gem sparkles a little more). Then the screen says "THANKS!", you get a little happiness, and the GIFTS count goes up by one.
 
-A treasure that is not collected lasts about 15 minutes of awake time, then disappears. While the device is off it waits for you.
+A gift waits until you open it. It does not disappear, with the device on or off. While one is waiting, your fella does not go out for another, so open it to send them exploring again.
 
 ## Gifts while you are away
 

@@ -104,12 +104,12 @@ struct PetData {
   uint8_t droppings;          // in the litter box
   uint8_t floorMess;          // on the floor
   uint8_t petsUsed;           // petting: pets this hour that won trust back (see PET_BUDGET_SECS). Was bubblesOnFloor (cleared by FIX_SICK)
-  uint8_t giftOnFloor;        // Gift enum
+  uint8_t giftOnFloor;        // Gift enum: what is inside the wrapped gift waiting on the floor (shown when it is opened)
   uint8_t sadness;            // 10-minute units spent awake at zero happiness (SAD_LIMIT -> they dissolve)
   uint8_t exploring;          // out exploring: the Place they're walking through (0 = at home; saves from before the places hold 1)
   uint8_t pad1[2];           // [0] care mistakes, [1] bit 0 light off, bit 1 looks use the tree packing, bits 2-4 Big Blorbus pick
   float digestTimer, nightSleep, exploreTimer, exploreLeft;   // nightSleep: seconds asleep this night
-  float nextSick, messAge, nightLight, giftAge;    // nextSick: age (s) of the starter bug (0 = not set); nightLight: of nightSleep, seconds with the light on
+  float nextSick, messAge, nightLight, giftAge;    // nextSick: age (s) of the starter bug (0 = not set); nightLight: of nightSleep, seconds with the light on; giftAge: spare (gifts used to age away, now they wait to be opened)
   uint16_t giftCount;         // this fella's trophies
   uint16_t pad2;              // first-hour lessons
 };

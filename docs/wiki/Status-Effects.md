@@ -273,9 +273,9 @@ still going at bedtime ends there (they come home and go to sleep).
 - **While they're out** (2 to 4 minutes): the LCD shows them on their walk, through a neighbourhood, a forest or a
   city (see [Exploring and Gifts](Exploring-and-Gifts.md#where-they-go)). Feed, Play and Medicine answer `EXPLORING`
   (Clean still works: the mess can be cleaned up while they are away). The attention icon stays off.
-- **When they're back:** often with a treasure, bottom left: a flower, a shell, a pebble, a berry or, rarely, a gem.
+- **When they're back:** often with a wrapped gift, bottom left. Inside: a flower, a shell, a pebble, a berry or, rarely, a gem.
   The healthier they are, the more often they find something (55% of trips at health 0, 95% at full health).
-- **Tap the treasure** to take it (`THANKS!`, and they like that). Left for 15 minutes, it's gone.
+- **Tap the gift** to open it: the lid pops off and the treasure rises out (`THANKS!`, and they like that). It waits until you do.
 
 ## Overfed (hidden)
 

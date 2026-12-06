@@ -687,12 +687,8 @@ void Game::drawScene(bool withBlob) {
     }
   }
   drawLitter(pet.d.droppings, pet.d.floorMess);
-  // the exploring gift, bottom-left
-  if (pet.d.giftOnFloor) {
-    const uint8_t gt = pet.d.giftOnFloor;
-    const int sp = gt == GIFT_SHELL ? SPR_SHELL : gt == GIFT_PEBBLE ? SPR_STONE : gt == GIFT_BERRY ? SPR_BERRY : gt == GIFT_GEM ? SPR_GEM : SPR_FLOWER;
-    m_.sprite(0, FLOOR - spriteH(sp), sp);
-  }
+  // the exploring gift, bottom-left: wrapped (what's inside shows when it is tapped open: AN_GIFT)
+  if (pet.d.giftOnFloor) m_.sprite(0, FLOOR - spriteH(SPR_GIFT), SPR_GIFT);
 }
 
 // The litter box (bottom right) is only out while there's poop in it waiting to be cleaned: a tray, every poop
@@ -951,7 +947,7 @@ void Game::mainInput() {
   };
   const bool hasPet = sv.hasBlob && form() != F_DROPPER;
   const bool home = !(hasPet && pet.d.exploring);   // (out exploring the LCD shows their walk, not the room: nothing in the room can be tapped)
-  if (home && pet.d.giftOnFloor) consider(T_GIFT, 0, FLOOR - 4, 8, 5);
+  if (home && pet.d.giftOnFloor) consider(T_GIFT, 0, FLOOR - spriteH(SPR_GIFT), spriteW(SPR_GIFT), spriteH(SPR_GIFT) + 1);
   if (hasPet && home && !pet.sleeping) {
     const int idle = lookSprite(form());
     const int h = spriteH(idle);
@@ -963,7 +959,11 @@ void Game::mainInput() {
     for (int i = 0; i < pet.d.floorMess && i < FLOOR_MESS_SHOWN; i++) consider(T_BOX, BOX_X - FLOOR_MESS_STEP - i * FLOOR_MESS_STEP, FLOOR - 2, 3, 3);   // mess in front
   }
   switch (best) {
-    case T_GIFT: pet.takeGift(); pet.petIt(5); sound(SND_COIN); say("THANKS!"); return;   // their treasure, for you
+    case T_GIFT: {   // their gift, for you: it opens (it is yours from the tap: nothing that cuts the opening short loses it)
+      const int kind = pet.d.giftOnFloor;
+      pet.takeGift(); pet.petIt(5); sound(SND_BOING); startAnim(AN_GIFT, GIFT_SECS, kind);
+      return;
+    }
     case T_BOX: doIcon(IC_LITTER); return;   // tap the litter box to clean it
     case T_BLOB:
       // one pet a heart: no more until it has floated up. Past this hour's petting they've had enough: a shake of the head
@@ -1469,6 +1469,35 @@ void Game::screenAnim() {
       if (t > 0.6f && ((int)(t * 6) & 1)) { m_.sprite(clampInt(lx - 5, 0, MW - 3), ly + 2, SPR_SPARK); m_.sprite(clampInt(lx + 13, 0, MW - 3), ly + 5, SPR_SPARK); }
       break;
     }
+    case AN_GIFT: {   // the gift opens: it shakes, the lid pops up and away, and what they found rises out of the box
+      const int cx = clampInt((int)blobX_, 0, MW - w);
+      drawLitter(pet.d.droppings, pet.d.floorMess);
+      if (pet.sleeping) { drawBlob(cx, cy, faceLeft_, 3, false); drawZzz(cx, cy, w, SH_INK); }   // (opened while they sleep)
+      else { faceLeft_ = true; drawBlob(cx, cy, true, 0, t >= GIFT_SHOWN && ((int)(t * 6) & 1)); }   // they watch, and hop when it's out
+      const int gt = anArg_;
+      const int sp = gt == GIFT_SHELL ? SPR_SHELL : gt == GIFT_PEBBLE ? SPR_STONE : gt == GIFT_BERRY ? SPR_BERRY : gt == GIFT_GEM ? SPR_GEM : SPR_FLOWER;
+      const int gw = spriteW(SPR_GIFT), boxTop = FLOOR - spriteH(SPR_GIFT), lidH = spriteH(SPR_GIFT_LID);
+      if (t < GIFT_POP) { m_.sprite(((int)(t * 12) & 1) && t > 0.1f ? 1 : 0, boxTop, SPR_GIFT); break; }   // something's in there
+      if (t - dt < GIFT_POP) sound(SND_POOF);
+      // the treasure: up from inside the box (the box, drawn after it, hides the part still in), then it bobs
+      const int iw = spriteW(sp), ih = spriteH(sp), ix = (gw - iw) / 2;
+      const float r = clampFloat((t - GIFT_RISE) / (GIFT_SHOWN - GIFT_RISE), 0, 1), e = 1 - (1 - r) * (1 - r);
+      const int bottom = FLOOR - 2 - (int)lroundf(e * 5) - (t >= GIFT_SHOWN && ((int)(t * 4) & 1) ? 1 : 0);   // (5 dots up: clear of the box's rim)
+      const int iy = bottom + 1 - ih;
+      if (t >= GIFT_RISE) m_.sprite(ix, iy, sp);
+      m_.sprite(0, FLOOR - spriteH(SPR_GIFT_OPEN), SPR_GIFT_OPEN);
+      // the lid: straight up off the top of the screen, faster and faster
+      const float k = (t - GIFT_POP) / 0.55f;
+      const int ly = boxTop - (int)(k * k * (boxTop + lidH + 1));
+      if (ly > -lidH) m_.sprite((int)(k * 2), ly, SPR_GIFT_LID);
+      if (t >= GIFT_SHOWN) {   // there it is: sparkles twinkle round it (a gem gets one more)
+        if (t - dt < GIFT_SHOWN) sound(SND_SPARKLE);
+        const bool a = (int)(t * 6) & 1;
+        if (a) m_.sprite(gw + 1, iy - 2, SPR_SPARK); else m_.sprite(0, clampInt(iy - 5, 0, MH), SPR_SPARK);
+        if (gt == GIFT_GEM && !a) m_.sprite(gw + 2, iy + 3, SPR_SPARK);
+      }
+      break;
+    }
     case AN_PET: case AN_WOKEN: {   // eyes closed, a heart floats up (woken in the night: eyes open, and the heart is broken)
       // Above their head, clear of it (it used to start four rows down into the head and only cleared it at the
       // end). A Big Blorbus fills the screen and there is no room above: the heart floats up over the top of them,
@@ -1635,6 +1664,7 @@ void Game::screenAnim() {
       break;
     }
     case AN_LOCK: say(anArg_ ? "LOCKED" : "UNLOCKED", 2.0f); break;
+    case AN_GIFT: say("THANKS!"); sound(SND_COIN); break;
     case AN_WOKEN: {   // up: now what they were woken for
       const int ic = wakeFor_; wakeFor_ = -1; an_ = AN_NONE; setScreen(S_MAIN);
       if (ic == IC_FEED) feedMeal();

@@ -319,10 +319,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
       d.exploreTimer = rndRange(2 * HOUR, 5 * HOUR);
     }
   }
-  if (d.giftOnFloor) {
-    if (!away) d.giftAge += dt;   // (while the game is closed it waits for them: it used to keep ageing, and went the moment they were back)
-    if (d.giftAge > 900.0f) { d.giftOnFloor = GIFT_NONE; d.giftAge = 0; }
-  }
+  // (a gift on the floor waits, wrapped, until it is opened: it used to go after 15 minutes. No new trip starts while one waits)
 
   // ---- resentment & health ----
   // Neglect builds resentment slowly: a totally ignored fella lasts about 3 days before leaving.
