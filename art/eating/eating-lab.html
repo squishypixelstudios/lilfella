@@ -425,40 +425,40 @@ const SP = {
   ".....X.....X....."
  ],
  "S1C_IDLE": [
-  "....X.....X.....",
-  "...X.X...X.X....",
-  "..X...XXX...X...",
-  "..X.........X...",
-  ".X..E.....E..X..",
-  "X.............X.",
-  "X......M......X.",
-  "XX....M.M....XX.",
-  ".XX.........XX..",
-  "..X.........X...",
-  "..X..XX.XX..X...",
-  "..X...XXX...X...",
-  "..X..XX.XX..X.X.",
-  "..X.........XX..",
-  "..X..X...X..X...",
-  "..XXXX...XXXX..."
+  ".....X.....X....",
+  "....X.X...X.X...",
+  "...X...XXX...X..",
+  "...X.........X..",
+  "..X..E.....E..X.",
+  ".X.............X",
+  ".X......M......X",
+  ".XX....M.M....XX",
+  "..XX.........XX.",
+  "...XG.X...X.GX..",
+  "...XG.XXXXX.GX..",
+  "...XGGX...XGGX..",
+  ".X.XGGG...GGGX..",
+  "..XXGGGGXGGGGX..",
+  "...XGGX...XGGX..",
+  "...XXXX...XXXX.."
  ],
  "S1C_EAT": [
-  "....X.....X.....",
-  "...X.X...X.X....",
-  "..X...XXX...X...",
-  "..X.........X...",
-  ".X..E.....E..X..",
-  "X.............X.",
-  "X......M......X.",
-  "XX....M.M....XX.",
-  ".XX...MMM...XX..",
-  "..X.........X...",
-  "..X..XX.XX..X...",
-  "..X...XXX...X...",
-  "..X..XX.XX..X.X.",
-  "..X.........XX..",
-  "..X..X...X..X...",
-  "..XXXX...XXXX..."
+  ".....X.....X....",
+  "....X.X...X.X...",
+  "...X...XXX...X..",
+  "...X.........X..",
+  "..X..E.....E..X.",
+  ".X.............X",
+  ".X......M......X",
+  ".XX....M.M....XX",
+  "..XX...MMM...XX.",
+  "...XG.X...X.GX..",
+  "...XG.XXXXX.GX..",
+  "...XGGX...XGGX..",
+  ".X.XGGG...GGGX..",
+  "..XXGGGGXGGGGX..",
+  "...XGGX...XGGX..",
+  "...XXXX...XXXX.."
  ],
  "MEAL": [
   ".XXXX...X",
@@ -1952,9 +1952,16 @@ function dapper(t) {
   const openm = (t > 3.0 && t < 3.5) || (t > 4.2 && t < 4.7);
   const shut = (t >= 3.5 && t < 4.2) || (t >= 4.7 && t < 5.4);
   const eat = openm ? 'S1C_EAT' : 'S1C_IDLE';
-  // mirrored, so his tail is on his left, away from the table (he's symmetric about column 7 and 16 wide: one dot
-  // left keeps his body where it was; only the tail swaps sides)
-  put(eat, x - 1, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), { shut, flip: true });
+  // facing the table, his tail out behind him on the left (his body is cols 1..15 of his picture, so drawn a dot left)
+  const yb = y0 - (t > 0.4 && t < 0.6 ? 1 : 0);
+  put(eat, x - 1, yb, { shut });
+  // his hands: lil nubs out from his sides at the bow tie's knot while he dines. The near one tips up to meet the
+  // fork as it brings each bite, and to hold the napkin.
+  if (t >= 0.4 && t < 6.4) {
+    const lift = (t >= 2.9 && t < 3.5) || (t >= 4.0 && t < 4.7) || (t >= 5.2 && t < 6.4);
+    set(x + 1, yb + 10, 3); set(x, yb + 10, 3);                    // the far one (clear of his tail)
+    set(x + 13, yb + 10, 3); set(x + 14, lift ? yb + 9 : yb + 10, 3);   // the near one
+  }
   // knife & fork
   const cy = 15 + dy;   // where the knife and fork hover to cut, just over the meal
   if (t >= 0.5 && t < 1.2) { const k = ez(pr(t, 0.5, 1.2)); put('FORK', fl + 6, Math.round(lerp(-5 + dy, cy, k))); put('KNIFE', fl + 1, Math.round(lerp(-5 + dy, cy, k))); }

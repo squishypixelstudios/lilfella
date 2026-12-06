@@ -626,6 +626,7 @@ static int cmdTouch() {
   const int g0 = g.pet.d.giftCount;
   tapDot(g, p, 4, MH - 9); run(g, p, 0.3f);
   check(g.pet.d.giftCount == g0 + 1 && g.pet.d.giftOnFloor == 0, "gift tapped 4 dots off");
+  run(g, p, GIFT_SECS);   // (the gift's opening plays out first)
   // a quick tap that drifts 30 px while lifting still feeds them
   g.pet.d.hunger = 50;
   step(g, p, true, ICON_X[0] + 8, ICON_TOP_Y + 8); step(g, p, true, ICON_X[0] + 8 + 30, ICON_TOP_Y + 8); step(g, p); step(g, p);
@@ -1164,7 +1165,8 @@ static int cmdEndings() {
       // bug, and fed and played with every 10 minutes (a young blob awake is bored within the hour, and bored they grow
       // slower: 8.95 hours is logged as 8)
       d.pad0[0] = Game::packLooks(1, 1, 1); d.nextSick = 1e9f;
-      for (int m = 0; m < (i + 1) * 6; m++) { d.hunger = d.fun = 80; d.health = 100; d.droppings = d.floorMess = 0; g.simulate(600, false); }
+      // (and full trust: a new blob starts at half, and low trust slows growing too)
+      for (int m = 0; m < (i + 1) * 6; m++) { d.hunger = d.fun = 80; d.health = 100; d.resent = 0; d.droppings = d.floorMess = 0; g.simulate(600, false); }
     }
     if (g.sv.hallCount != HALL_MAX || g.sv.hall[0].ending != END_RESET || g.sv.hall[0].age != 9 || g.sv.hall[7].age != 2) fail("friends log after 10 new blobs");
     printf("  log: %d entries, newest %s (%s, %d h)\n", g.sv.hallCount, g.sv.hall[0].name, endingName(g.sv.hall[0].ending), g.sv.hall[0].age);
@@ -1344,7 +1346,7 @@ struct NewTests {
     PetData& d = g.pet.d; d.pad2 = 0xE0FF; d.sick[3] |= SF_BUG_DONE; d.age = age; d.pad0[0] = looks;
     d.hunger = d.fun = 80; d.health = 100; g.pet.sleeping = false; p.setClock(12, 0);
     for (int i = 0; i < 300 && (g.scr == S_ANIM || g.scr == S_EVOLVE); i++) { if (g.scr == S_EVOLVE) { tapDot(g, p, MW / 2, 20); } step(g, p); }
-    g.scr = S_MAIN; g.lastForm_ = g.form();
+    g.scr = S_MAIN; g.lastForm_ = g.form(); g.endNewborn();   // (grown: past the first 30 awake minutes, as v010.inc's grown)
   }
   // make them a given look (searching the ages and picks that lead to it)
   static bool setLook(Game& g, Form f) {
@@ -1545,6 +1547,31 @@ struct NewTests {
     }
     char b[80]; snprintf(b, sizeof b, "every look, 12 flights each (%d frames): never below the ground line", frames); check(!bad, b);
   }
+  void yeetSolid() {   // the clouds and the trail don't show through the fella (Dapper, open between his legs, let them all in)
+    printf("yeet: the fella is solid\n");
+    int bad = 0, n = 0;
+    for (int f = F_BABY; f < F_COUNT; f++) {
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      if (!setLook(g, (Form)f)) continue;
+      if (f == F_AD_DANGO || f == F_BB_BALLBOI || f == F_BB_ALIEN) continue;   // (drawn their own way in screenYeet)
+      for (int rot = 0; rot < 4; rot++) {
+        // the picture's middle, and a dot either side of it: the body, so never the cloud behind (but their own grey)
+        uint8_t own[3];
+        g.m_.clear(); g.drawYeetFella(20, 14, rot, 1, 1, false, 0);
+        for (int d = -1; d <= 1; d++) own[d + 1] = g.m_.get(20 + d, 14);
+        g.m_.rect(0, 0, MW, GAME_MH, SH_MID);   // a sky all cloud
+        g.drawYeetFella(20, 14, rot, 1, 1, false, 0);
+        if (getenv("DBGS") && atoi(getenv("DBGS")) == f) {   // DBGS=<look>: see it (# ink, + grey, ' ' blank, . cloud)
+          for (int y = 2; y < 27; y++) { for (int x = 6; x < 35; x++) { const uint8_t s = g.m_.get(x, y); putchar(s == SH_MID ? '.' : s ? (s == SH_INK ? '#' : '+') : ' '); } putchar('\n'); }
+        }
+        int through = 0;
+        for (int d = -1; d <= 1; d++) if (g.m_.get(20 + d, 14) != own[d + 1]) through++;
+        n++;
+        if (through) { bad++; printf("    look %2d turned %d: %d of the 3 middle dots show the cloud\n", f, rot, through); }
+      }
+    }
+    char b[80]; snprintf(b, sizeof b, "every look, every way up (%d): nothing behind shows through", n); check(!bad, b);
+  }
   // What the chaos testing found (wild taps, clock cheats, damaged saves): each fix, held in place.
   void chaos() {
     printf("chaos fixes\n");
@@ -1672,14 +1699,15 @@ struct NewTests {
       LostPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
       PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; setGameClock(g, p, 9, 0);
       g.autosave(true);
-      const float age0 = d.age; const uint32_t seen = g.sv.lastSeen;
+      const float age0 = d.age, life0 = g.pet.lifeAge(); const uint32_t seen = g.sv.lastSeen;
       p.lost = true;
       Game h(&p); h.begin(); run(h, p, 0.5f);
       check(h.scr == S_SETUP_CLOCK && h.pet.d.age == age0, "(no clock at the start: the clock page, nothing charged yet)");
       const DateTime t = fromEpoch(seen + 10 * 3600);
       h.clockSel_[0] = t.year; h.clockSel_[1] = t.month; h.clockSel_[2] = t.day; h.clockSel_[3] = t.hour; h.clockSel_[4] = t.minute;
       tap(h, p, 92, 195); run(h, p, 0.5f);
-      check(h.scr == S_MAIN && h.pet.d.age > age0 + 9 * 3600 && h.pet.d.hunger < 60, "the clock set 10 hours on: those 10 hours are charged (they used to cost nothing)");
+      // (charged to their life: age + wear, since a hungry fella's age runs slower and the rest goes to wear)
+      check(h.scr == S_MAIN && h.pet.lifeAge() > life0 + 9 * 3600 && h.pet.d.hunger < 60, "the clock set 10 hours on: those 10 hours are charged (they used to cost nothing)");
       h.clockSel_[0] = 2099; h.setScreen(S_SETUP_CLOCK); step(h, p);
       check(h.clockSel_[0] <= 2089, "the clock page stops at 2089 (2099 rolled the clock chip over to a date it rejects)");
     }
@@ -1696,12 +1724,12 @@ struct NewTests {
     {   // frames that stop (a tab in the background): the gap is time away
       SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
       PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; setGameClock(g, p, 9, 0); run(g, p, 2.0f);
-      const float a0 = d.age;
+      const float a0 = d.age, life0 = g.pet.lifeAge();
       p.ms += 60 * 1000; step(g, p);
       check(d.age < a0 + 5, "a one-minute stall is just a stall");
       d.hunger = d.fun = 100;
       p.ms += 6 * 3600 * 1000; step(g, p); run(g, p, 0.5f);
-      check(d.age > a0 + 5.5f * 3600 && d.hunger < 70 && g.sv.hasBlob, "no frames for 6 hours: 6 hours have passed for them (it used to be a free pause)");
+      check(g.pet.lifeAge() > life0 + 5.5f * 3600 && d.hunger < 70 && g.sv.hasBlob, "no frames for 6 hours: 6 hours have passed for them (it used to be a free pause)");
     }
   }
   void lock() {
@@ -1885,7 +1913,7 @@ struct NewTests {
     ico(IC_CALL);
     check(!g.morningJoke_ && g.longMsg_ && (strstr(g.longMsg_, "CLOCK") || strstr(g.longMsg_, "SLEPT")), "...about the night");
     // forgiven once a fella: the next night of 3 doesn't ask
-    g.sv.nightWakes = 3; run(g, p, 0.3f);
+    g.sv.nightWakes = 3; run(g, p, 1.1f);   // (the sim steps once a game second: 0.3 s could pass without one)
     check(g.sv.nightWakes == 0 && !(g.sv.nightFlags & NF_CLOCK_ASK) && g.sv.wakeLoss == 0, "forgiven once: the next bad night doesn't ask again");
     // a nap in the day: Play still says ZZZ
     g.pet.nap = TEST_NAP_SECS; run(g, p, 1.0f); ico(IC_PLAY);
@@ -2115,7 +2143,7 @@ struct NewTests {
 }  // namespace lf
 static int cmdNew() {
   lf::NewTests t;
-  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake();
+  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.yeetSolid(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake();
   return t.fails ? (printf("new: %d FAILED\n", t.fails), 1) : (printf("new: all ok\n"), 0);
 }
 

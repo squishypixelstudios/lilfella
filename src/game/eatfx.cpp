@@ -613,9 +613,16 @@ void dapper(D t) {
   if (t < 0.4) food(fc, dropY(t, 0, 0.4, fy), 0); else if (st < 3 && !(t >= 3.0 && t < 3.2)) food(fc, fy, st);
   const bool openm = (t > 3.0 && t < 3.5) || (t > 4.2 && t < 4.7);
   const bool shut = (t >= 3.5 && t < 4.2) || (t >= 4.7 && t < 5.4);
-  // mirrored, so his tail is on his left, away from the table (he's symmetric about column 7 and 16 wide: one dot
-  // left keeps his body where it was; only the tail swaps sides)
-  put(openm ? SPR_S1C_EAT : SPR_S1C_IDLE, x - 1, y0 - (t > 0.4 && t < 0.6 ? 1 : 0), PO().S(shut).F(true));
+  // facing the table, his tail out behind him on the left (his body is cols 1..15 of his picture, so drawn a dot left)
+  const D yb = y0 - (t > 0.4 && t < 0.6 ? 1 : 0);
+  put(openm ? SPR_S1C_EAT : SPR_S1C_IDLE, x - 1, yb, PO().S(shut));
+  // his hands: lil nubs out from his sides at the bow tie's knot while he dines. The near one comes up to meet
+  // the fork as it brings each bite, and to hold the napkin.
+  if (t >= 0.4 && t < 6.4) {
+    const bool lift = (t >= 2.9 && t < 3.5) || (t >= 4.0 && t < 4.7) || (t >= 5.2 && t < 6.4);
+    set(x + 1, yb + 10, 3); set(x, yb + 10, 3);                                       // the far one (clear of his tail)
+    set(x + 13, yb + 10, 3); set(x + 14, lift ? yb + 9 : yb + 10, 3);                 // the near one, tipped up to his mouth
+  }
   constexpr D cy = 15 + dy;   // where the knife and fork hover to cut, just over the meal
   if (t >= 0.5 && t < 1.2) { const D k = ez(pr(t, 0.5, 1.2)); put(X_FORK, fv + 6, jr(lerp(-5 + dy, cy, k))); put(X_KNIFE, fv + 1, jr(lerp(-5 + dy, cy, k))); }
   else if (t >= 1.2 && t < 2.9) { const D sw_ = t > 1.7 && t < 2.8 ? jr(sin((t - 1.7) * 16) > 0 ? 1 : 0) : 0; put(X_FORK, fv + 6, cy); put(X_KNIFE, fv + 1 + sw_, cy); if (sw_ != 0 && fl(t * 8) % 4 == 0) spark(fv + 3, 12 + dy); }

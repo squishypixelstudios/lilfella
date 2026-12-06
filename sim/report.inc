@@ -495,13 +495,13 @@ struct TouchMap {
       [&](int) { return g->scr == S_SETTINGS ? 0 : g->scr == S_SETUP_NAME ? 1 : -1; },
       [&](int) { if (g->scr == S_SETUP_NAME) { fresh(); } g->setScreen(S_MAIN); }, 1, 0);
     char nm[12] = "zz"; memcpy(g->nameBuf_, nm, 12);  // a name the random picker never gives, so every NEW NAME tap shows
-    {   // name page: keys (y 38-120), Random name (130-158), Let's goo! (168-196); nothing else starts a pet
+    {   // name page: keys (y 38-120), Random name (130-158), Let's goo! (168-196, reaching up to 158 and down to the bottom); nothing else starts a pet
       int randomOk = 0, startOk = 0, keysOk = 0, strayStart = 0;
       for (int y = 0; y < H; y++) {
         g->setScreen(S_SETUP_NAME); R.fr(); memcpy(g->nameBuf_, nm, 12); g->nameFresh_ = true;
         R.tapXY(92, y);
         const bool started = g->scr == S_MAIN, changed = strcmp(g->nameBuf_, nm) != 0;
-        if (started) { fresh(); if (y >= 168 && y < 196) startOk++; else strayStart++; }
+        if (started) { fresh(); if (y >= 158) startOk++; else strayStart++; }
         else if (changed) { if (y >= 130 && y < 158) randomOk++; else if (y >= 38 && y < 122) keysOk++; }
         g->setScreen(S_MAIN);
       }

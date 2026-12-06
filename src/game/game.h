@@ -16,7 +16,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.2";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.3";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -494,6 +494,7 @@ private:
   void drawRollBall(float cx, float cy, int d, float roll, int hamDy);   // Big Ballboi in the games: a d-dot ball whose shell turns by roll (radians), the hamster inside
 public:
   const char* lifeStageName() const;
+  const char* lifeStageTitle() const;   // "LIL BLOB STAGE" etc.: the line announced on reaching a stage
   static const char* lookName(int form);   // "Lil Blob", "Mochi", ...
   static Sound petSound(int form);         // the happy noise a look makes when you pet it
 private:

@@ -280,14 +280,16 @@ void Pet::tick(float dt, const SimCtx& cx) {
   // that it could run into it (EXPLORE_BED_GAP). And one that is still going when bedtime comes anyway (the clock was
   // changed, or the game was closed with them out) ends there and then: they come straight home, with whatever
   // they found, and are asleep a tick later.
+  // what is inside a gift: the same odds whether it comes back from a trip or is left while you're away
+  auto pickTreasure = [&]() -> uint8_t {
+    const float r = rndf();
+    return r < 0.45f ? GIFT_FLOWER : r < 0.70f ? GIFT_SHELL : r < 0.85f ? GIFT_PEBBLE : r < 0.95f ? GIFT_BERRY : GIFT_GEM;
+  };
   auto comeHome = [&]() {
     d.exploring = 0;
     const float luck = d.health / 100.0f;
     uint8_t type = GIFT_NONE;
-    if (rndf() < 0.55f + 0.4f * luck) {
-      const float r = rndf();
-      type = r < 0.45f ? GIFT_FLOWER : r < 0.70f ? GIFT_SHELL : r < 0.85f ? GIFT_PEBBLE : r < 0.95f ? GIFT_BERRY : GIFT_GEM;
-    }
+    if (rndf() < 0.55f + 0.4f * luck) type = pickTreasure();
     if (type) { d.giftOnFloor = type; d.giftAge = 0; }
     push(EV_GIFT_BACK, 0, type);
   };
@@ -313,8 +315,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   } else if (d.giftOnFloor == GIFT_NONE && !sleeping && stage() != STAGE_YOUNG) {
     d.exploreTimer -= dt;   // while you are away they may leave a gift
     if (d.exploreTimer <= 0) {
-      const float r = rndf();
-      d.giftOnFloor = r < 0.5f ? GIFT_FLOWER : r < 0.8f ? GIFT_SHELL : r < 0.95f ? GIFT_PEBBLE : GIFT_BERRY;
+      d.giftOnFloor = pickTreasure();
       d.giftAge = 0;
       d.exploreTimer = rndRange(2 * HOUR, 5 * HOUR);
     }

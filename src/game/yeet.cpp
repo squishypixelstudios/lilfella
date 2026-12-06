@@ -301,7 +301,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_FLIP, TR_CRUMB, LD_FACE, "BEAN!"},        // F_TN_BEAN: Bean: somersaults, lands with a thud (on his head, if that's how he came down)
   {FL_SPINB, TR_SPARK, LD_SPLAT, "BUN!"},       // F_TN_BUN: Bun
   {FL_ROLL, TR_LINES, LD_DIZZY, "CURL!"},       // F_TN_CURL: Curly: rolls like a wheel
-  {FL_STIFF, TR_LINES, LD_POSE, "HUZZAH!"},     // F_S1C: Dapper: stiff as a board, then a bow
+  {FL_SPIN, TR_LINES, LD_POSE, "HUZZAH!"},      // F_S1C: Dapper: cartwheels head over heels (forwards: he faces the way he flies), then a bow
   {FL_STIFF, TR_CRUMB, LD_HOP, "BREAD!"},       // F_AD_LOAF: Loaf
   {FL_FLAT, TR_GOO, LD_PUDDLE, "SPLOOSH"},      // F_AD_PUDDLE: Puddle
   {FL_WOBBLE, TR_BUBBLE, LD_HOP, "WIBBLE"},     // F_AD_JELLY: Jelly
@@ -334,6 +334,44 @@ void line(Matrix& m, int x0, int y0, int x1, int y1, uint8_t sh) {
     if (e2 >= dy) { e += dy; x0 += sx; }
     if (e2 <= dx) { e += dx; y0 += sy; }
   }
+}
+// The fella is solid: what flies past behind them (clouds, birds, their trail) doesn't show through. A picture's
+// dots (on: w x h, 0 = none) go down at (x0, y0) with the dots inside it blanked first. Outside is what can be
+// reached from beyond the picture without ever stepping towards its top (up: where that is on the screen, 0 above,
+// 1 right, 2 below, 3 left: it turns with them). So the dips that open up or sideways (between the ears, by the
+// cheeks) stay see-through, but an outline open at the bottom is still closed: Dapper's, open between his legs, let
+// the clouds up into his whole body (and a rule of "between its dots along the row and the column" left a slot of
+// sky down his belly from his bow tie).
+constexpr int SOLID_MAX = 96;
+void putSolid(Matrix& m, int x0, int y0, int w, int h, const uint8_t* on, int up) {
+  if (w <= SOLID_MAX && h <= SOLID_MAX) {
+    constexpr int CELLS = (SOLID_MAX + 2) * (SOLID_MAX + 2);
+    static uint8_t out[CELLS];
+    static int16_t st[CELLS];
+    const int bw = w + 2, bh = h + 2;   // (a dot of room all round to start from)
+    const int ux = up == 1 ? 1 : up == 3 ? -1 : 0, uy = up == 0 ? -1 : up == 2 ? 1 : 0;
+    int n = 0;
+    for (int i = 0; i < bw * bh; i++) {
+      const int px = i % bw, py = i / bw;
+      out[i] = !px || !py || px == bw - 1 || py == bh - 1;
+      if (out[i]) st[n++] = (int16_t)i;
+    }
+    static const int DX[4] = {-1, 1, 0, 0}, DY[4] = {0, 0, -1, 1};
+    while (n) {
+      const int p = st[--n], px = p % bw, py = p / bw;
+      for (int k = 0; k < 4; k++) {
+        if (DX[k] == ux && DY[k] == uy) continue;   // (never towards their top)
+        const int nx = px + DX[k], ny = py + DY[k];
+        if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+        const int q = ny * bw + nx;
+        if (out[q] || on[(ny - 1) * w + nx - 1]) continue;
+        out[q] = 1; st[n++] = (int16_t)q;
+      }
+    }
+    for (int r = 0; r < h; r++) for (int c = 0; c < w; c++)
+      if (!on[r * w + c] && !out[(r + 1) * bw + c + 1]) m.set(x0 + c, y0 + r, 0);
+  }
+  for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) if (on[r * w + c]) m.set(x0 + c, y0 + r, on[r * w + c]);
 }
 }  // namespace
 
@@ -402,6 +440,11 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
   static uint8_t shp[SHAPE_MAX * SHAPE_MAX];
   const bool byShape = (id == SPR_AD_PUDDLE || id == SPR_BB_BLOBBERT) && (W2 != w || H2 != h) && W2 <= SHAPE_MAX && H2 <= SHAPE_MAX;
   if (byShape) shapeScale(id, W2, H2, shp);
+  // drawn into pic first, then put down solid (putSolid); one too big for it (never, today) goes straight down
+  static uint8_t pic[SOLID_MAX * SOLID_MAX];
+  const bool solid = RW <= SOLID_MAX && RH <= SOLID_MAX;
+  if (solid) memset(pic, 0, (size_t)RW * RH);
+  auto dot = [&](int rx, int ry, uint8_t s) { if (solid) pic[ry * RW + rx] = s; else m_.set(x0 + rx, y0 + ry, s); };
   for (int ry = 0; ry < RH; ry++)
     for (int rx = 0; rx < RW; rx++) {
       int u, v;
@@ -416,7 +459,7 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
         const uint8_t p = shp[v * W2 + uu];
         if (!p) continue;
         if (p == 2 && mode == 1 && v + 1 < H2 && shp[(v + 1) * W2 + uu] == 2) continue;   // eyes squeezed shut
-        m_.set(x0 + rx, y0 + ry, p == 4 ? SH_MID : SH_INK);
+        dot(rx, ry, p == 4 ? SH_MID : SH_INK);
         continue;
       }
       int c = W2 > 1 ? (u * (w - 1) * 2 + (W2 - 1)) / ((W2 - 1) * 2) : (w - 1) / 2;   // (columns end to end too)
@@ -431,8 +474,9 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
       if (!p) continue;
       if (tiny && p == 2 && W2 > w) continue;   // (widened: the eyes are put back together in the middle, below)
       if (p == 2 && mode == 1 && r + 1 < h && sp.px[(r + 1) * w + c] == 2) continue;   // eyes squeezed shut
-      m_.set(x0 + rx, y0 + ry, p == 4 ? SH_MID : SH_INK);
+      dot(rx, ry, p == 4 ? SH_MID : SH_INK);
     }
+  if (solid) putSolid(m_, x0, y0, RW, RH, pic, rot);   // (turned rot quarters clockwise: their top is that way round)
   if (tiny && W2 > w && rot == 0)   // a widened tiny one: its eyes as drawn, side by side in the middle of the wider face
     for (int v = 0; v < H2; v++) {
       const int r = rowOf[v < HR ? v : HR - 1];
@@ -863,10 +907,13 @@ void Game::screenYeet() {
     const int byS = by;
     // the body (the bottom rows of his sprite): squashes a dot while the spring is pulled hard
     const bool squat = Y.phase == 1 && sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) > YEET_PULL * 0.6f;
-    for (int r = 0; r < bh; r++) for (int c = 0; c < sw; c++) {
-      const uint8_t p = sp.px[(SPIKY_HEAD + r) * sw + c];
-      if (!p || (squat && r == 0)) continue;
-      m_.set(bx + c, byS + r, p == 4 ? SH_MID : SH_INK);
+    static uint8_t part[SOLID_MAX * SOLID_MAX];   // (each half put down solid: putSolid)
+    if (sw <= SOLID_MAX && bh <= SOLID_MAX) {
+      for (int r = 0; r < bh; r++) for (int c = 0; c < sw; c++) {
+        const uint8_t p = sp.px[(SPIKY_HEAD + r) * sw + c];
+        part[r * sw + c] = !p || (squat && r == 0) ? 0 : p == 4 ? SH_MID : SH_INK;
+      }
+      putSolid(m_, bx, byS, sw, bh, part, 0);
     }
     // the spring: a zig-zag from the top of his body to the bottom of his head, however far apart they are
     const float ax = bx + sw * 0.5f, ay = byS + (squat ? 1 : 0), ex = hxs + sw * 0.5f, ey = hys + SPIKY_HEAD - 1;
@@ -877,9 +924,12 @@ void Game::screenYeet() {
       m_.set((int)lroundf(px + nx * z), (int)lroundf(py + ny * z), SH_MID);
     }
     // the cactus (it has no face: it never changes)
-    for (int r = 0; r < SPIKY_HEAD; r++) for (int c = 0; c < sw; c++) {
-      const uint8_t p = sp.px[r * sw + (flip ? sw - 1 - c : c)];
-      if (p) m_.set(hxs + c, hys + r, p == 4 ? SH_MID : SH_INK);
+    if (sw <= SOLID_MAX) {
+      for (int r = 0; r < SPIKY_HEAD; r++) for (int c = 0; c < sw; c++) {
+        const uint8_t p = sp.px[r * sw + (flip ? sw - 1 - c : c)];
+        part[r * sw + c] = !p ? 0 : p == 4 ? SH_MID : SH_INK;
+      }
+      putSolid(m_, hxs, hys, sw, SPIKY_HEAD, part, 0);
     }
     Y.drawBot = byS + bh - 1; Y.gyScr = gy;
   } else if (f == F_BB_BALLBOI) {   // the ball: turning as it's pulled back in the sling, spinning in flight, rolling along the ground
@@ -890,7 +940,17 @@ void Game::screenYeet() {
     static float s_roll = 0;
     if (Y.phase <= 1) s_roll = fx / R;
     else if (Y.phase == 2) s_roll += Y.vx * dt / R + (Y.onGround ? 0.0f : dt * 9.0f);
-    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, s_roll, 0);   // (the hamster sits still: no bobbing into the bottom of the shell as it stops)
+    const float bcx = fx - cx0, bcy = fy - cy0 + bob + (sh - d) * 0.5f;
+    {   // solid: the inside of the shell blanked first (drawRollBall draws only the shell, its seams and him)
+      const int dd = d < 5 ? 5 : d;
+      const float Rb = dd * 0.5f;
+      const int bx0 = (int)lroundf(bcx - Rb), by0 = (int)lroundf(bcy - Rb);
+      for (int yy = 0; yy < dd; yy++) for (int xx = 0; xx < dd; xx++) {
+        const float px = xx + 0.5f - Rb, py = yy + 0.5f - Rb;
+        if (px * px + py * py < Rb * Rb) m_.set(bx0 + xx, by0 + yy, 0);
+      }
+    }
+    drawRollBall(bcx, bcy, d, s_roll, 0);   // (the hamster sits still: no bobbing into the bottom of the shell as it stops)
   } else if (f == F_BB_ALIEN) {
     // The Alien Cat: his flying saucer, thrown like a frisbee. It stays level the whole way (no tumbling, no turning
     // over) and spins flat: the lights run round the rim, faster the faster it goes. The cat looks out of the dome.

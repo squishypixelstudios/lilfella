@@ -68,7 +68,7 @@ A gift waits until you open it. It does not disappear, with the device on or off
 
 ## Gifts while you are away
 
-If the device is off, a treasure can still appear on the floor now and then, once the timer runs out. These are a little less varied: flower, shell, pebble or berry, with no gem. No trip happens while the device is off.
+If the device is off, a treasure can still appear on the floor now and then, once the timer runs out. What is inside has the same odds as a gift brought back from a trip, gem included. No trip happens while the device is off.
 
 ## What a gift does
 

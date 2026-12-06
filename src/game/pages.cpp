@@ -573,10 +573,12 @@ void Game::pageConfirm(Frame& f) {
   char b[32];
   const bool erase = confirm_ == CF_ERASE;
   if (erase) {
-    f.textCenter(W / 2, 40, "Erase everything?", SH_INK);
-    f.textCenter(W / 2, 58, "Your fella, old friends,", SH_MID);
-    f.textCenter(W / 2, 70, "journal and settings", SH_MID);
-    f.textCenter(W / 2, 82, "are all wiped.", SH_MID);
+    f.textCenter(W / 2, 24, "Erase everything?", SH_INK);
+    f.textCenter(W / 2, 40, "Your fella, old friends,", SH_MID);
+    f.textCenter(W / 2, 52, "journal and settings", SH_MID);
+    f.textCenter(W / 2, 64, "are all wiped.", SH_MID);
+    f.textCenter(W / 2, 80, "You start over from scratch", SH_MID);
+    f.textCenter(W / 2, 92, "from the main title screen.", SH_MID);
   } else {
     f.textCenter(W / 2, 50, "Start a new blob?", SH_INK);
     snprintf(b, sizeof b, "%s will be gone.", pet.d.name);

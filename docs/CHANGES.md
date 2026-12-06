@@ -1,5 +1,13 @@
 # Lil Fella: changes
 
+## v1.1.3 Dapper in a tux, gem gifts while away, solid YEET fellas (2026-12-06)
+
+- **Dapper in a tux.** His chest is a tuxedo now (grey jacket, white shirt front, a bow tie, one button, dark trousers) instead of a lone X. His picture faces right, so his tail trails behind him everywhere: walking, the walk out, the games, YEET. At the potty he turns to hop over to the sink and wash, and stays facing it after. At dinner he sticks out lil nub hands, and tips one up to meet the fork. In YEET he cartwheels head over heels (was stiff as a board).
+- **A gift left while you're away can be a gem.** It has the same odds as one brought back from a trip (it used to be flower 50%, shell 30%, pebble 15%, berry 5%, never a gem).
+- **Solid in flight.** Every fella in YEET is solid: clouds, birds and the trail no longer show through their body (or SpikyBoi's pot and head, or Big Ballboi's ball).
+- **Stage titles scroll.** Reaching a stage announces it in full (LIL BLOB STAGE, LIL BLUB STAGE...), scrolling across.
+- The Erase everything? page says you start over from the main title screen.
+
 ## v1.1.2 wrapped gifts, petting, night wake-ups, YEET landings (2026-12-06)
 
 - **A fresh start.** The save layout changed, so a fella, Old friends, Journal, YEET best and settings from v1.1.1 or earlier don't carry over: the device starts over at the clock page.

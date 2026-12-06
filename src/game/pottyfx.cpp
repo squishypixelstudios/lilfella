@@ -174,6 +174,7 @@ void pileXY(int i, D& x, D& y) {
 }
 void tray() { for (int x = BX; x < BX + BWD; x++) set(x, FL, 3); for (int y = FL - 3; y < FL; y++) { set(BX, y, 3); set(BX + BWD - 1, y, 3); } }
 D TNOW = 0;   // the time in the trip being drawn (for the stink lines' wiggle)
+bool PREWALK = false;   // drawing the walk in from the right, before the trip itself (render)
 void box(int k) {
   tray();
   if (k > 12) k = 12;
@@ -546,16 +547,20 @@ void dapper(D t) {
   if (t >= tOff) { set(BX - 1, FL - 4, 3); if (pulled) { set(BX - 2, FL - 3, 3); } else { set(BX - 2, FL - 5, 3); } }
   if (sinkOn) sink(xSink - 10, t, t >= tWash && t < tDone);
   open();
-  // (never turned round: his tail is on his right, so hopping left to the sink and washing there it stays behind him)
+  // He faces the way he goes, his tail out behind him: right on the way to the box and while he's at it (sat, and at
+  // the lever), left when walking in from the right, hopping over to the sink and washing at it. His picture faces
+  // right with his body in its cols 1..15: drawn a dot left that way, his body stands where the routine puts it.
+  const bool left = PREWALK || t >= tGone;
   bool shut = t > tWash && t < tDone;
   for (int k = 0; k < NP; k++) shut = shut || (t > dpPoop(k) - 0.15 && t < dpPoop(k) + 0.3);   // a little strain as each goes
   // From climbing on until the flush is done his tail is tucked away: hanging off the seat over the box (or by the
-  // lever) it looked like he was weeing. Its dots are the ones right of his body's right side, low down.
-  constexpr int TAIL_ROW = 12, BODY_RIGHT = 12;
+  // lever) it looked like he was weeing. Its dots are the ones left of his body's left side, low down (he faces
+  // right all that time).
+  constexpr int TAIL_ROW = 12, BODY_LEFT = 3;
   if (t >= 1.3 && t < tGone) {
-    put(SPR_S1C_IDLE, x, y, PO().S(shut).R(0, TAIL_ROW - 1));
-    put(SPR_S1C_IDLE, x, y, PO().S(shut).R(TAIL_ROW, 99).C(0, BODY_RIGHT));
-  } else put(SPR_S1C_IDLE, x, y, PO().S(shut));
+    put(SPR_S1C_IDLE, x - 1, y, PO().S(shut).R(0, TAIL_ROW - 1));
+    put(SPR_S1C_IDLE, x - 1, y, PO().S(shut).R(TAIL_ROW, 99).C(BODY_LEFT, 99));
+  } else put(SPR_S1C_IDLE, left ? x : x - 1, y, PO().S(shut).FX(left));
   close();
   if (t >= tBeside && t < tSwirl + 0.3) { set(x + 13, pulled ? FL - 4 : FL - 5, 3); set(x + 13, pulled ? FL - 3 : FL - 4, 3); }   // his paw on the lever
   if (t > DP_READ && t < tOff) paper(x - 6, y + 6, t);   // reading the paper while he sits
@@ -1267,6 +1272,7 @@ void render(int r, double t, int n, int before, int x0, uint8_t* buf) {
   B = buf; NP = n < 1 ? 1 : n > 3 ? 3 : n; BEFORE = before; CQ = nullptr;
   boxFor(r, t, duration(r, NP, x0));
   TNOW = t;
+  PREWALK = t < pre;
   if (t < pre) { X0 = jr(lerp(x0, START_MAX, t / pre)); TABLE[r].fn(0); }
   else { X0 = pre > 0 ? START_MAX : x0; TABLE[r].fn(t - pre); }
   BX = BX_HOME; BWD = BWD_HOME;

@@ -131,6 +131,18 @@ const char* Game::lifeStageName() const {
   return "LIL FELLA";
 }
 
+// The same, as the line announced when they reach it ("LIL BLOB STAGE"): too long to sit still, it scrolls (sayLong)
+const char* Game::lifeStageTitle() const {
+  const Form f = form();
+  if (f == F_DROPPER) return "DROPPER";
+  if (f == F_BABY) return "LIL BLOB STAGE";
+  const int st = stageOfForm(f);
+  if (st == 1) return "LIL BLUB STAGE";
+  if (st == 2) return "LIL BLUNKUS STAGE";
+  if (st == 4) return "BIG BLORBUS STAGE";
+  return "LIL FELLA STAGE";
+}
+
 // a look's name for the friends log: the life stage, then the look picked
 const char* Game::lookName(int f) {
   switch (f) {
@@ -1437,7 +1449,7 @@ void Game::screenAnim() {
         const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 32);
         for (int i = 0; i < nc; i++) if (t >= cs[i].t && t - dt < cs[i].t) sound(cs[i].s);
         if (anT_ >= anLen_) {
-          blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = false;
+          blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = r == pottyfx::P_DAPPER;   // (Dapper ends at the sink, facing it)
           if (r == pottyfx::P_DAPPER) pet.d.droppings = 0;   // Dapper flushed: the box is empty (he cleans up after himself)
         }
         break;
@@ -1671,7 +1683,7 @@ void Game::screenAnim() {
       else if (ic == IC_PLAY) { sound(SND_MENU); selIcon_ = IC_PLAY; setScreen(S_MENU); }
       return;
     }
-    case AN_SQUEEZE: case AN_GROW: say(lifeStageName(), 3.0f); sound(SND_LEVEL); break;   // the stage name ("LIL BLOB" etc.); the fanfare lands with the title
+    case AN_SQUEEZE: case AN_GROW: sayLong(lifeStageTitle()); sound(SND_LEVEL); break;   // the stage ("LIL BLOB STAGE" etc.) scrolls across; the fanfare lands with the title
     case AN_LEVELUP:
       if (pendingEvolution() && (!pet.sleeping || devLevelUp_)) {   // now the picker (not if they've fallen asleep since: it comes back when they're up)
         an_ = AN_NONE; devLevelUp_ = false;
