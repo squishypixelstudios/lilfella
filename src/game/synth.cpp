@@ -24,7 +24,7 @@ enum { REST, DROP, SINE, COO, SQSH, BUB, PUFF, PURR };
 
 #define T(name) static const SynthNote name[] =
 // ---- touch ----
-T(A_TAP) {{DROP, 420, 760, 55, 0.55f, 0}};
+T(A_TAP) {{DROP, 600, 950, 55, 0.55f, 0}};   // (was 420 -> 760 Hz: too low for the little speaker, lost under the amp's hiss)
 T(A_KEY) {{DROP, 620, 980, 40, 0.40f, 0}};
 T(A_MENU) {{DROP, 380, 620, 60, 0.50f, 0}, {DROP, 520, 900, 80, 0.50f, 0}};
 T(A_BACK) {{DROP, 700, 480, 60, 0.45f, 0}, {DROP, 520, 320, 90, 0.45f, 0}};

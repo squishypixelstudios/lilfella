@@ -37,6 +37,10 @@ static bool codecUp() {   // the codec set up from scratch: at start, and again 
   return es8311_init(codec, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) == ESP_OK && es8311_voice_volume_set(codec, 85, NULL) == ESP_OK;
 }
 static constexpr int SR = 16000;
+// The amp stays on for this many silent 256-sample blocks after the last sound ends. The speaker hisses whenever the
+// amp is on, so the tail is kept short. It only has to outlast what is still queued in the I2S DMA: ESP_I2S's
+// 6 x 240 frames is 90 ms, so 8 blocks (128 ms) cover it with a block to spare. (It was 20 blocks, 320 ms.)
+static constexpr uint32_t TAIL_BLOCKS = 8;
 #ifndef LF_AUDIO_LOG
 #define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
 #endif
@@ -60,7 +64,7 @@ static void audioTask(void*) {
     for (auto& p : voice) if (!p.v.done()) any = true;
     // Nothing playing and the tail has run out: amp off, then sleep until the next sound is queued (no polling,
     // so a silent game costs the audio task nothing).
-    const bool idle = !any && quietBlocks >= 20;
+    const bool idle = !any && quietBlocks >= TAIL_BLOCKS;
     if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; offAt = millis(); }
     // Nothing to play: wait for a sound. After 3 quiet seconds the task is "parked": the codec is powered down
     // (LF_CODEC_SUSPEND: it was left running all day for a few seconds of sound) and the processor may sleep (audioIdle).
@@ -68,12 +72,18 @@ static void audioTask(void*) {
     if (idle) {
       have = xQueueReceive(q, &m, pdMS_TO_TICKS(3000)) == pdTRUE;
       if (!have) {
-        if (LF_CODEC_SUSPEND) es8311_suspend(codec);
+        // With the codec powered down its clocks are stopped too. (The I2S channel kept running and streamed zeros at
+        // 4 MHz MCLK, with a DMA interrupt every 15 ms, for as long as the game stayed quiet.) They restart before
+        // the codec is set up again, as at start.
+        if (LF_CODEC_SUSPEND) { es8311_suspend(codec); i2s_channel_disable(i2s.txChan()); }
         parked = true;
         xQueueReceive(q, &m, portMAX_DELAY);
         parked = false;
         have = true;
-        if (LF_CODEC_SUSPEND && !codecUp()) Serial.println("[audio] codec did not come back");   // (set up from scratch, whatever state the power-down left it in)
+        if (LF_CODEC_SUSPEND) {
+          if (i2s_channel_enable(i2s.txChan()) != ESP_OK) Serial.println("[audio] i2s did not restart");
+          if (!codecUp()) Serial.println("[audio] codec did not come back");   // (set up from scratch, whatever state the power-down left it in)
+        }
         offAt = millis() - 60001;   // (treated as a long quiet spell: the amp gets the longer run-in below)
       }
     }
@@ -98,7 +108,7 @@ static void audioTask(void*) {
       if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d\n", m.snd, m.vol);
       quietBlocks = 0;
     }
-    if (!any && quietBlocks >= 20) continue;      // idle: block on the queue (above)
+    if (!any && quietBlocks >= TAIL_BLOCKS) continue;      // idle: block on the queue (above)
     for (int i = 0; i < 256; i++) {
       float s = 0;
       for (auto& p : voice) {

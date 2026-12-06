@@ -258,6 +258,10 @@ constexpr int SPIKY_HEAD = 6;              // the cactus: the top 6 rows of his 
 constexpr float SPIKY_RAISE = 9.0f;        // how high the spring holds it while aiming
 constexpr float SPIKY_CATCHUP = 14.0f;     // the pot comes in once the cactus is on the ground and slower than this (dots/s)
 inline bool spikyYeet(Form f) { return f == F_AD_DANGO; }
+// Does the body the physics knows turn with the picture? Not for the ones drawn upright whichever way they've turned
+// (Ballboi at his upright size; Big Ballboi's ball, the saucer) or never turned (SpikyBoi's head): their box turning
+// under them lifted them off the ground, or sank them into it, a quarter turn at a time.
+inline bool boxTurns(Form f) { return f != F_AD_BALLBOI && f != F_BB_BALLBOI && f != F_BB_ALIEN && !spikyYeet(f); }
 // where the flier rests before the launch: SpikyBoi's head sits on his body, everyone else in the sling
 inline float restY(bool spiky, int h) { return spiky ? GY - (h - SPIKY_HEAD) - SPIKY_HEAD * 0.5f : seatY(h); }
 constexpr float DOTS_PER_M = 2.0f;
@@ -278,7 +282,9 @@ const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: 
 enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF, FL_TOAST };
 // (TR_FEATHER is not a look's trail: it's the burst when a bird is hit. TR_POWDER: the grey flecks in TR_TOAST's)
 enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER, TR_TOAST, TR_POWDER };
-enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_SPINOUT, LD_HOP, LD_SLOSH, LD_STILL, LD_HERO };   // (LD_STILL: no landing of their own, they just stop)
+// (LD_STILL: no landing of their own, they just stop. A landing never turns them: they've stopped, and stay the way
+// up they stopped. LD_FACE used to stand them on their head and LD_SPINOUT spun them round, both after they'd stopped.)
+enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_HOP, LD_SLOSH, LD_STILL, LD_HERO };
 // Toasty (FL_TOAST): off the sling upright like anyone, then a quick flip round in the air and rear-first till he
 // first hits the ground, lying flat out with his crust trailing, glancing back over it; from there on he's upright
 // like anyone. A contrail of crumbs and powder falls behind him (TR_TOAST), and he lands like a hero: a big squash,
@@ -292,7 +298,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_SPIN, TR_STAR, LD_DIZZY, "WOO!"},         // F_S0: Blobbert: round, so it spins
   {FL_FLAT, TR_PUFF, LD_HOP, "MOCHI!"},         // F_S0B: Mochi: a frisbee
   {FL_PUFF, TR_BUBBLE, LD_POSE, "PFFT!"},       // F_S0C: Cheeks: puffs up
-  {FL_FLIP, TR_CRUMB, LD_FACE, "BEAN!"},        // F_TN_BEAN: Bean: somersaults, face-plants
+  {FL_FLIP, TR_CRUMB, LD_FACE, "BEAN!"},        // F_TN_BEAN: Bean: somersaults, lands with a thud (on his head, if that's how he came down)
   {FL_SPINB, TR_SPARK, LD_SPLAT, "BUN!"},       // F_TN_BUN: Bun
   {FL_ROLL, TR_LINES, LD_DIZZY, "CURL!"},       // F_TN_CURL: Curly: rolls like a wheel
   {FL_STIFF, TR_LINES, LD_POSE, "HUZZAH!"},     // F_S1C: Dapper: stiff as a board, then a bow
@@ -309,10 +315,10 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_STRETCH, TR_HEART, LD_HOP, "MARSH!"},     // F_AD_MARSHY: Marshy
   {FL_FLAIL, TR_STAR, LD_POSE, "BOOP!"},        // F_AD_BOOP: Boop
   {FL_FLAIL, TR_HEART, LD_DIZZY, "FUBZ!"},      // F_AD_FUBZ: Fubz
-  {FL_STIFF, TR_PUFF, LD_SPINOUT, "ZOOM!"},     // F_AD_NIMBUS: Nimbus: a cloud with places to be
+  {FL_STIFF, TR_PUFF, LD_HOP, "ZOOM!"},         // F_AD_NIMBUS: Nimbus: a cloud with places to be (hops to be off)
   {FL_ROLL, TR_SPARK, LD_POSE, "ROLLIN"},       // F_AD_BALLBOI: Ballboi
   {FL_WOBBLE, TR_LINES, LD_SPLAT, "BLORB!"},    // F_BB_BLOBBERT: Big Blorbus Blobbert
-  {FL_ROLL, TR_STAR, LD_SPINOUT, "WHEEE"},      // F_BB_BALLBOI: Big Blorbus Ballboi
+  {FL_ROLL, TR_STAR, LD_STILL, "WHEEE"},        // F_BB_BALLBOI: Big Blorbus Ballboi (his ball has rolled to a stop)
   {FL_SPINB, TR_STAR, LD_POSE, "MEOW!"},        // F_BB_ALIEN: Big Blorbus Alien Cat
 };
 int obW(uint8_t k) { return k == OB_WALL ? 3 : k == OB_GUST ? 14 : k == OB_MUD ? 8 : k == OB_CLOUD ? 8 : k == OB_TRAMP ? 7 : k == OB_ROCK ? 6 : 5; }
@@ -445,6 +451,7 @@ void Game::yeetStep(float dtReal) {
   const int id = gameSprite();
   const bool spk = spikyYeet(form());
   const int sw = spriteW(id), sh = spk ? SPIKY_HEAD : spriteH(id);   // (SpikyBoi: only his head flies)
+  const bool turns = boxTurns(form());
   // more things out past the edge of the screen
   while (Y.nextOb < Y.camX + 90.0f) {
     int slot = -1;
@@ -465,7 +472,7 @@ void Game::yeetStep(float dtReal) {
     Y.t += h;
     if (Y.hitT > 0) Y.hitT -= h;
     if (Y.squash > 0) Y.squash -= h;
-    const bool odd = (Y.rot & 1) != 0;
+    const bool odd = turns && (Y.rot & 1) != 0;
     const float hx = (odd ? sh : sw) * 0.5f, hy = (odd ? sw : sh) * 0.5f;
     const float px = Y.x, py = Y.y;
     const bool tired = Y.t > 18.0f;   // (a very long flight: everything stops helping and they come down to rest)
@@ -563,17 +570,23 @@ void Game::yeetStep(float dtReal) {
     const float step = 45.0f * dtReal;
     if (fabsf(target - Y.bodyX) <= step) Y.bodyX = target; else Y.bodyX += target > Y.bodyX ? step : -step;
   }
-  // spinning: how fast depends on how fast they're going (rolling looks turn with the ground)
+  // spinning: how fast depends on how fast they're going. Rolling looks turn with the ground, and so do the spinners
+  // once they're down: they used to spin on at a rate of their own, the same way whichever way they went (SPINB
+  // backwards along the ground), then stop dead at 5 dots/s while still sliding.
   const Style& st = STYLE[form() < F_COUNT ? form() : 0];
   const float speed = sqrtf(Y.vx * Y.vx + Y.vy * Y.vy);
-  if (st.fly == FL_ROLL) Y.spin += Y.vx * dtReal / (sw * 0.8f) * 4.0f / PI_F;
-  else if (st.fly == FL_SPIN || st.fly == FL_SPINB) { if (!Y.onGround || fabsf(Y.vx) > 5) Y.spin += dtReal * speed * 0.12f; }
+  const float rolled = Y.vx * dtReal / (sw * 0.8f) * 4.0f / PI_F;   // quarter turns along the ground this frame
+  if (st.fly == FL_ROLL) Y.spin += rolled;
+  else if (st.fly == FL_SPIN || st.fly == FL_SPINB) {
+    if (!Y.onGround) Y.spin += dtReal * speed * 0.12f;
+    else Y.spin += st.fly == FL_SPIN ? rolled : -rolled;   // (SPINB's turns are drawn the other way round)
+  }
   // a trail behind them
   const bool toast = st.trail == TR_TOAST;
   const float rate = toast ? 20.0f : 12.0f;   // (Toasty's contrail: thicker)
   if (st.trail != TR_NONE && !Y.onGround && speed > 8.0f && ((int)(Y.t * rate) != (int)((Y.t - dtReal) * rate))) {
     for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) {
-      const float back = ((Y.rot & 1) ? sh : sw) * 0.5f;   // (from behind them, however they're turned)
+      const float back = (turns && (Y.rot & 1) ? sh : sw) * 0.5f;   // (from behind them, however they're turned)
       if (toast)   // crumbs and flecks of powder that drift off behind and fall
         Y.pt[k] = {Y.x - (Y.vx > 0 ? back : -back), Y.y + pet.rndRange(-2, 2), -Y.vx * 0.1f + pet.rndRange(-3, 3), pet.rndRange(-5, 0), 0.6f, (uint8_t)(pet.rnd() % 3 ? TR_TOAST : TR_POWDER)};
       else Y.pt[k] = {Y.x - (Y.vx > 0 ? sw * 0.5f : -sw * 0.5f), Y.y + pet.rndRange(-2, 2), -Y.vx * 0.1f, st.trail == TR_GOO ? 6.0f : st.trail == TR_LEAF ? 3.0f : -1.0f, 0.6f, st.trail};
@@ -584,7 +597,7 @@ void Game::yeetStep(float dtReal) {
   // the camera follows (up too, when they go high)
   const float tx = Y.x - 13.0f > 0 ? Y.x - 13.0f : 0;
   Y.camX += (tx - Y.camX) * clampFloat(dtReal * 7.0f, 0, 1);
-  const bool odd = (Y.rot & 1) != 0;
+  const bool odd = turns && (Y.rot & 1) != 0;
   const float top = Y.y - (odd ? sw : sh) * 0.5f;
   const float ty = top < 8.0f ? top - 8.0f : 0.0f;   // (clear of the HUD at the top)
   Y.camY += (ty - Y.camY) * clampFloat(dtReal * 7.0f, 0, 1);
@@ -750,10 +763,10 @@ void Game::screenYeet() {
       case FL_ROLL: rot = (int)floorf(Y.spin) & 3; break;
       case FL_STRETCH: if (air) { sxs = 1.0f + clampFloat(sp / 110.0f, 0, sw < 10 ? 0.3f : 0.5f); sys = 1.0f / sxs; } break;   // (a tiny one stretches less: it would lose its face)
       case FL_FLAT: if (air) { sxs = 1.3f; sys = 0.65f + 0.1f * sinf(Y.t * 20.0f); } break;
-      case FL_FLIP: if (air) rot = ((int)(Y.t * 4) & 1) * 2; break;
+      case FL_FLIP: rot = air ? ((int)(Y.t * 4) & 1) * 2 : Y.rot; break;   // (down, they stay the way up they came down: it used to flip them upright as they touched)
       case FL_WOBBLE: { const float k = 0.2f * sinf(Y.t * 14.0f); sxs = 1 + k; sys = 1 - k; break; }
       case FL_STIFF: mode = 1; break;
-      case FL_FLAIL: if (air) { flip = (int)(Y.t * 7) & 1; bob = ((int)(Y.t * 10) & 1) ? -1.0f : 0.0f; } break;
+      case FL_FLAIL: if (air) { flip = (int)(Y.t * 7) & 1; bob = Y.squash <= 0 && ((int)(Y.t * 10) & 1) ? -1.0f : 0.0f; } break;   // (no kick up off the bounce they're squashed by)
       case FL_PUFF: if (air) { sxs = sys = 1.2f; } break;
       case FL_TOAST: {   // upright off the sling, then the flip: quarter turns backwards till his rear leads
         if (Y.touched) break;   // (down once: the stunt's over, he bounces along upright like anyone)
@@ -768,34 +781,45 @@ void Game::screenYeet() {
     // a bounce squashes them wider and flatter on the screen: turned on their side, that's the picture's other way
     // round (squashed the picture's way, a turned fella was pulled up tall and thin, his corners into spikes)
     if (Y.squash > 0) { if (rot & 1) { sxs *= 0.7f; sys *= 1.3f; } else { sxs *= 1.3f; sys *= 0.7f; } }
-    // Ballboi is a ball, but his picture is wider than it is tall: turned on its side it stood taller, and when he
-    // stopped and turned upright he seemed to squash down. Turned, he's drawn to his upright size.
-    if (f == F_AD_BALLBOI && (rot & 1)) { sxs *= (float)sh / sw; sys *= (float)sw / sh; }
+    // Turned a quarter on the ground (rolling, or touching down), the body's box is the other way round: its bottom
+    // stays on what it's on. (Turned about its middle, a box getting shorter left them in the air: Curly, 16 by 13,
+    // hopped a dot and a half off the ground and fell back every other quarter turn as he rolled along.)
+    if (((rot ^ Y.rot) & 1) && boxTurns(f)) {
+      const float was = ((Y.rot & 1) ? sw : sh) * 0.5f, now = ((rot & 1) ? sw : sh) * 0.5f;
+      if (Y.onGround || Y.y + was >= GY - 1.0f) { Y.y += was - now; fy = Y.y; }
+    }
     Y.rot = rot;
-  } else if (Y.phase == 3) {   // landed: their own landing
+  } else if (Y.phase == 3) {   // landed: their own landing, the way up they stopped (turned upright here, they rolled over in place)
     const float t = Y.landT;
+    rot = Y.rot;
+    const bool side = rot & 1, box = side && boxTurns(f);
+    const float hw = (box ? sh : sw) * 0.5f, hh = (box ? sw : sh) * 0.5f;   // half their size as they lie
     switch (st.land) {
       case LD_SPLAT: { const float k = clampFloat(1 - t / 0.8f, 0, 1); sxs = 1 + 0.5f * k; sys = 1 - 0.5f * k; mode = t < 0.8f; break; }
       case LD_DIZZY: {   // stars round the head
         const float a = t * 7.0f;
-        for (int k = 0; k < 2; k++) m_.set(SXo(fx + cosf(a + k * PI_F) * sw * 0.45f), SYo(fy - sh * 0.5f - 2 + sinf(a + k * PI_F) * 1.2f), SH_INK);
+        for (int k = 0; k < 2; k++) m_.set(SXo(fx + cosf(a + k * PI_F) * hw * 0.9f), SYo(fy - hh - 2 + sinf(a + k * PI_F) * 1.2f), SH_INK);
         mode = 1; break;
       }
-      case LD_FACE: if (t < 1.2f) { rot = 2; fx += ((int)(t * 12) & 1) ? 0.5f : -0.5f; } break;
-      case LD_POSE: bob = -fabsf(sinf(t * 6.0f)) * 2.0f * clampFloat(1 - t / 1.2f, 0, 1); if ((int)(t * 5) & 1) m_.sprite(SXo(fx + sw * 0.5f), SYo(fy - sh * 0.5f - 2), SPR_SPARK); break;
+      case LD_FACE: if (t < 1.2f) { mode = 1; fx += ((int)(t * 12) & 1) ? 0.5f : -0.5f; } break;   // the thud: eyes screwed shut, a shudder
+      case LD_POSE: bob = -fabsf(sinf(t * 6.0f)) * 2.0f * clampFloat(1 - t / 1.2f, 0, 1); if ((int)(t * 5) & 1) m_.sprite(SXo(fx + hw), SYo(fy - hh - 2), SPR_SPARK); break;
       case LD_SLOSH: fx += sinf(t * 11.0f) * 1.2f * clampFloat(1 - t / 1.4f, 0, 1); break;   // sways side to side as he settles, never flattening
       case LD_PUDDLE: { const float k = t < 0.6f ? t / 0.6f : t < 1.2f ? 1 : clampFloat(1 - (t - 1.2f) / 0.5f, 0, 1); sxs = 1 + 0.5f * k; sys = 1 - 0.65f * k; break; }
-      case LD_SPINOUT: { rot = t < 1.2f ? (int)((1.2f * t - 0.5f * t * t) * 6.0f) & 3 : 0; break; }   // (a spin that slows, then stops upright)
       case LD_HOP: bob = -fabsf(sinf(t * 9.0f)) * 2.5f * clampFloat(1 - t / 1.5f, 0, 1); break;
       case LD_HERO: {   // the superhero landing: a big squash, then he springs up straight and holds it, stock still, a glint off his crust
         if (t < 0.3f) { const float k = 1 - t / 0.3f; sxs = 1 + 0.35f * k; sys = 1 - 0.38f * k; }   // (no stretch after: a taller toast doubled his eyes)
         if (t >= 0.3f && t - dt < 0.3f) sound(SND_SPARKLE);
-        if (t > 0.45f && t < 1.15f && ((int)(t * 8) & 1)) m_.sprite(SXo(fx + sw * 0.5f - 1), SYo(fy - sh * 0.5f - 3), SPR_SPARK);
+        if (t > 0.45f && t < 1.15f && ((int)(t * 8) & 1)) m_.sprite(SXo(fx + hw - 1), SYo(fy - hh - 3), SPR_SPARK);
         break;
       }
       default: break;
     }
+    if (side) { const float k = sxs; sxs = sys; sys = k; }   // (lying on their side: flattened on the screen, not stood up tall)
   }
+  // Ballboi is a ball, but his picture is wider than it is tall: turned on its side it stood taller, and when he
+  // stopped and turned upright he seemed to squash down. Turned, he's drawn to his upright size (and the physics
+  // keeps his upright box: boxTurns).
+  if (f == F_AD_BALLBOI && Y.phase >= 2 && (rot & 1)) { sxs *= (float)sh / sw; sys *= (float)sw / sh; }
   // a Big Blorbus's own touches (drawing only: the physics is its Lil Fella's). Big Blob jiggles after every bounce
   // and landing; Big Ballboi is drawn as his ball (upright and round: the shell spins, see below)
   static float s_jig = 0;
@@ -805,14 +829,23 @@ void Game::screenYeet() {
   }
   if (f == F_BB_BALLBOI || f == F_BB_ALIEN) { rot = 0; sxs = sys = 1; }   // (Y.rot, which the physics reads, stays as it was set)
   if (f == F_BB_ALIEN) { flip = false; bob = 0; }   // the saucer: always level, never turned over
-  // never drawn into the ground: turned on its side, stretched or puffed up, the picture can be taller than the body
-  // the physics knows about (that cut their bottom rows off). On the ground they stand on it; in the air, just above it.
-  const bool odd = rot & 1;
-  const int W2 = (int)lroundf(sw * sxs) < 1 ? 1 : (int)lroundf(sw * sxs), H2 = (int)lroundf(sh * sys) < 1 ? 1 : (int)lroundf(sh * sys);
+  if (spk) { sxs = sys = 1; }   // (only his cactus flies, and it's drawn as it is: see below)
+  // Where the picture goes. Squashed, stretched or puffed up, it's drawn about their feet: the bottom of the body the
+  // physics knows about. (Drawn about its middle, a bounce's squash left them hanging two dots over the ground the
+  // moment they hit it, and dropped them back when it ended; Mochi and Puddle, flattened in flight, never seemed to
+  // touch down before they bounced; on a rock's top a splat floated.) Turning, in the air, is about their middle.
+  // On the ground they stand on it, and a hop (bob) lifts them off it. Never drawn into the ground: turned on its
+  // side, stretched or puffed up, the picture can be taller than the body (that cut their bottom rows off).
+  const bool odd = rot & 1, turns = boxTurns(f);
+  int W2 = (int)lroundf(sw * sxs) < 1 ? 1 : (int)lroundf(sw * sxs), H2 = (int)lroundf(sh * sys) < 1 ? 1 : (int)lroundf(sh * sys);
+  { const Sprite& art = SPRITES[gameArtSprite()]; if (art.w <= 8 && art.h <= 6) { if (W2 < sw) W2 = sw; if (H2 < sh) H2 = sh; } }   // (a tiny one is never drawn smaller than it is)
   const float RH = (float)(odd ? W2 : H2);   // drawn height, as drawYeetFella works it out
-  // (whether they're down is the physics' body, turned as it last was: drawn upright on landing, a fella who came
-  // down on his side would otherwise be left standing in the air)
-  if (Y.phase >= 2 && (Y.onGround || Y.phase == 3) && fy + ((Y.rot & 1) ? sw : sh) * 0.5f >= GY - 0.6f) fy = GY - RH * 0.5f - bob;
+  if (Y.phase >= 2) {
+    const float bodyH = (float)((Y.rot & 1) && turns ? sw : sh);   // the physics' body, turned as it last was
+    const float RH0 = (float)(odd && turns ? sw : sh);               // the picture's height as turned, before any squash
+    if (Y.onGround || Y.phase == 3) fy += (bodyH - RH) * 0.5f;      // down: its bottom on the body's (the ground, a rock)
+    else fy += (RH0 - RH) * 0.5f;
+  }
   if (fy + bob + RH * 0.5f > GY) fy = GY - RH * 0.5f - bob;
   if (spk) {   // SpikyBoi: his body on the ground, his head on its spring (as when he eats: eatfx.cpp spiky)
     rot = 0; Y.rot = 0;
@@ -849,13 +882,15 @@ void Game::screenYeet() {
       if (p) m_.set(hxs + c, hys + r, p == 4 ? SH_MID : SH_INK);
     }
     Y.drawBot = byS + bh - 1; Y.gyScr = gy;
-  } else if (f == F_BB_BALLBOI) {   // the ball: spinning in flight (and in the sling as it's pulled), rolling to a stop on landing
+  } else if (f == F_BB_BALLBOI) {   // the ball: turning as it's pulled back in the sling, spinning in flight, rolling along the ground
+    // (Kept as it goes, a turn at a time. It was worked out afresh every frame, with the flight's spin added only in
+    // the air: every touch of the ground snapped it back, every bounce forward again. And it rolled on after it stopped.)
     const int d = sw < sh ? sw : sh;
-    const float R = d * 0.5f;
-    float roll = Y.x / (R > 1 ? R : 1);
-    if (Y.phase == 2 && !Y.onGround) roll += Y.t * 9.0f;
-    if (Y.phase == 3) roll += 4.0f * (1 - expf(-Y.landT * 2.5f));
-    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, roll, 0);   // (the hamster sits still: no bobbing into the bottom of the shell as it stops)
+    const float R = d * 0.5f > 1 ? d * 0.5f : 1;
+    static float s_roll = 0;
+    if (Y.phase <= 1) s_roll = fx / R;
+    else if (Y.phase == 2) s_roll += Y.vx * dt / R + (Y.onGround ? 0.0f : dt * 9.0f);
+    drawRollBall(fx - cx0, fy - cy0 + bob + (sh - d) * 0.5f, d, s_roll, 0);   // (the hamster sits still: no bobbing into the bottom of the shell as it stops)
   } else if (f == F_BB_ALIEN) {
     // The Alien Cat: his flying saucer, thrown like a frisbee. It stays level the whole way (no tumbling, no turning
     // over) and spins flat: the lights run round the rim, faster the faster it goes. The cat looks out of the dome.

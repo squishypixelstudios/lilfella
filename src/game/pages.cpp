@@ -237,7 +237,9 @@ void Game::pageName(Frame& f) {
   if (pageButton(f, 22, 130, 140, 28, "Random name")) { pickName(); }
   bool any = false;
   for (int i = 0; i < len; i++) if (nameBuf_[i] != ' ') any = true;
-  if (pageButton(f, 22, 168, 140, 28, "Let's goo!", any)) {
+  // (reach 10, as the clock's OK before it: it is the page's bottom button, so it also takes everything under it, and
+  // a fingertip that lands a little off still counts. Its reach upward stops at y 158, where Random name ends.)
+  if (pageButton(f, 22, 168, 140, 28, "Let's goo!", any, 10)) {
     while (len && nameBuf_[len - 1] == ' ') nameBuf_[--len] = 0;
     newPet();
     tuneOn_ = false;   // the tune stops here (the bar that is playing rings out)
