@@ -6,7 +6,7 @@
 namespace lf {
 
 constexpr uint32_t SAVE_MAGIC = 0xC47F00D5u;
-constexpr uint16_t SAVE_VERSION = 8;   // 8: the hidden breed and its care counters taken out of PetData (older saves start fresh)
+constexpr uint16_t SAVE_VERSION = 8;   // 8: unused care counters taken out of PetData (older saves start fresh)
 constexpr int HALL_MAX = 8;
 
 // The layout is fixed so saves from every earlier build keep loading. Bytes no longer used (left over from an

@@ -1,8 +1,19 @@
 # Lil Fella: changes
 
+## v1.1.2 wrapped gifts, petting, night wake-ups, YEET landings (2026-12-06)
+
+- **A fresh start.** The save layout changed, so a fella, Old friends, Journal, YEET best and settings from v1.1.1 or earlier don't carry over: the device starts over at the clock page.
+- **Gifts wait, wrapped, until you open them.** A gift no longer disappears after 15 minutes: it stays on the floor (a little box with a bow, new sprites `GIFT`, `GIFT_LID`, `GIFT_OPEN`) until it is tapped. The tap opens it (`AN_GIFT`, 3 seconds): the box shakes, the lid pops up off the screen, and the treasure rises out and sparkles, then THANKS!. What is inside is decided when it arrives and only shown when it is opened. No new trip starts while a gift is waiting, as before. `art/gift-preview.html` shows the opening for each treasure.
+- **Trust starts at half.** A new Lil Blob starts with two hearts of trust instead of full.
+- **Night wake-ups cost trust.** Feed or Play while they're asleep for the night asks WAKE UP?: it costs trust (6, 14, 22...), and nothing won while they're up gives it back. Three in a night blink the clock 12:00; next morning they ask CLOCK?, and setting it gives the night's trust back (once a fella).
+- **Petting.** The petting heart starts just above the head and floats up clear of it (over the top on a Big Blorbus), and every look has its own pet sound (25 new sounds; Lil Blob keeps the purr-squish).
+- **Looks.** Puddle slides about the floor with a wet streak, and pours up and over the litter box wall. Dapper dines at a little table and stands at the lever on the potty. Toasty's medicine is a knife that slices the sickness off him. Fubz coughs up a fuzzball. Big Blob and Puddle keep a whole, even outline when squashed, shrunk or flung; Orbit's ring has no holes when squashed.
+- **YEET landings.** A fella that has stopped stays the way up it stopped (no flip or spin on landing), spinners turn with the ground once down, squash and stretch are drawn about the feet, and Big Ballboi's ball keeps its roll.
+- **Quieter when idle.** The amp's silent tail is shorter, the audio channel stops while the codec sleeps, and the tap sound is pitched higher for the small speaker.
+- The forest walk's trees stand back from the path; the setup page's Let's goo! button takes taps a little off it.
+
 ## v1.1.1 the exploring walk, tidier Settings, no trips at bedtime (2026-12-02)
 
-- **Gifts wait, wrapped, until you open them.** A gift no longer disappears after 15 minutes: it stays on the floor (a little box with a bow, new sprites `GIFT`, `GIFT_LID`, `GIFT_OPEN`) until it is tapped. The tap opens it (`AN_GIFT`, 3 seconds): the box shakes, the lid pops up off the screen, and the treasure rises out and sparkles, then THANKS!. What is inside is decided when it arrives and only shown when it is opened. No new trip starts while a gift is waiting, as before. `art/gift-preview.html` shows the opening for each treasure. Not built or run here (no simulator on this machine): the game files pass a syntax check with the ESP32 compiler, the `sprites.h`/`sprites_data.cpp` entries were added by hand to match `art/sprites.py`, and the web page's game has not been rebuilt.
 - **Settings tidied, with bigger rows.** Every row is a third taller (37 px, was 28) and a page has four of them. BACK and MORE are now two buttons side by side under the rows, on every page, instead of two rows of their own. Page 1: Sound, Brightness, Screen, Auto off. Page 2: Old friends, Journal, Clock, About. Page 3: New blob, Erase everything (and the version number).
 - **The developer options are on the About page**, under squishypixelstudios.com: Speed, Stage select and Battery are no longer rows in Settings but buttons there (34 px tall, two by two), with the new LEVEL UP. Back from Stage select and from the Battery page returns to About.
 - **Developer option: LEVEL UP** (About). It grows the fella up from the look it is: its age jumps to the start of the next stage (or Big Blorbus's, for a Lil Fella that has one), the lessons are finished, and on the home screen the level-up plays and the look picker opens with what comes next, at night and with the light off too. Off with no fella, in the dropper, while locked, and once fully grown.
@@ -41,7 +52,7 @@
 
 - **Auto off: Never no longer dims.** The screen stays on at the brightness you set (it used to dim to 15% after 20 seconds untouched). The other Auto off settings still dim after 20 seconds and go off at their time.
 - **Battery page: a truer picture.** The power chip not answering the USB check no longer counts as "on USB" (each miss used to keep the processor awake for 5 seconds); misses are counted and shown (`err`). "Kept awake: USB" is shown as time (h:mm). The battery's starting point is taken again whenever USB is unplugged, so "% an hour" covers only time on the battery.
-- **The Void breed is gone.** A fella neglected for half its first day used to become Void and, from Lil Blunkus on, was drawn filled in dark grey for good, which read as sick. No breed is given for neglect any more, no look is filled in, and a save with a Void fella becomes a Plain one (the two had the same weight gain and bubble rate, so nothing else changes).
+- **Neglect no longer greys a fella out.** A fella neglected for half its first day used to be drawn, from Lil Blunkus on, filled in dark grey for good, which read as sick. Neglect no longer does that, no look is filled in, and a fella saved that way carries on as a normal one (nothing else about them changes).
 
 ## v1.0.9 the body clock is gone (2026-11-28)
 
@@ -452,7 +463,7 @@ before. The save carries over from v0.02 and v0.01.
 - A brand new Lil Blob stays awake for its first 2 minutes, even at bedtime, so you can look after it first.
 - No more cats anywhere: bubbles (which they blow) replace hairballs as the currency, exploring replaces hunting and
   they bring back found treasures (flower, shell, pebble, berry, gem) instead of mice and birds; a goo trail replaces
-  paw prints; the hidden breeds and sounds have blob names. The attention icon is a round blob (no ears) with a !.
+  paw prints; the sounds have blob names. The attention icon is a round blob (no ears) with a !.
 - Auto off: 5 Sec (default), 15 Sec or Never; Never really keeps the screen on now (dimmed after 45 s untouched).
 - Faster screen updates: only the parts of the screen that changed are sent to the display.
 - Smaller firmware: with sound off, the audio code isn't compiled in; leftover code and save fields from the old cat
