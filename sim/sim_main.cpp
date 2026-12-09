@@ -45,6 +45,8 @@ static void step(Game& g, SimPlat& p, bool down = false, int x = 0, int y = 0) {
 static void run(Game& g, SimPlat& p, float sec) { int n = (int)(sec * 30); for (int i = 0; i < n; i++) step(g, p); }
 static void tap(Game& g, SimPlat& p, int x, int y) { step(g, p, true, x, y); step(g, p, true, x, y); step(g, p); step(g, p); }
 static void tapDot(Game& g, SimPlat& p, int dx, int dy) { tap(g, p, MX + dx * DOT + 1, MY + dy * DOT + 1); }
+// a game just opened: tap its how-to card away (it stays up until tapped; taps in its first CARD_TAP_SECS don't count)
+static void skipCard(Game& g, SimPlat& p) { run(g, p, CARD_TAP_SECS + 0.1f); tap(g, p, 92, 150); }
 // Settings: the BACK and MORE buttons under the rows
 static void setBack(Game& g, SimPlat& p) { tap(g, p, SETTINGS_BACK_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
 static void setMore(Game& g, SimPlat& p) { tap(g, p, SETTINGS_MORE_X + 20, SETTINGS_NAV_Y + SETTINGS_ROW_H / 2); }
@@ -86,7 +88,7 @@ static void popShoot(Game& g, SimPlat& p, float ang) {
 // play a whole game (from the card to the moment it's over). Returns the shots fired.
 static int popPlay(Game& g, SimPlat& p, float wobble = 0, uint32_t seed = 1) {
   uint32_t rs = seed * 2654435761u + 7;
-  for (int i = 0; i < 30 * 6 && g.scr == S_POP && g.pop_.card > 0; i++) step(g, p);
+  if (g.scr == S_POP && g.pop_.card > 0) skipCard(g, p);
   int shots = 0;
   for (; g.scr == S_POP && g.pop_.phase == 1 && shots < 400; shots++) popShoot(g, p, popBotAngle(g, wobble, rs));
   return shots;
@@ -152,7 +154,7 @@ static int cmdShots() {
   run(g, p, 2);
   // play
   tapIcon(g, p, IC_PLAY); run(g, p, 0.2f); shot(g, "play_menu");
-  tapDot(g, p, 10, 4); run(g, p, 1.2f); shot(g, "dodge");
+  tapDot(g, p, 10, 4); skipCard(g, p); run(g, p, 1.2f); shot(g, "dodge");
   for (int i = 0; i < 300 && g.scr == S_DODGE; i++) step(g, p);
   run(g, p, 0.5f);
   // growing up: the picker opens at each stage; flip through every look, then pick
@@ -181,12 +183,16 @@ static int cmdShots() {
   g.pet.sleeping = true; run(g, p, 1); shot(g, "sleeping");
   tapIcon(g, p, IC_LIGHT); run(g, p, 1.0f); shot(g, "lights_off");
   tapIcon(g, p, IC_LIGHT); g.pet.sleeping = false; run(g, p, 1);
-  // lock
+  // lock (with no trip to the box on its way: one used to start straight after the padlock's own animation, the unlock
+  // taps landed on the box scene, they stayed locked, and a locked fella never reached the endings below: locked_home
+  // and every ending picture after it were of something else)
+  g.pet.d.digestTimer = 1e6f; g.pottyPending_ = 0;
   p.setClock(11, 0); run(g, p, 1.5f);   // daytime: they're awake
   tapIcon(g, p, IC_LOCK); run(g, p, 0.3f); shot(g, "lock_ask");
   tapDot(g, p, 10, 22); run(g, p, 0.5f); shot(g, "lock_1"); run(g, p, 0.6f); shot(g, "lock_2"); run(g, p, 2.0f); shot(g, "locked_home");
   tapIcon(g, p, IC_LOCK); run(g, p, 0.3f); shot(g, "unlock_ask");
   tapDot(g, p, 10, 22); run(g, p, 0.5f); shot(g, "unlock_1"); run(g, p, 2.5f);
+  if (g.locked() || g.scr != S_MAIN) printf("FAIL still locked after the unlock (screen %d)\n", (int)g.scr);
   run(g, p, 2);
   tapDot(g, p, 2, 2); run(g, p, 0.3f); shot(g, "clock_view");
   // settings (long press)
@@ -198,7 +204,8 @@ static int cmdShots() {
   tap(g, p, 92, 209); run(g, p, 0.2f); tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "journal"); { const uint32_t j0 = g.sv.journal; g.sv.journal |= (1u << F_S0B) | (1u << F_S0) | (1u << F_TN_TOASTY) | (1u << F_TN_BUN) | (1u << F_AD_LOAF) | (1u << F_AD_PUDDLE) | (1u << F_AD_FUBZ) | (1u << F_BB_ALIEN) | (1u << F_BB_BALLBOI); tap(g, p, 30, 120); run(g, p, 0.2f); shot(g, "journal_some"); g.sv.journal = j0; } tap(g, p, 92, 209); run(g, p, 0.2f);
   tap(g, p, 92, SETTINGS_Y0 + 0 * SETTINGS_STEP + 12); run(g, p, 0.2f);
   tap(g, p, 92, 209); run(g, p, 0.2f);                                       // friends Back -> Settings
-  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "about");   // About: the developer options
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "about");   // About: who made it, and the version
+  g.devFrom_ = S_ABOUT; g.setScreen(S_DEV); run(g, p, 0.2f); shot(g, "developer"); g.setScreen(S_ABOUT); run(g, p, 0.2f);   // (the developer page)
   tap(g, p, 92, ABOUT_BACK_Y + 17); run(g, p, 0.2f);
   setMore(g, p); run(g, p, 0.2f); shot(g, "settings_page3"); setBack(g, p); run(g, p, 0.2f);
   setBack(g, p); run(g, p, 0.2f);   // page 2 Back -> page 1
@@ -234,7 +241,7 @@ static int cmdShots() {
   // games, directly
   tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f); g.simulate(13 * 3600, false); g.scr = S_MAIN;
   g.pet.d.hunger = 90; g.pet.d.fun = 50; g.pet.sleeping = false;
-  g.debugAct(5); run(g, p, 0.3f);
+  g.debugAct(5); skipCard(g, p);
   // a finger sliding back and forth across the LCD
   for (int i = 0; i < 30 * 8 && g.scr == S_DODGE; i++) { int x = MX + 20 + (int)(120 * (0.5f + 0.5f * sinf(i * 0.05f))); step(g, p, true, x, MY + 80); if (i == 150) shot(g, "dodge_run"); }
   step(g, p);
@@ -296,7 +303,7 @@ static int cmdLife() {
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f);
     const int every = checks[style];
     // the first few minutes: you're there when they hatch (a feed, a game, the starter bug's medicine)
-    for (int k = 0; k < 6; k++) { g.simulate(60, false); bool o; if (g.pet.d.hunger < 75 && g.pet.canFeed()) g.pet.feed(FOOD_KIBBLE, o); if (g.pet.d.fun < 70) g.pet.exercise(25, 1); while (g.pet.sick()) g.pet.vetVisit(); }
+    for (int k = 0; k < 6; k++) { g.simulate(60, false); bool o; if (g.pet.d.hunger < 75 && g.pet.canFeed()) g.pet.feed(FOOD_KIBBLE, o); if (g.pet.d.fun < 70) g.pet.exercise(25, 1, 5); while (g.pet.sick()) g.pet.vetVisit(); }
     int t = 0, m12 = -1, m18 = -1;
     int reasonMin[16] = {0};
     while (g.sv.hasBlob && t < 40 * 86400) {
@@ -316,7 +323,7 @@ static int cmdLife() {
       // answer the attention icon (and top their up a little), like a player who hears the beep on their next check
       if (g.pet.sleeping && g.pet.d.hunger < 40) g.pet.wakeGently();
       for (int k = 0; k < 3 && g.pet.d.hunger < 75 && g.pet.canFeed(); k++) { bool o; g.pet.feed(FOOD_KIBBLE, o); }
-      for (int k = 0; k < 3 && g.pet.d.fun < 70; k++) g.pet.exercise(25, 1);
+      for (int k = 0; k < 3 && g.pet.d.fun < 70; k++) g.pet.exercise(25, 1, 5);
       if (g.pet.d.droppings || g.pet.d.floorMess) { g.pet.scoop(6); while (g.pet.d.floorMess) g.pet.cleanFloor(); }
       while (g.pet.sick()) g.pet.vetVisit();   // one dose per sickness
       if (g.pet.sleeping || g.hour >= 21 || g.hour < 8) g.pet.d.pad1[1] |= 1; else g.pet.d.pad1[1] &= ~1;   // lights off while they sleep (and at bedtime)
@@ -358,16 +365,33 @@ static int cmdFlows() {
   tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_SETUP_CLOCK, "clock row");
   tap(g, p, 40, 196); expect(S_SETTINGS, "clock cancel");
   tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_ABOUT, "about row (page 2)");
-  { // About: the developer options, two by two. Speed cycles; Stage select and Battery open their pages and come back
-    // here; LEVEL UP is off in the dropper
+  { // About shows no developer options: where the buttons were, a tap does nothing
     const int bx0 = ABOUT_X0 + 40, bx1 = ABOUT_X1 + 40, by0 = ABOUT_DEV_Y + 17, by1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17;
-    const int ts0 = g.timeScale; tap(g, p, bx0, by0); if (g.timeScale == ts0) { printf("FAIL About: Speed button\n"); bad++; }
+    const int ts0 = g.timeScale;
+    tap(g, p, bx0, by0); tap(g, p, bx1, by0);
+    if (g.timeScale != ts0) { printf("FAIL About: Speed is still there\n"); bad++; }
+    expect(S_ABOUT, "About has no developer buttons");
+    // (the way in to the developer page is not in the repository: its own checks are in dev_private_tests.inc, when
+    // that file is there)
+#if __has_include("dev_private_tests.inc")
+#include "dev_private_tests.inc"
+#endif
+    g.devFrom_ = S_ABOUT; g.setScreen(S_DEV); run(g, p, 0.1f);
+    // the developer page: Speed goes 1, 5, 100, 1000 and round; Stage select and Battery open their pages and come back
+    // here; LEVEL UP is off in the dropper
+    int sp[4]; g.timeScale = 1; for (int i = 0; i < 4; i++) { tap(g, p, bx0, by0); sp[i] = g.timeScale; }
+    if (sp[0] != 5 || sp[1] != 100 || sp[2] != 1000 || sp[3] != 1) { printf("FAIL Speed steps: %d %d %d %d\n", sp[0], sp[1], sp[2], sp[3]); bad++; }
     g.timeScale = ts0;
-    tap(g, p, bx1, by0); expect(S_JOURNAL, "About: Stage select");
-    tap(g, p, 92, 209); expect(S_ABOUT, "Stage select back (to About)");
-    tap(g, p, bx0, by1); expect(S_POWER, "About: Battery");
-    tap(g, p, 92, 209); expect(S_ABOUT, "battery page back (to About)");
-    tap(g, p, bx1, by1); expect(S_ABOUT, "About: LEVEL UP does nothing in the dropper");
+    tap(g, p, bx1, by0); expect(S_JOURNAL, "developer page: Stage select");
+    tap(g, p, 92, 209); expect(S_DEV, "Stage select back (to the developer page)");
+    tap(g, p, bx0, by1); expect(S_POWER, "developer page: Battery");
+    tap(g, p, 92, 209); expect(S_DEV, "battery page back (to the developer page)");
+    tap(g, p, bx1, by1); expect(S_DEV, "developer page: LEVEL UP does nothing in the dropper");
+    tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_ABOUT, "developer page back (to About, where it was opened)");
+    g.setPage_ = 2; g.devFrom_ = S_SETTINGS; g.setScreen(S_DEV); run(g, p, 0.1f);
+    tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_SETTINGS, "developer page back (to Settings, when opened from there)");
+    if (g.setPage_ != 2) { printf("FAIL back from the developer page: Settings page %d\n", g.setPage_ + 1); bad++; }
+    g.setPage_ = 1; tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_ABOUT, "about row again");
   }
   tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_SETTINGS, "about back");
   setMore(g, p); expect(S_SETTINGS, "more (page 3)");
@@ -530,7 +554,7 @@ struct DodgeBot {
     Game g(&p); g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run2(g, p, SQUEEZE_SECS + 0.2f); g.simulate(70, false); run2(g, p, 3);
     g.pet.d.hunger = 100; g.pet.rng = 1234567u + seed * 99991u;
-    g.debugAct(5); step(g, p);
+    g.debugAct(5); skipCard(g, p);
     const int gs = g.gameSprite();
     const int w = spriteW(gs), cy = GAME_MH - 1 - spriteH(gs);
     for (int f = 0; f < 30 * 60 && g.dg_.phase == 1; f++) {
@@ -635,7 +659,7 @@ static int cmdTouch() {
   g.debugAct(-1); run(g, p, 0.3f);
   run(g, p, 0.5f);
   // POP: a finger down on the LCD takes aim, lifting it fires
-  g.debugAct(13); run(g, p, POP_CARD_SECS + 0.2f);
+  g.debugAct(13); skipCard(g, p);
   check(g.scr == S_POP && g.pop_.phase == 1, "POP open, the card gone");
   step(g, p, true, 40, MY + 60); step(g, p, true, 60, MY + 60);
   check(g.pop_.aiming && g.pop_.phase == 1 && g.pop_.ang < 0, "POP: a finger on the LCD aims (left of the middle: to the left)");
@@ -742,14 +766,14 @@ static int cmdGrowth() {
     snprintf(b, sizeof b, "stage %d: level-up sounds (boings, a sparkle, then the fanfare)", st + 1);
     check(p.soundCount[SND_BOING] - boing0 >= 2 && p.soundCount[SND_COIN] - coin0 >= 1 && p.soundCount[SND_WIN] - win0 >= 1, b);
   }
-  { // the developer's LEVEL UP (Settings > About): from a new Lil Blob, each press opens the next stage's picker, at night too
+  { // the developer's LEVEL UP (the developer page): from a new Lil Blob, each press opens the next stage's picker, at night too
     SimPlat p; p.ms = 5150; Game g(&p); g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f);
     p.setClock(23, 30); run(g, p, 1.5f);
     char b[64];
     for (int st = 1; st <= 3; st++) {
       const int next = g.debugNextLevel();
-      g.setScreen(S_ABOUT); run(g, p, 0.1f); tap(g, p, ABOUT_X1 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17);
+      g.setScreen(S_DEV); run(g, p, 0.1f); tap(g, p, ABOUT_X1 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17);
       for (int i = 0; i < 200 && g.scr != S_EVOLVE; i++) { g.idleSec = 0; step(g, p); }
       snprintf(b, sizeof b, "LEVEL UP %d: the stage %d picker opens", st, st); check(next == st && g.scr == S_EVOLVE && g.pendingEvolution() == st, b);
       run(g, p, 0.6f);
@@ -867,12 +891,12 @@ static int cmdNewGames() {
     d.age = ages[st]; d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = d.fun = 90; d.health = 100;
     g.scr = S_MAIN; g.pet.sleeping = false; run(g, p, 0.5f);
     // JUMP: hands off, they run into the first thing
-    g.debugAct(11); run(g, p, 0.3f);
+    g.debugAct(11); skipCard(g, p);
     check(g.scr == S_JUMP, "JUMP opens");
     for (int i = 0; i < 30 * 10 && g.jp_.phase < 3; i++) step(g, p);
     check(g.jp_.phase == 3 && g.jp_.score < 40, "JUMP: not jumping ends the run");
     // JUMP: a bot that jumps just before things reach it
-    g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, 0.3f);
+    g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); skipCard(g, p);
     int jumps = 0, vf = 0;
     for (int pol = 0; pol < 3; pol++) {
       const int fr = runProof(g, pol, false, 30 * 90, vf, jumps, 100 + st * 7 + pol);
@@ -887,23 +911,23 @@ static int cmdNewGames() {
       check(vf == 0 && g.jp_.phase == 1, "JUMP: boosted the whole time, still always a way through"); }
     g.debugAct(-1); run(g, p, 0.3f);
     // ORBIT CATCH
-    g.debugAct(12); run(g, p, 0.3f);
+    g.debugAct(12); skipCard(g, p);
     check(g.scr == S_ORBIT, "ORBIT opens");
-    for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) {
+    for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) {
       if (getenv("GAMES_SHOTS") && st == 3 && (i == 200 || i == 260 || i % 9 == 0)) { outDir = getenv("GAMES_SHOTS"); char nm[24]; snprintf(nm, sizeof nm, "orbit_%04d", i); shot(g, nm); }
       orbitBot(g, p);
     }
     printf("  look %d: orbit bot caught %d stars, %d hits\n", (int)g.form(), g.orb_.stars, g.orb_.hits);
     check(g.orb_.phase == 3 && g.orb_.hits == 0 && g.orb_.stars >= 20, "ORBIT: hopping to the stars and away from rocks works");
     if (getenv("GAMES_SHOTS") && st == 3) { outDir = getenv("GAMES_SHOTS"); shot(g, "orbit_result"); }
-    g.debugAct(-1); run(g, p, 0.3f); g.debugAct(12); run(g, p, 0.3f);
+    g.debugAct(-1); run(g, p, 0.3f); g.debugAct(12); skipCard(g, p);
     run(g, p, 40);   // hands off: it ends by itself
     check(g.orb_.phase == 3, "ORBIT: it ends by itself");
     if (st == 3) {   // twenty different skies: a bot that hops in time never gets hit
       int bad = 0;
       for (int sd = 0; sd < 20; sd++) {
-        g.debugAct(-1); run(g, p, 0.2f); g.pet.rng = 7919u * (sd + 3); g.debugAct(12); run(g, p, 0.2f);
-        for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) orbitBot(g, p);
+        g.debugAct(-1); run(g, p, 0.2f); g.pet.rng = 7919u * (sd + 3); g.debugAct(12); skipCard(g, p);
+        for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) orbitBot(g, p);
         if (g.orb_.hits) bad++;
       }
       check(bad == 0, "ORBIT: 20 skies, no unavoidable rock");
@@ -965,9 +989,9 @@ static int cmdBlorbus() {
         if (big == F_BB_BALLBOI) check(hxMax > 2.5f, "the hamster slides around inside the ball");
         g.scr = S_MAIN; run(g, p, 0.3f);
         d.hunger = 50; tapIcon(g, p, IC_FEED); run(g, p, 0.3f); check(g.scr == S_ANIM, "a Big Blorbus eats a meal from the Feed icon");
-        g.scr = S_MAIN; run(g, p, 0.3f); tapIcon(g, p, IC_PLAY); run(g, p, 0.3f); tapDot(g, p, 10, 6); run(g, p, 0.3f);
+        g.scr = S_MAIN; run(g, p, 0.3f); tapIcon(g, p, IC_PLAY); run(g, p, 0.3f); tapDot(g, p, 10, 6); skipCard(g, p);
         check(g.scr == S_ORBIT, "ORBIT CATCH is in the Play menu, in place of MOVE");
-        for (int i = 0; i < (int)((30 + ORBIT_CARD_SECS) * 40) && g.orb_.phase < 3; i++) orbitBot(g, p);
+        for (int i = 0; i < 30 * 40 && g.orb_.phase < 3; i++) orbitBot(g, p);
         check(g.orb_.phase == 3 && g.orb_.stars >= 20, "Orbit Catch can be played well");
         g.scr = S_MAIN; run(g, p, 0.3f);
       }
@@ -1187,6 +1211,37 @@ static int cmdEndings() {
     g.saveNow(); { SimPlat p3; p3.store = p.store; Game g3(&p3); g3.begin();   // a restart keeps that new blob
       if (!g3.sv.hasBlob || g3.scr != S_MAIN || strcmp(g3.pet.d.name, g.pet.d.name)) fail("restart after erase + new blob"); }
   }
+  { // a life that ends while the screen is off: the ending waits, and plays from its start when the screen is back on
+    SimPlat p; Game g(&p); g.begin();
+    tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
+    PetData& d = g.pet.d; d.pad2 = 0xE0FF; d.age = 2 * DAY; d.nextSick = 1e9f; d.sick[3] |= SF_BUG_DONE; d.pad0[0] = Game::packLooks(1, 1, 1);
+    g.setScreen(S_MAIN); run(g, p, 0.2f);
+    p.button = true; step(g, p);
+    if (g.displayOn()) fail("the button puts the screen out");
+    d.resent = 100; run(g, p, 60);                                           // trust runs out in the dark, and a minute goes by
+    if (!g.pet.ended || !g.sv.hasBlob || g.scr == S_ENDING || g.sv.hallCount) fail("screen off: the ending waits (not started, not logged)");
+    { SimPlat p2; p2.store = p.store; Game h(&p2); h.begin(); run(h, p2, 1.5f);   // switched off and on again meanwhile: still shown
+      if (h.scr != S_ENDING) fail("restarted before the ending was seen: it still plays"); }
+    p.button = true; step(g, p);
+    if (!g.displayOn() || g.scr != S_ENDING || g.sv.hasBlob || g.scrT_ > 0.1f) fail("screen back on: the ending starts from its beginning");
+    if (g.sv.hall[0].ending != END_RAN_AWAY) fail("screen back on: the right ending, logged once seen");
+    run(g, p, 2.0f); p.button = true; step(g, p); const float at = g.scrT_; run(g, p, 30);   // put out part-way: it stands still
+    p.button = true; step(g, p);
+    if (g.scr != S_ENDING || g.scrT_ > at + 0.2f) fail("an ending stands still while the screen is off");
+    run(g, p, ENDING_WAIT_AT);
+    // one long press with a touch that drops out now and then is one squeeze at most, never three
+    for (int k = 0; k < 20; k++) step(g, p, k % 5 != 4, MX + 80, MY + 50);
+    run(g, p, 0.3f);
+    if (g.endPulls_ != 1 || g.scr != S_ENDING) fail("a flickering touch counted as more than one squeeze");
+    // the third squeeze goes up like the first two: a third of the puddle in the same half second, then the dropper rises
+    while (g.endPulls_ < ENDING_PULLS - 1) { for (int k = 0; k < 4; k++) step(g, p, true, MX + 80, MY + 50); step(g, p); run(g, p, 0.8f); }
+    auto puddle = [&]() { int n = 0; for (int x = 0; x < MW; x++) if (g.m_.get(x, MH - 1)) n++; return n; };
+    const int before = puddle();
+    for (int k = 0; k < 4; k++) step(g, p, true, MX + 80, MY + 50); step(g, p); run(g, p, 0.7f);
+    if (before < 4 || puddle() != 0) { printf("    puddle %d -> %d\n", before, puddle()); fail("the third squeeze takes the last third in half a second"); }
+    run(g, p, ENDING_UP_AT);
+    if (g.scr != S_SETUP_NAME) fail("name page after the third squeeze (screen-off ending)");
+  }
   printf("endings: %s\n", bad ? "FAILED" : "all ok");
   return bad ? 1 : 0;
 }
@@ -1262,6 +1317,658 @@ static int cmdEat() {
   return fails ? (printf("eat: %d FAILED\n", fails), 1) : (printf("eat: all ok (every look, meal and snack)\n"), 0);
 }
 
+// Slosh: ./sim slosh. At home he doesn't step or hop: he rolls to one side and back to the other, his face turning
+// with it and the liquid in him sloshing about. No wave marks on the liquid, anywhere. What he eats is a lump floating
+// in it, which turns into the poop at the box. His scenes begin as home left him and end as home goes on with him.
+// (SLOSH_DUMP=n prints every nth frame of half a minute of home.)
+static int cmdSlosh() {
+  int fails = 0;
+  auto check = [&](bool ok, const char* what) { printf("  %-86s %s\n", what, ok ? "ok" : "FAIL"); if (!ok) fails++; };
+  SimPlat p; p.ms = 4242; Game g(&p); g.begin();
+  tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f); g.simulate(70, false); g.endNewborn(); run(g, p, 3);
+  PetData& d = g.pet.d;
+  auto calm = [&]() { d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = 60; d.fun = 90; d.health = 100; d.floorMess = 0; d.droppings = 0; d.giftOnFloor = GIFT_NONE; d.chonk = 30; d.sadness = 0; d.resent = 0;
+                      g.scr = S_MAIN; g.pet.sleeping = false; g.pet.grump = 0; d.pad1[1] &= ~1; d.digestTimer = 1e6f; g.idleSec = 0; g.msgT_ = 0; g.clockShowT_ = 0; };
+  d.pad0[0] = Game::packLooks(1, 4, 0); d.age = CHILD_END + 60;   // Blobbert > Slosh
+  calm(); step(g, p); if (g.scr != S_MAIN) { run(g, p, 2.4f); calm(); step(g, p); }
+  check(g.form() == F_TN_SLOSH, "a Slosh");
+  const int w = spriteW(SPR_TN_SLOSH), h = spriteH(SPR_TN_SLOSH), top = MH - 1 - h;
+  const Sprite& sp = SPRITES[SPR_TN_SLOSH];
+  // his outline: the first and last rows, and each other row's run of dots at its left and at its right
+  bool ring[12][16]; memset(ring, 0, sizeof ring);
+  int ringDots = 0;
+  for (int r = 0; r < h; r++) {
+    int l = 0, rr = w - 1;
+    while (l < w && sp.px[r * w + l] != 1) l++;
+    while (rr >= 0 && sp.px[r * w + rr] != 1) rr--;
+    if (r == 0 || r == h - 1) { for (int c = l; c <= rr; c++) ring[r][c] = sp.px[r * w + c] == 1; continue; }
+    for (int c = l; c < w && sp.px[r * w + c] == 1; c++) ring[r][c] = true;
+    for (int c = rr; c >= 0 && sp.px[r * w + c] == 1; c--) ring[r][c] = true;
+  }
+  for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) ringDots += ring[r][c];
+  bool body[12][16]; memset(body, 0, sizeof body);   // his outline and what's inside it (the corners of his box aren't him)
+  for (int r = 0; r < h; r++) { int l = 0, rr = w - 1; while (l < w && !ring[r][l]) l++; while (rr >= 0 && !ring[r][rr]) rr--; for (int c = l; c <= rr; c++) body[r][c] = true; }
+  // him alone, as home draws him now (no blink)
+  uint8_t pic[MW * MH];
+  auto draw = [&]() { g.blinkT_ = 1; g.m_.clear(); g.drawScene(true); memcpy(pic, g.dots(), sizeof pic); };
+  // where his face is: the middle column of his eyes and mouth (7 in his picture), drawn with the liquid level so
+  // there are no waves among them
+  auto face = [&]() {
+    const float q = g.sloshQ_; g.sloshQ_ = 0;
+    g.m_.clear(); g.drawSlosh(12, top, 0); g.sloshQ_ = q;
+    int sum = 0, n = 0;
+    for (int r = 2; r < 6; r++) for (int c = 2; c < w - 2; c++) if (g.dots()[(top + r) * MW + 12 + c] == SH_INK) { sum += c; n++; }
+    return n ? (float)sum / n : -1.0f;
+  };
+  {   // sitting still he is his picture, dot for dot
+    for (int flip = 0; flip < 2; flip++) {
+      g.blobX_ = g.blobTx_ = 12; g.faceLeft_ = flip; g.stillSlosh(); g.setFill(0); g.stepT_ = 99; step(g, p); draw();
+      uint8_t want[MW * MH]; g.m_.clear(); g.m_.sprite(12, top, SPR_TN_SLOSH); memcpy(want, g.dots(), sizeof want);
+      check(!memcmp(pic, want, sizeof pic), flip ? "sitting still, told to face left: the same picture (he has no sides, he's never mirrored)" : "sitting still, nothing eaten: his sprite, dot for dot");
+    }
+    g.faceLeft_ = false;
+  }
+  {   // no wave marks: the three dashes that used to be drawn on his liquid are gone, from his sprites and from every picture of him
+    bool clean = true;
+    for (const int id : {SPR_TN_SLOSH, SPR_TN_SLOSH_EAT}) {
+      const Sprite& q = SPRITES[id];
+      for (int r = 1; r < q.h - 1; r++) for (int c = 0; c < q.w; c++) if (q.px[r * q.w + c] == 1 && !ring[r][c]) clean = false;   // (a black dot inside him that isn't his face)
+    }
+    check(clean && w == 15 && h == 12, "no wave marks: nothing black inside his sprites but his eyes and mouth");
+    uint8_t px[slosh::PX];
+    int bad = 0, n = 0;
+    for (int a = 0; a < 48; a++) for (int k = -7; k <= 7; k++) for (int lump = 0; lump <= slosh::LUMP_MAX; lump++) for (int open = 0; open < 2; open++) {
+      slosh::Look L; L.turn = a * 6.2831853f / 48.0f; L.q = k * 0.2f; L.lump = lump; L.open = open;
+      const bool ok = slosh::picture(px, L);
+      int black = 0, eyes = 0, mouth = 0, gone = 0;
+      for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) { const uint8_t v = px[r * w + c]; black += v == 1; eyes += v == 2; mouth += v == 3; if (ring[r][c] && v != 1) gone++; }
+      n++;
+      // (rolled far over, the lower dot of his open mouth can land on the same dot as the upper: one or two)
+      if (!ok || black != ringDots || eyes != 2 || mouth < 1 || mouth > 1 + open || gone) { bad++; if (bad < 4) printf("    turn %d/48 liquid %.1f lump %d: %d black dots (his outline is %d), %d eyes, %d mouth, %d of his outline gone\n", a, k * 0.2f, lump, black, ringDots, eyes, mouth, gone); }
+    }
+    char b[128]; snprintf(b, sizeof b, "any roll, any slosh, any lump, mouth shut or open (%d pictures): no wave marks, his outline and face whole", n); check(!bad, b);
+  }
+  {   // the lump: a dome floating half out of his liquid, a dot of blank round the part that's in it; a size for each meal
+    uint8_t px[slosh::PX];
+    auto pic1 = [&](int lump) { slosh::Look L; L.lump = lump; slosh::picture(px, L); };
+    auto at = [&](int r, int c) { return px[r * w + c]; };
+    pic1(slosh::lumpOf(1));
+    check(at(6, 7) == 4 && at(6, 6) == 0 && at(6, 8) == 0 && at(7, 6) == 4 && at(7, 7) == 4 && at(7, 8) == 4 && at(7, 5) == 0 && at(7, 9) == 0 && at(8, 6) == 0 && at(8, 7) == 0 && at(8, 8) == 0 && at(8, 5) == 4 && at(8, 9) == 4,
+          "one meal: a lump the shape of a poop (a dot over three), blank at its sides and under it");
+    int size[4];
+    for (int f = 0; f <= 3; f++) {   // how much of him is the lump: the grey over his liquid's top row, and blank cut out of the liquid round it
+      pic1(slosh::lumpOf(f));
+      size[f] = 0;
+      for (int c = 1; c < w - 1; c++) size[f] += at(6, c) == 4;
+    }
+    check(size[0] == 0 && size[1] == 1 && size[2] == 3 && size[3] == 5 && slosh::lumpOf(9) == slosh::LUMP_MAX && slosh::lumpOf(1) == slosh::LUMP_POO, "each meal makes it a size bigger (1, 3, then 5 dots showing over the liquid); three is as much as he holds");
+    {   // home shows what he has eaten; the save keeps it
+      calm(); g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.setFill(2); g.stepT_ = 99; step(g, p); draw();
+      pic1(slosh::lumpOf(2));
+      bool same = true;
+      for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) { const uint8_t v = px[r * w + c], dot = pic[(top + r) * MW + 12 + c]; if ((v == 0 ? 0 : v == 4 ? SH_MID : SH_INK) != dot) same = false; }
+      g.saveNow();
+      SimPlat p2; p2.store = p.store; p2.ms = p.ms; Game g2(&p2); g2.begin();
+      check(same && g2.sv.hasBlob && g2.fill() == 2, "at home he is drawn with what he has eaten in him, and a restart keeps it");
+      g.setFill(0);
+    }
+  }
+  {   // half a minute at home
+    calm(); g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.stepT_ = 0.5f;
+    const int dump = getenv("SLOSH_DUMP") ? atoi(getenv("SLOSH_DUMP")) : 0;
+    float minX = 99, maxX = -99, prevX = g.blobX(), maxStep = 0, maxTiltL = 0, maxTiltR = 0;
+    bool hop = false, offFloor = false, still = false, sloshedAtRest = false;
+    int eyeL = 0, eyeR = 0, goes = 0; bool wasRolling = false, noFace = false, faceOff = false;
+    for (int f = 0; f < 30 * 30; f++) {
+      calm(); step(g, p); draw();
+      const float x = g.blobX();
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (fabsf(x - prevX) > maxStep) maxStep = fabsf(x - prevX);
+      prevX = x;
+      if (x < 0 || x > MW - w) offFloor = true;
+      // no hop: his top row and his bottom row are always on the same two rows, and nothing of him is above
+      int topRow = -1, botRow = -1;
+      for (int y = 0; y < MH; y++) for (int c = 0; c < MW; c++) if (pic[y * MW + c]) { if (topRow < 0) topRow = y; botRow = y; }
+      if (topRow != top || botRow != top + h - 1) hop = true;
+      const float fc = face();
+      if (fc < 0) noFace = true;
+      if (g.roll_ < -4 && fc < 6.3f) eyeL++;      // (rolled right over: his face is a dot or more that way)
+      if (g.roll_ > 4 && fc > 7.7f) eyeR++;
+      if ((g.roll_ < -4 && fc >= 6.3f) || (g.roll_ > 4 && fc <= 7.7f) || (g.roll_ == 0 && fc != 7.0f)) faceOff = true;
+      const bool rolling = g.rollT_ >= 0;
+      if (rolling && !wasRolling) goes++;
+      wasRolling = rolling;
+      if (!rolling && g.roll_ == 0) { still = true; if (fabsf(g.sloshQ_) > 0.15f) sloshedAtRest = true; }
+      if (g.sloshQ_ > maxTiltR) maxTiltR = g.sloshQ_;
+      if (-g.sloshQ_ > maxTiltL) maxTiltL = -g.sloshQ_;
+      if (dump && f % dump == 0) {
+        printf("  t %.2f  x %.2f  rolled %+.2f  liquid %+.2f\n", f / 30.0f, x, g.roll_, g.sloshQ_);
+        const int x0 = (int)x;
+        for (int r = 0; r < h; r++) { printf("    "); for (int c = -6; c < w + 6; c++) { const int xx = x0 + c; putchar(xx < 0 || xx >= MW ? '|' : " .o#"[pic[(top + r) * MW + xx] & 3]); } printf("\n"); }
+      }
+    }
+    char b[160];
+    check(!hop, "he never hops: his top and bottom rows stay where they are");
+    snprintf(b, sizeof b, "he rolls to both sides (x from %.1f to %.1f, started at 12)", minX, maxX); check(minX <= 9 && maxX >= 15, b);
+    snprintf(b, sizeof b, "smoothly: never more than a dot in a frame (most: %.2f)", maxStep); check(maxStep <= 1.0f, b);
+    check(!offFloor, "and stays on the floor");
+    snprintf(b, sizeof b, "his face turns with the roll: to his left for %d frames, to his right for %d, upright when he is", eyeL, eyeR); check(eyeL > 10 && eyeR > 10 && !faceOff && !noFace, b);
+    snprintf(b, sizeof b, "the liquid sloshes to both sides (%.2f left, %.2f right)", maxTiltL, maxTiltR); check(maxTiltL > 0.5f && maxTiltR > 0.5f, b);
+    snprintf(b, sizeof b, "he sits still between goes (%d goes in half a minute), the liquid still sloshing after he's stopped", goes); check(still && sloshedAtRest && goes >= 2 && goes <= 6, b);
+  }
+  {   // given a few minutes he gets about the floor (a go now and then ends somewhere else)
+    calm(); g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.stepT_ = 0.5f;
+    float minX = 99, maxX = -99, minRest = 99, maxRest = -99; bool off = false;
+    for (int f = 0; f < 30 * 240; f++) {
+      calm(); step(g, p);
+      const float x = g.blobX();
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (x < 0 || x > MW - w) off = true;
+      if (g.rollT_ < 0) { if (x < minRest) minRest = x; if (x > maxRest) maxRest = x; }
+    }
+    char b[160]; snprintf(b, sizeof b, "in four minutes he gets about the floor (x from %.1f to %.1f; sat still from %.0f to %.0f)", minX, maxX, minRest, maxRest);
+    check(!off && maxRest - minRest >= 6 && minX >= 0 && maxX <= MW - w, b);
+  }
+  {   // the box out and a gift on the floor: he keeps to what's left of it
+    calm(); d.droppings = 2; g.blobX_ = g.blobTx_ = 6; g.stillSlosh(); g.stepT_ = 0.2f;
+    float minX = 99, maxX = -99;
+    for (int f = 0; f < 30 * 30; f++) { calm(); d.droppings = 2; step(g, p); const float x = g.blobX(); if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    char b[160]; snprintf(b, sizeof b, "the box out: he rolls on his side of it (x from %.1f to %.1f, the box at %d)", minX, maxX, BOX_X);
+    check(minX >= 0 && maxX + w <= BOX_X - 1 && maxX - minX >= 6, b);
+    minX = 99; maxX = -99;
+    for (int f = 0; f < 30 * 30; f++) { calm(); d.droppings = 2; d.giftOnFloor = GIFT_GEM; step(g, p); const float x = g.blobX(); if (f > 60) { if (x < minX) minX = x; if (x > maxX) maxX = x; } }
+    snprintf(b, sizeof b, "the box and a gift: between the two (x from %.1f to %.1f)", minX, maxX);
+    check(minX >= 10 && maxX + w <= BOX_X - 1, b);
+    d.droppings = 0; d.giftOnFloor = GIFT_NONE;
+  }
+  {   // asleep mid-roll: he doesn't move, rights himself, and is his sleeping picture
+    calm(); g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.stepT_ = 0;
+    int f = 0; while (f++ < 30 * 6 && fabsf(g.roll_) < 3) { calm(); step(g, p); }
+    const bool rolled = fabsf(g.roll_) >= 3;
+    g.pet.sleeping = true; step(g, p);
+    const float x = g.blobX();
+    for (int i = 0; i < 30 * 6; i++) { g.idleSec = 0; g.pet.sleeping = true; step(g, p); }
+    g.m_.clear(); g.drawSlosh((int)x, top, 3); memcpy(pic, g.dots(), sizeof pic);
+    uint8_t want[MW * MH]; g.m_.clear(); g.m_.sprite((int)x, top, SPR_TN_SLOSH, false, 1); memcpy(want, g.dots(), sizeof want);
+    check(rolled && g.blobX() == x && g.roll_ == 0 && g.sloshQ_ == 0 && !memcmp(pic, want, sizeof pic), "falling asleep mid-roll: he stays put, upright, the liquid level (his sleeping picture)");
+    g.pet.sleeping = false;
+  }
+  {   // sick: he doesn't roll
+    calm(); g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.stepT_ = 0; g.pet.getSick(SICK_BUG);
+    float minX = 99, maxX = -99;
+    for (int f = 0; f < 30 * 10; f++) { g.idleSec = 0; g.scr = S_MAIN; step(g, p); const float x = g.blobX(); if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    check(minX == 12 && maxX == 12 && g.rollT_ < 0, "sick: too poorly to roll");
+    memset(d.sick, 0, 3);
+  }
+  {   // YEET: he rolls and is never scaled; a bounce squashes him by one row; the liquid sloshes on after he has stopped
+    calm(); g.an_ = AN_NONE; g.stillSlosh(); g.setFill(0);
+    {   // his picture however far he has rolled, wherever the liquid is: nothing of him is ever lost
+      int bad = 0, n = 0;
+      uint8_t px[slosh::PX];
+      auto picture = [&](float turn, float q, int lump) { slosh::Look L; L.turn = turn; L.q = q; L.lump = lump; return slosh::picture(px, L); };
+      for (int a = 0; a < 96; a++) for (int k = -7; k <= 7; k++) {
+        const bool ok = picture(a * 6.2831853f / 96.0f, k * 0.2f, 0);
+        int eyes = 0, mouth = 0, gone = 0;
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) { const uint8_t v = px[r * w + c]; eyes += v == 2; mouth += v == 3; if (ring[r][c] && v != 1) gone++; }
+        n++;
+        if (!ok || eyes != 2 || mouth != 1 || gone) { bad++; if (bad < 4) printf("    turn %d/96 liquid %.1f: %d eyes, %d mouth, %d of his outline gone\n", a, k * 0.2f, eyes, mouth, gone); }
+      }
+      char b[96]; snprintf(b, sizeof b, "YEET: any roll, any slosh (%d pictures): his outline whole, two eyes and a mouth", n); check(!bad, b);
+      picture(3.14159265f, 0, 0);   // upside down: his eyes below his mouth, the other way round
+      check(px[8 * w + 4] == 2 && px[8 * w + 10] == 2 && px[7 * w + 7] == 3 && px[3 * w + 4] != 2 && px[3 * w + 10] != 2, "YEET: rolled half over, his face is upside down (and nowhere else)");
+      picture(0, 0, 0);
+      check(!memcmp(px, sp.px, (size_t)w * h), "YEET: upright with the liquid level, his picture dot for dot");
+    }
+    {   // solid: a sky all cloud doesn't show through him
+      g.m_.h = GAME_MH; g.yt_.spin = 0; g.sloshQ_ = g.sloshV_ = 0;
+      uint8_t clear[MW * GAME_MH];
+      g.m_.clear(); g.drawYeetSlosh(20, 14, false); memcpy(clear, g.dots(), sizeof clear);
+      g.m_.rect(0, 0, MW, GAME_MH, SH_MID); g.drawYeetSlosh(20, 14, false);
+      const int x0 = (int)lroundf(20 - w / 2.0f), y0 = (int)lroundf(14 - h / 2.0f);
+      int through = 0, inside = 0;
+      for (int r = 1; r < h - 1; r++) {
+        int l = 0, rr = w - 1;
+        while (!ring[r][l]) l++;
+        while (!ring[r][rr]) rr--;
+        for (int c = l; c <= rr; c++) { inside++; if (g.dots()[(y0 + r) * MW + x0 + c] != clear[(y0 + r) * MW + x0 + c]) through++; }
+      }
+      check(inside > 60 && !through, "YEET: solid (a sky all cloud doesn't show through him)");
+      g.m_.h = MH;
+    }
+    // flights over empty ground
+    int frames = 0, broken = 0, squashed = 0, tall = 0, pinned = 0, fast = 0, upright = 0, landed = 0, sloshed = 0, level = 0, wobbled = 0;
+    float turned = 0;
+    for (int i = 0; i < 6; i++) {
+      g.pet.rng = 4242u + i * 97u;
+      g.scr = S_MAIN; g.startYeet(); g.yt_.phase = 1; run(g, p, 0.1f);
+      for (int k = 0; k < Game::YEET_OBS; k++) g.yt_.ob[k].on = false;
+      g.yt_.nextOb = 1e9f;
+      const float a = (15 + i * 11) * 3.14159f / 180.0f;
+      g.yeetLaunch(-cosf(a) * Game::YEET_PULL, sinf(a) * Game::YEET_PULL); g.yt_.gyScr = -1;
+      float spin0 = g.yt_.spin, qPeak = 0, qLast = 0; int flips = 0; bool stopped = false, sawLand = false;
+      for (int t = 0; t < 30 * 40 && g.yt_.phase < 4; t++) {
+        const float sq0 = g.yt_.squash;
+        g.idleSec = 0; g.gameIdle_ = 0; step(g, p);   // (six flights untouched: a game left that long alone goes back home)
+        const auto& Y = g.yt_;
+        if (Y.phase >= 4) break;
+        frames++;
+        // where he is on the screen: as screenYeet works it out (he is never scaled, so this is all there is to it)
+        const bool sq = Y.phase == 2 && Y.squash > 0;
+        const int rows = sq ? h - 1 : h, x0 = (int)lroundf(Y.x - Y.camX - w / 2.0f), y0 = Y.drawBot - rows + 1;
+        if (sq) squashed++;
+        if (sq && sq0 <= 0) tall += rows == h - 1;
+        int gone = 0;
+        for (int r = 0; r < rows; r++) {
+          const int pr = sq && r > h / 2 + 1 ? r + 1 : r;   // (squashed: the row under the two drawn as one is the next of his picture)
+          for (int c = 0; c < w; c++) {
+            if (!ring[pr][c]) continue;
+            const int x = x0 + c, y = y0 + r;
+            if (x < 0 || x >= MW || y < 8 || y >= GAME_MH) continue;   // (off the screen, or up under the words)
+            if (g.dots()[y * MW + x] != SH_INK) gone++;
+          }
+        }
+        if (gone) { broken++; if (broken < 4) printf("    flight %d frame %d (phase %d, squash %.2f): %d of his outline's dots missing\n", i, t, Y.phase, Y.squash, gone); }
+        if (Y.phase == 2 && !Y.onGround && Y.vx > 25) { fast++; if (g.sloshQ_ < -1.0f) pinned++; }
+        if (Y.phase == 2 && !Y.onGround) turned = fmaxf(turned, Y.spin - spin0);
+        if (Y.phase == 2 && Y.onGround && Y.vx == 0) stopped = true;
+        if (stopped) {
+          if (fabsf(g.sloshQ_) > qPeak) qPeak = fabsf(g.sloshQ_);
+          if (g.sloshQ_ * qLast < 0) flips++;
+          if (g.sloshQ_ != 0) qLast = g.sloshQ_;
+        }
+        if (Y.phase == 3 && !sawLand) { sawLand = true; landed++; if (Y.spin == roundf(Y.spin / 4.0f) * 4.0f) upright++; }
+      }
+      if (qPeak >= 0.5f && flips >= 2) sloshed++;
+      if (flips >= 1) wobbled++;
+      if (g.yt_.phase == 4 && g.sloshQ_ == 0 && g.sloshV_ == 0) level++;
+    }
+    char b[112];
+    snprintf(b, sizeof b, "YEET: 6 flights (%d frames): every dot of his outline is there in every frame", frames); check(frames > 600 && !broken, b);
+    snprintf(b, sizeof b, "YEET: a bounce squashes him by one row, his outline still whole (%d frames squashed)", squashed); check(squashed >= 6 && tall >= 2, b);
+    snprintf(b, sizeof b, "YEET: he rolls through the air (%.1f turns in one flight)", turned / 4.0f); check(turned >= 8, b);
+    snprintf(b, sizeof b, "YEET: flying fast, the liquid is pressed to his back (%d of %d frames)", pinned, fast); check(fast > 60 && pinned * 10 >= fast * 9, b);
+    check(landed == 6 && upright == 6, "YEET: stopped, he has rolled round till his face is upright");
+    snprintf(b, sizeof b, "YEET: after he stops the liquid sloshes back and forth (%d of 6 flights)", sloshed); check(sloshed == 6 && wobbled == 6, b);
+    check(level == 6, "YEET: the liquid is level again for home");
+    g.scr = S_MAIN; g.an_ = AN_NONE; g.stillSlosh();
+  }
+  // ---- his scenes: each starts as the picture home was showing and ends as the one home goes on with; he rolls, and
+  // is never put somewhere or lifted off the floor (but for the hop up onto the box and down)
+  auto keep = [&]() { d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = 40; d.fun = 90; d.health = 100; d.chonk = 30; d.sadness = 0; d.resent = 0; d.exploreTimer = 1e9f;
+                      g.pet.sleeping = false; g.pet.grump = 0; d.pad1[1] &= ~1; d.digestTimer = 1e6f; g.idleSec = 0; g.blinkT_ = 99; };
+  // where he is in a frame: his top row is seven black dots with nothing black at either end, and the row under it
+  // has a dot at each end, one further out. x: his left column, y: his top row
+  auto find = [&](const uint8_t* dots, int& x, int& y) {
+    for (int r = 0; r + 1 < MH; r++) for (int c = 1; c + 8 <= MW; c++) {
+      bool run = dots[r * MW + c - 1] != SH_INK && (c + 7 >= MW || dots[r * MW + c + 7] != SH_INK);
+      for (int i = 0; i < 7 && run; i++) run = dots[r * MW + c + i] == SH_INK;
+      if (run && dots[(r + 1) * MW + c - 1] == SH_INK && dots[(r + 1) * MW + c + 7] == SH_INK) { x = c - 4; y = r; return true; }
+    }
+    return false;
+  };
+  // the dots of him that differ between two frames (him at (xa, ya) in one, (xb, yb) in the other). face: his eyes and
+  // mouth too (else only his outline, his liquid and his lump: a scene may shut his eyes at once, which is no jump)
+  auto differ = [&](const uint8_t* a, int xa, int ya, const uint8_t* b, int xb, int yb, bool face) {
+    int n = 0;
+    for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+      const int ia = (ya + r) * MW + xa + c, ib = (yb + r) * MW + xb + c;
+      const uint8_t va = xa + c >= 0 && xa + c < MW && ya + r >= 0 && ya + r < MH ? a[ia] : 0, vb = xb + c >= 0 && xb + c < MW && yb + r >= 0 && yb + r < MH ? b[ib] : 0;
+      if (va == vb || !body[r][c]) continue;   // (the corners of his box aren't him: the box's wall can be there)
+      if (!face && !ring[r][c] && (va == SH_INK || vb == SH_INK)) continue;
+      n++;
+    }
+    return n;
+  };
+  struct Seen { int frames, lost, maxDx, maxDy, minY, maxY, in, out, endX; bool home; };
+  // start a scene (start()) and play it, watching him all the way through
+  auto watch = [&](bool face, auto&& start) {
+    Seen S = {0, 0, 0, 0, 99, -99, -1, -1, -1, false};
+    uint8_t before[MW * MH], last[MW * MH];
+    g.blinkT_ = 99; g.m_.clear(); g.drawScene(true); memcpy(before, g.dots(), sizeof before);   // home, as it is this moment
+    int hx = 0, hy = 0, px = 0, py = 0;
+    if (!find(before, hx, hy)) S.lost++;
+    px = hx; py = hy;
+    start();
+    keep(); step(g, p);
+    while (S.frames < 30 * 30) {
+      const bool playing = g.scr == S_ANIM;
+      int x = 0, y = 0;
+      if (!find(g.dots(), x, y)) { S.lost++; x = px; y = py; }
+      if (S.frames == 0) S.in = differ(before, hx, hy, g.dots(), x, y, face);
+      if (abs(x - px) > S.maxDx) S.maxDx = abs(x - px);
+      if (abs(y - py) > S.maxDy) S.maxDy = abs(y - py);
+      if (y < S.minY) S.minY = y;
+      if (y > S.maxY) S.maxY = y;
+      px = x; py = y; S.frames++;
+      memcpy(last, g.dots(), sizeof last);
+      if (!playing) break;   // (that was the scene's last frame: it is drawn as the scene ends)
+      keep(); step(g, p);
+    }
+    S.home = g.scr == S_MAIN;
+    keep(); g.stepT_ = 99; step(g, p);   // home's first frame after it
+    int x = 0, y = 0;
+    if (!find(g.dots(), x, y)) S.lost++;
+    S.out = differ(last, px, py, g.dots(), x, y, face);
+    if (abs(x - px) > S.maxDx) S.maxDx = abs(x - px);
+    if (abs(y - py) > S.maxDy) S.maxDy = abs(y - py);
+    S.endX = x;
+    return S;
+  };
+  auto sit = [&](int x, int meals) { calm(); d.droppings = 0; d.floorMess = 0; d.giftOnFloor = GIFT_NONE; g.blobX_ = g.blobTx_ = (float)x; g.stillSlosh(); g.setFill(meals); g.stepT_ = 99; keep(); step(g, p); };
+  // part-way through a roll at home: rolled well over, his liquid well off to one side. homeStep: the most of his dots
+  // that changed from one frame of it to the next (his liquid moving a column takes its bubbles and his lump with it:
+  // that is how much he changes in a frame at home, and a scene that starts mid-roll may change him no more)
+  int homeStep = 0;
+  auto rolling = [&](int meals) {
+    calm(); d.droppings = 0; d.floorMess = 0; g.blobX_ = g.blobTx_ = 12; g.stillSlosh(); g.setFill(meals); g.stepT_ = 0;
+    uint8_t was[MW * MH]; int wx = 0, wy = 0; bool have = false;
+    for (int i = 0; i < 30 * 10 && !(fabsf(g.roll_) > 3.0f && fabsf(g.sloshQ_) > 0.4f); i++) {
+      calm(); keep(); step(g, p);
+      int x = 0, y = 0;
+      if (!find(g.dots(), x, y)) continue;
+      if (have) { const int n = differ(was, wx, wy, g.dots(), x, y, true); if (n > homeStep) homeStep = n; }
+      memcpy(was, g.dots(), sizeof was); wx = x; wy = y; have = true;
+    }
+    return fabsf(g.roll_) > 3.0f && fabsf(g.sloshQ_) > 0.4f;
+  };
+  {   // his meal and his snack
+    int runs = 0, badIn = 0, badOut = 0, jumps = 0, offFloor = 0, lost = 0, badFill = 0, notHome = 0, far = 0;
+    static const int XS[] = {0, 6, 13, 14, 19, 25};
+    for (int which = 0; which < 2; which++) for (const int x0 : XS) for (int meals = 0; meals <= 3; meals++) {
+      if (which && (x0 == 6 || x0 == 19)) continue;
+      sit(x0, meals);
+      const Seen S = watch(true, [&]() { g.debugAct(which); });
+      runs++;
+      if (S.in) { badIn++; if (badIn < 4) printf("    %s from x %d, %d in him: %d of his dots changed as it began\n", which ? "snack" : "meal", x0, meals, S.in); }
+      if (S.out) { badOut++; if (badOut < 4) printf("    %s from x %d, %d in him: %d of his dots changed as it ended\n", which ? "snack" : "meal", x0, meals, S.out); }
+      if (S.maxDx > 1) { jumps++; if (jumps < 4) printf("    %s from x %d: he moved %d dots in one frame\n", which ? "snack" : "meal", x0, S.maxDx); }
+      if (S.minY != top || S.maxY != top) offFloor++;
+      if (S.lost) lost++;
+      if (!S.home) notHome++;
+      if (g.fill() != (meals < 3 ? meals + 1 : 3)) badFill++;
+      if (abs(S.endX - x0) > 14) far++;
+    }
+    char b[160];
+    snprintf(b, sizeof b, "his meal (%d of them, from every part of the floor, with 0 to 3 meals in him): it begins as home left him", runs); check(runs == 40 && !badIn && !lost && !notHome, b);
+    check(!badOut, "...and ends as home goes on with him: not a dot of him changes");
+    check(!jumps && !far, "...he rolls to the food and back: never more than a dot in a frame, never put somewhere");
+    check(!offFloor, "...and never leaves the floor (no hop): his top row is home's the whole way through");
+    check(!badFill, "...each meal goes into his lump: a size bigger, up to three");
+    // (started while he's rolling, his face turned and his liquid off to one side: it carries on from that)
+    int ok = 0;
+    for (int i = 0; i < 4; i++) { if (!rolling(i % 3)) continue; const Seen S = watch(true, [&]() { g.debugAct(0); }); if (S.in <= homeStep && !S.out && S.maxDx <= 1 && S.minY == top && S.maxY == top && !S.lost) ok++; else printf("    mid-roll meal %d: %d of his dots changed as it began (at home: up to %d in a frame), %d as it ended, moved %d in a frame, rows %d-%d, lost %d\n", i, S.in, homeStep, S.out, S.maxDx, S.minY, S.maxY, S.lost); }
+    check(ok == 4, "a meal that comes while he's mid-roll: the same (it carries on from how far over he was and where his liquid was)");
+  }
+  {   // his liquid doesn't rise as he eats: its top is where it was, on the same row, at the end of a meal
+    sit(11, 0);
+    int rowsBefore = 0, rowsAfter = 0;
+    g.m_.clear(); g.drawScene(true);
+    for (int r = 0; r < h; r++) { int n = 0; for (int c = 0; c < w; c++) n += g.dots()[(top + r) * MW + 11 + c] == SH_MID; if (n >= 6) rowsBefore++; }
+    const Seen S = watch(true, [&]() { g.debugAct(0); });
+    g.m_.clear(); g.drawScene(true);
+    for (int r = 0; r < h; r++) { int n = 0; for (int c = 0; c < w; c++) n += g.dots()[(top + r) * MW + S.endX + c] == SH_MID; if (n >= 6) rowsAfter++; }
+    char b[120]; snprintf(b, sizeof b, "his liquid doesn't rise with a meal: %d rows of it before, %d after (the food is the lump, not more liquid)", rowsBefore, rowsAfter); check(rowsBefore == 4 && rowsAfter == 4, b);
+  }
+  {   // his trip to the box
+    int runs = 0, badIn = 0, badOut = 0, jumps = 0, lost = 0, notHome = 0, kept = 0, wrongEnd = 0, hops = 0, wrongBox = 0;
+    static const int XS[] = {0, 6, 13, 20, 25};
+    for (const int x0 : XS) for (int meals = 0; meals <= 3; meals++) for (int n = 1; n <= 3; n++) {
+      sit(x0, meals);
+      const Seen S = watch(true, [&]() { d.droppings = (uint8_t)n; g.pottyPending_ = 1; g.pottyN_ = n; g.pottyAge_ = 0; });
+      runs++;
+      if (S.in) { badIn++; if (badIn < 4) printf("    the box from x %d, %d in him, %d poops: %d of his dots changed as it began\n", x0, meals, n, S.in); }
+      if (S.out) { badOut++; if (badOut < 4) printf("    the box from x %d, %d in him, %d poops: %d of his dots changed as it ended\n", x0, meals, n, S.out); }
+      if (S.maxDx > 1 || S.maxDy > 2) { jumps++; if (jumps < 4) printf("    the box from x %d: he moved %d across, %d up or down in one frame\n", x0, S.maxDx, S.maxDy); }
+      if (S.maxY != top || S.minY < top - 8) hops++;   // (the floor is as low as he goes; up on the rim, and the arc onto it, is the highest)
+      if (S.lost) lost++;
+      if (!S.home) notHome++;
+      if (g.fill() != 0) kept++;
+      if (S.endX != (x0 < 13 ? x0 : 13)) wrongEnd++;
+      if (d.droppings != n) wrongBox++;
+    }
+    char b[160];
+    snprintf(b, sizeof b, "his trip to the box (%d of them: from every part of the floor, 0 to 3 meals in him, 1 to 3 poops): it begins as home left him", runs); check(runs == 60 && !badIn && !lost && !notHome, b);
+    check(!badOut && !wrongEnd, "...and ends as home goes on with him, where he was (or beside the box, if that's where the box now is)");
+    check(!jumps && !hops, "...he rolls over and back, and goes up onto the rim and down in an arc: never put somewhere");
+    check(!kept && !wrongBox, "...and his lump has gone into the box");
+    int ok = 0;
+    for (int i = 0; i < 4; i++) { if (!rolling(i % 4)) continue; const Seen S = watch(true, [&]() { d.droppings = 1; g.pottyPending_ = 1; g.pottyN_ = 1; g.pottyAge_ = 0; }); if (S.in <= homeStep && !S.out && S.maxDx <= 1 && S.maxDy <= 2 && !S.lost) ok++; else printf("    mid-roll trip %d: %d of his dots changed as it began (at home: up to %d in a frame), %d as it ended, moved %d across and %d up or down in a frame, lost %d\n", i, S.in, homeStep, S.out, S.maxDx, S.maxDy, S.lost); }
+    check(ok == 4, "a trip that starts while he's mid-roll: the same");
+  }
+  {   // the lump is what turns into the poop: it draws in, darkens where it floats, and that sinks down through him and out
+    bool ok = true;
+    for (int meals = 0; meals <= 3 && ok; meals++) {
+      sit(6, meals);
+      d.droppings = 1; g.pottyPending_ = 1; g.pottyN_ = 1; g.pottyAge_ = 0;
+      keep(); step(g, p);
+      int sizeAtStart = -1, darkAt = -1, lowest = -1; bool greyBeforeDark = false, out = false;
+      for (int f = 0; f < 30 * 20 && g.scr == S_ANIM; f++) {
+        int x = 0, y = 0;
+        if (find(g.dots(), x, y)) {
+          auto dot = [&](int r, int c) { return g.dots()[(y + r) * MW + x + c]; };
+          if (sizeAtStart < 0) { sizeAtStart = 0; for (int c = 1; c < w - 1; c++) sizeAtStart += dot(6, c) == SH_MID; }
+          // black in him under his face: the poop (rows 6 to 10; his face is rows 2 to 5 at most while he sits upright on the rim)
+          int lowRow = -1, black = 0;
+          for (int r = 6; r < h - 1; r++) for (int c = 1; c < w - 1; c++) if (body[r][c] && !ring[r][c] && dot(r, c) == SH_INK) { black++; lowRow = r; }
+          if (black && darkAt < 0) { darkAt = f; greyBeforeDark = lowRow == 7; }   // (it darkens where the lump floats: its lower half is row 7)
+          if (lowRow > lowest) lowest = lowRow;
+          if (darkAt >= 0 && !black && lowest >= 10) out = true;
+        }
+        keep(); step(g, p);
+      }
+      const int want = meals == 0 ? 0 : meals == 1 ? 1 : meals == 2 ? 3 : 5;
+      if (sizeAtStart != want || darkAt < 20 || !greyBeforeDark || lowest < 10 || !out || g.fill() != 0) { ok = false; printf("    %d meals: lump %d dots at the start (want %d), dark from frame %d (row 7: %d), sank to row %d, out %d, %d meals left in him\n", meals, sizeAtStart, want, darkAt, (int)greyBeforeDark, lowest, (int)out, g.fill()); }
+    }
+    check(ok, "at the box the lump turns into the poop: it darkens where it floats, sinks through him and out, and none is left (nothing eaten: one gathers first)");
+  }
+  {   // the scenes that draw him where he sits (a pet, a no, a gift, the lock, a protest on the floor): started mid-roll, they carry on from it
+    struct Sc { const char* nm; int kind; };
+    static const Sc SC[] = {{"a pet", 0}, {"a no", 1}, {"a gift", 2}, {"the lock", 3}, {"the floor", 4}};
+    int ok = 0;
+    for (const Sc& sc : SC) {
+      const bool r = rolling(2);
+      const float xWas = g.blobX();
+      const Seen S = watch(false, [&]() {
+        switch (sc.kind) {
+          case 0: g.startAnim(AN_PET, PET_SECS); break;
+          case 1: g.startAnim(AN_REFUSE, 1.6f); break;
+          case 2: g.startAnim(AN_GIFT, GIFT_SECS, GIFT_GEM); break;
+          case 3: g.startAnim(AN_LOCK, 1.6f, 1); break;
+          default: d.floorMess = 1; g.pottyPending_ = 2; g.pottyAge_ = 0; break;
+        }
+      });
+      // (his liquid is still settling as the scene begins and ends: a few of its dots may move in a frame, as they do at home)
+      const bool good = r && S.in <= homeStep && S.out <= homeStep && S.maxDx <= 1 && S.minY == top && S.maxY == top && !S.lost && S.home && fabsf(g.blobX() - xWas) <= 1.0f;
+      if (good) ok++; else printf("    %s: rolling %d, %d dots changed going in, %d coming out, moved %d in a frame, rows %d to %d, lost %d, from x %.1f to %.1f\n", sc.nm, (int)r, S.in, S.out, S.maxDx, S.minY, S.maxY, S.lost, xWas, g.blobX());
+      d.floorMess = 0; d.pad0[1] = 0;   // (unlocked again)
+    }
+    check(ok == 5, "a pet, a no, a gift, the lock, a protest on the floor: he stays where he sits, on the floor, and settles as he does at home");
+    // his medicine: where he sits if the needle has room to be seen coming, else he slides over as it comes
+    int okM = 0;
+    for (const int x0 : {3, 12, 22}) {
+      sit(x0, 1); g.pet.getSick(SICK_BUG); keep(); d.health = 60; g.stepT_ = 99; step(g, p);
+      const Seen S = watch(false, [&]() { g.debugAct(3); });
+      const int want = x0 <= MW - w - spriteW(SPR_SYRINGE) ? x0 : MW - w - spriteW(SPR_SYRINGE);
+      if (S.maxDx <= 2 && S.minY == top && S.maxY == top && !S.lost && S.home && S.endX == want) okM++; else printf("    medicine from x %d: moved %d in a frame, rows %d to %d, lost %d, ended at %d (want %d)\n", x0, S.maxDx, S.minY, S.maxY, S.lost, S.endX, want);
+      memset(d.sick, 0, 3);
+    }
+    check(okM == 3, "his medicine: taken where he sits (too far right for the needle to be seen coming, he slides over as it comes: no jump)");
+  }
+  {   // a protest on the floor leaves his lump there too; a trip that is never shown takes it without his being seen
+    sit(8, 3);
+    const Seen S = watch(false, [&]() { d.floorMess = 1; g.pottyPending_ = 2; g.pottyAge_ = 0; });
+    const bool gone = g.fill() == 0 && S.home;
+    sit(8, 2); g.scr = S_METER; g.pottyPending_ = 1; g.pottyN_ = 1; g.pottyAge_ = 600.5f; step(g, p);
+    const bool unseen = g.pottyPending_ == 0 && g.fill() == 0;
+    if (!gone || !unseen) printf("    after the protest %d meals in him (home %d); after the unseen trip %d (still waiting %d)\n", g.fill(), (int)S.home, g.fill(), g.pottyPending_);
+    g.scr = S_MAIN;
+    check(gone && unseen, "his lump goes with a protest on the floor, and with a trip nobody saw");
+    g.setFill(0);
+  }
+  {   // YEET and the games draw him with his lump in him too
+    sit(12, 2);
+    g.m_.h = GAME_MH; g.yt_.spin = 0; g.sloshQ_ = g.sloshV_ = 0;
+    uint8_t with[MW * GAME_MH];
+    g.m_.clear(); g.drawYeetSlosh(20, 14, false); memcpy(with, g.dots(), sizeof with);
+    g.setFill(0); g.m_.clear(); g.drawYeetSlosh(20, 14, false);
+    const bool yeet = memcmp(with, g.dots(), sizeof with) != 0;
+    g.setFill(2); g.m_.clear(); g.drawGameBlob(10, 10, false, 0, false); memcpy(with, g.dots(), sizeof with);
+    g.setFill(0); g.m_.clear(); g.drawGameBlob(10, 10, false, 0, false);
+    const bool games = memcmp(with, g.dots(), sizeof with) != 0;
+    g.roll_ = 4; g.sloshQ_ = 1; g.m_.clear(); g.drawGameBlob(10, 10, false, 0, false);
+    uint8_t want[MW * GAME_MH]; memcpy(with, g.dots(), sizeof with); g.m_.clear(); g.m_.sprite(10, 10, SPR_TN_SLOSH); memcpy(want, g.dots(), sizeof want);
+    check(yeet && games && !memcmp(with, want, sizeof want), "YEET and the games: his lump is in him there too, and in a game he's upright whatever he was doing at home");
+    g.m_.h = MH; g.stillSlosh();
+  }
+  {   // any other look: no rolling state left over
+    d.pad0[0] = Game::packLooks(1, 2, 0); calm(); step(g, p); if (g.scr != S_MAIN) { run(g, p, 2.4f); calm(); step(g, p); }
+    g.roll_ = 2; g.sloshQ_ = 1; g.setFill(2); step(g, p);
+    check(g.form() != F_TN_SLOSH && g.roll_ == 0 && g.sloshQ_ == 0 && g.fill() == 0, "another look: nothing of the roll, or of the lump, is kept");
+  }
+  return fails ? (printf("slosh: %d FAILED\n", fails), 1) : (printf("slosh: all ok\n"), 0);
+}
+
+// Slosh's scenes, frame by frame, as text: ./sim sloshframes <scene> [x] [meals in his lump] [n] [every]
+//   scene: home | meal | snack | box (n poops) | floor | pet | no | gift | meds | lock | levelup | yeet
+//   x: where he sits when it starts (his left column; "roll": wherever he is, part-way through a roll)
+//   every: print every nth frame (default 1). Each frame is a line "@ <scene> <frame> t=<s> x=<x> screen=<n>" and the rows of the
+//   LCD (' ' unlit, 'o' grey, '#' black; 28 rows, 43 in a game). art/slosh-preview.py turns these into art/slosh-preview.html.
+static int cmdSloshFrames(int argc, char** argv) {
+  const char* scene = argc >= 3 ? argv[2] : "home";
+  const bool midRoll = argc >= 4 && !strcmp(argv[3], "roll");
+  const int x0 = argc >= 4 && !midRoll ? atoi(argv[3]) : 12, meals = argc >= 5 ? atoi(argv[4]) : 0, n = argc >= 6 ? atoi(argv[5]) : 1, every = argc >= 7 && atoi(argv[6]) > 0 ? atoi(argv[6]) : 1;
+  SimPlat p; p.ms = 4242; Game g(&p); g.begin();
+  tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f); g.simulate(70, false); g.endNewborn(); run(g, p, 3);
+  PetData& d = g.pet.d;
+  auto calm = [&]() { d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = 40; d.fun = 90; d.health = 100; d.chonk = 30; d.sadness = 0; d.resent = 0; d.exploreTimer = 1e9f;
+                      g.pet.sleeping = false; g.pet.grump = 0; d.pad1[1] &= ~1; d.digestTimer = 1e6f; g.idleSec = 0; g.msgT_ = 0; g.clockShowT_ = 0; g.gameIdle_ = 0; };
+  d.pad0[0] = Game::packLooks(1, 4, 0); d.age = CHILD_END + 60;   // Blobbert > Slosh
+  calm(); g.scr = S_MAIN; step(g, p); if (g.scr != S_MAIN) { run(g, p, 2.4f); calm(); g.scr = S_MAIN; step(g, p); }
+  if (g.form() != F_TN_SLOSH) { printf("not a Slosh\n"); return 1; }
+  d.droppings = 0; d.floorMess = 0; d.giftOnFloor = GIFT_NONE;
+  g.longMsg_ = nullptr; g.msgT_ = 0;   // (nothing scrolling across the top: the stage's name, from his growing up just now)
+  g.blobX_ = g.blobTx_ = (float)x0; g.stillSlosh(); g.setFill(meals); g.stepT_ = 99; g.blinkT_ = 99;
+  if (midRoll) { g.blobX_ = g.blobTx_ = 12; g.stepT_ = 0; for (int i = 0; i < 30 * 8 && fabsf(g.roll_) < 3.5f; i++) { calm(); step(g, p); } }
+  int frame = 0;
+  auto print = [&]() {
+    if (frame++ % every) return;
+    printf("@ %s %d t=%.3f x=%.2f screen=%d\n", scene, frame - 1, g.anT_, g.blobX(), (int)g.scr);
+    const int rows = g.m_.h;
+    for (int y = 0; y < rows; y++) { char b[MW + 1]; for (int x = 0; x < MW; x++) b[x] = " .o#"[g.dots()[y * MW + x] & 3]; b[MW] = 0; printf("%s\n", b); }
+  };
+  auto lead = [&](int frames) { for (int i = 0; i < frames; i++) { calm(); g.blinkT_ = 99; step(g, p); print(); } };   // home, before and after
+  const bool still = !midRoll;
+  auto hold = [&]() { if (still) g.stepT_ = 99; };
+  auto play = [&]() { calm(); step(g, p); print(); while (g.scr == S_ANIM && frame < 30 * 40) { calm(); g.blinkT_ = 99; step(g, p); print(); } hold(); lead(20); };
+  hold(); lead(midRoll ? 1 : 10);
+  if (!strcmp(scene, "home")) { g.stepT_ = 0.3f; lead(30 * (n > 1 ? n : 12)); }
+  else if (!strcmp(scene, "meal") || !strcmp(scene, "snack")) { g.debugAct(scene[0] == 's' ? 1 : 0); play(); }
+  else if (!strcmp(scene, "box")) { d.droppings = (uint8_t)n; g.pottyPending_ = 1; g.pottyN_ = n; g.pottyAge_ = 0; play(); }
+  else if (!strcmp(scene, "floor")) { d.floorMess = 1; g.pottyPending_ = 2; g.pottyAge_ = 0; play(); }
+  else if (!strcmp(scene, "pet")) { g.startAnim(AN_PET, PET_SECS); play(); }
+  else if (!strcmp(scene, "no")) { g.startAnim(AN_REFUSE, 1.6f); play(); }
+  else if (!strcmp(scene, "gift")) { d.giftOnFloor = GIFT_NONE; g.startAnim(AN_GIFT, GIFT_SECS, GIFT_GEM); play(); }
+  else if (!strcmp(scene, "meds")) { g.pet.getSick(SICK_BUG); step(g, p); print(); g.debugAct(3); while (g.scr == S_ANIM && frame < 30 * 40) { g.idleSec = 0; g.blinkT_ = 99; step(g, p); print(); } lead(20); }
+  else if (!strcmp(scene, "lock")) { g.startAnim(AN_LOCK, 1.6f, 1); play(); }
+  else if (!strcmp(scene, "levelup")) { g.startAnim(AN_LEVELUP, LEVELUP_SECS); while (g.scr == S_ANIM && g.anim() == AN_LEVELUP && frame < 30 * 40) { calm(); step(g, p); print(); } }
+  else if (!strcmp(scene, "yeet")) {
+    g.startYeet(); g.yt_.phase = 1; run(g, p, 0.1f);
+    for (int k = 0; k < Game::YEET_OBS; k++) g.yt_.ob[k].on = false;
+    g.yt_.nextOb = 1e9f;
+    g.yeetLaunch(-0.8f * Game::YEET_PULL, 0.6f * Game::YEET_PULL);
+    for (int i = 0; i < 30 * 40 && g.yt_.phase < 4; i++) { calm(); step(g, p); print(); }
+  }
+  else { printf("unknown scene %s\n", scene); return 1; }
+  return 0;
+}
+
+// No hard cut back home: ./sim seams. Every look eats (meal and snack), goes to the box (1-3 droppings), protests on
+// the floor and takes its medicine (a cure, and a dose with more to go); the scene's last frame and the home screen's
+// first must show the fella in the same place, facing the same way. (Only the fella is compared: the scene's props go.
+// A dot's step or hop is allowed: the scenes stand them a row lower than home does.)
+static int cmdSeams() {
+  int fails = 0, runs = 0;
+  SimPlat p; p.ms = 777; Game g(&p); g.begin();
+  tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f); g.simulate(70, false); g.endNewborn(); run(g, p, 3);
+  PetData& d = g.pet.d;
+  auto calm = [&]() { d.pad2 = 0xE0FF; d.nextSick = 1e9f; d.hunger = 30; d.fun = 90; d.health = 100; d.floorMess = 0; d.chonk = 30; d.sadness = 0; d.resent = 0;
+                      g.scr = S_MAIN; g.pet.sleeping = false; g.pet.grump = 0; d.pad1[1] &= ~1; d.digestTimer = 1e6f; g.idleSec = 0; };
+  // the dots of the fella alone: home drawn with and without them (drawScene), and the scene's last frame less what
+  // home draws besides them (the box and its droppings, the floor mess) where those are the same
+  auto check = [&](const char* what) {
+    int frames = 0;
+    while (g.scr == S_ANIM && frames < 30 * 30) { g.idleSec = 0; step(g, p); frames++; }
+    uint8_t last[MW * MH]; memcpy(last, g.dots(), sizeof last);
+    runs++;
+    if (g.scr != S_MAIN) { printf("  FAIL %s %s: not back home (scr %d)\n", Game::lookName(g.form()), what, (int)g.scr); fails++; return; }
+    // home's first frame (it may take a step, and keeps them off the box: a clamp there would be a jump), redrawn
+    // without the blink; and the room without the fella: what's left is the box, the droppings, the mess
+    g.pet.grump = 0; g.idleSec = 0; step(g, p);
+    g.blinkT_ = 1;
+    g.m_.clear(); g.drawScene(true);
+    uint8_t home[MW * MH]; memcpy(home, g.dots(), sizeof home);
+    g.m_.clear(); g.drawScene(false);
+    { const int idle = g.lookSprite(g.form()); g.drawSickIcon((int)g.blobX(), MH - 1 - spriteH(idle), spriteW(idle)); }   // (the sick sign over them isn't them)
+    uint8_t room[MW * MH]; memcpy(room, g.dots(), sizeof room);
+    // (the outline only: the sick speckle is laid on a checkerboard of where they stand, so a shiver flips all of it)
+    int lit = 0; for (int i = 0; i < MW * MH; i++) if (home[i] == SH_INK && !room[i]) lit++;
+    // the fella's dots at home that the last frame doesn't have (the scene's leftovers don't count against it): the
+    // best of a dot's nudge either way (a step, a hop)
+    int missing = MW * MH;
+    const int jig = g.sickShade() ? 2 : 1;   // (still sick: they shiver a dot either way now and then, in the scene and at home)
+    for (int sy = -1; sy <= 1; sy++) for (int sx = -jig; sx <= jig; sx++) {
+      int m = 0;
+      for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) {
+        const int i = y * MW + x, lx = x + sx, ly = y + sy;
+        if (home[i] == SH_INK && !room[i] && !(lx >= 0 && lx < MW && ly >= 0 && ly < MH && last[ly * MW + lx])) m++;
+      }
+      if (m < missing) missing = m;
+    }
+    const bool bad = missing > lit / 6 + 3;
+    if (bad || getenv("SEAMS_ALL")) printf("  %s %s %s: %d of the fella's %d dots not where the scene left them\n", bad ? "FAIL" : "ok  ", Game::lookName(g.form()), what, missing, lit);
+    if (bad) fails++;
+    if (getenv("SEAMS_DUMP") && strstr(Game::lookName(g.form()), getenv("SEAMS_DUMP"))) {
+      printf("  last | home | room   (x %.1f left %d)\n", g.blobX(), (int)g.faceLeft_);
+      for (int y = 0; y < MH; y++) { for (int x = 0; x < MW; x++) putchar(" .o#"[last[y * MW + x] & 3]); printf(" | "); for (int x = 0; x < MW; x++) putchar(" .o#"[home[y * MW + x] & 3]); printf(" | "); for (int x = 0; x < MW; x++) putchar(" .o#"[room[y * MW + x] & 3]); printf("\n"); }
+    }
+  };
+  auto all = [&]() {
+    const Form f = g.form();
+    calm(); step(g, p); if (g.scr != S_MAIN) { run(g, p, 2.4f); calm(); step(g, p); }   // a new look first plays its grow-up flash
+    if (f == F_BABY || f == F_DROPPER) return;
+    for (int which = 0; which < 2; which++) {
+      for (int k = 0; k < 2; k++) {   // from the left and from the right of the room
+        calm(); d.droppings = 0; g.blobX_ = g.blobTx_ = k ? 22.0f : 2.0f; step(g, p);
+        g.debugAct(which); check(which ? (k ? "snack (from the right)" : "snack (from the left)") : (k ? "meal (from the right)" : "meal (from the left)"));
+      }
+    }
+    for (int n = 1; n <= 3; n++) for (int k = 0; k < 2; k++) {
+      calm(); d.droppings = n; g.blobX_ = g.blobTx_ = k ? 14.0f : 2.0f; step(g, p);
+      g.pottyPending_ = 1; g.pottyN_ = n; g.pottyAge_ = 0; step(g, p);
+      char b[40]; snprintf(b, sizeof b, "the box (%d, from x %d)", n, k ? 14 : 2); check(b);
+      d.droppings = 0;
+    }
+    calm(); d.droppings = 0; d.floorMess = 1; g.blobX_ = g.blobTx_ = 10; step(g, p); g.pottyPending_ = 2; g.pottyAge_ = 0; step(g, p); check("the floor"); d.floorMess = 0;
+    calm(); g.pet.getSick(SICK_BUG); g.pet.getSick(SICK_LIGHT); step(g, p); g.debugAct(3); check("medicine (one more to go)");
+    calm(); g.debugAct(3); check("medicine (cured)");
+    calm(); g.pet.d.sick[0] = g.pet.d.sick[1] = g.pet.d.sick[2] = 0;
+  };
+  for (int c = 0; c < 3; c++) {
+    d.pad0[0] = Game::packLooks(c + 1, 0, 0); d.age = BABY_END + 60; all();
+    for (int t = 0; t < g.evoCount(2); t++) {
+      d.pad0[0] = Game::packLooks(c + 1, t + 1, 0); d.age = CHILD_END + 60; all();
+      for (int a = 0; a < g.evoCount(3); a++) {
+        d.pad0[0] = Game::packLooks(c + 1, t + 1, a + 1); d.pad1[1] &= ~(7 << 2); d.age = TEEN_END + 60; all();
+        const Form big = Game::bigOf(g.form(), c + 1);
+        if (big != F_COUNT) { d.age = AGE_BLORBUS + 100; g.evoSetChoice(4, 1); if (g.form() == big) all(); d.pad1[1] &= ~(7 << 2); }
+      }
+    }
+  }
+  return fails ? (printf("seams: %d of %d FAILED\n", fails, runs), 1) : (printf("seams: all ok (%d scenes end where home picks up)\n", runs), 0);
+}
+
 // How much work a frame is: ./sim bench  (frames per second of pure game + drawing, per screen)
 static int cmdBench() {
   SimPlat p; p.ms = 777; Game g(&p); g.begin();
@@ -1277,7 +1984,7 @@ static int cmdBench() {
   g.scr = S_MAIN; timeIt("home screen", 60000, [](Game& gg) { gg.scr = S_MAIN; gg.idleSec = 0; return true; });
   g.debugAct(0); timeIt("eating routine", 200, [](Game& gg) { return gg.scr == S_ANIM; });
   g.scr = S_MAIN; g.debugAct(2); timeIt("clean game", 600, [](Game& gg) { return gg.scr == S_SCRUB; });
-  g.scr = S_MAIN; g.debugAct(5); timeIt("dodge", 300, [](Game& gg) { return gg.scr == S_DODGE; });
+  g.scr = S_MAIN; g.debugAct(5); skipCard(g, p); timeIt("dodge", 300, [](Game& gg) { return gg.scr == S_DODGE; });
   return 0;
 }
 
@@ -1658,7 +2365,7 @@ struct NewTests {
       h.scr = S_MAIN; tapDot(h, p, 3, MH - 3); run(h, p, 0.1f);
       check(h.scr == S_ANIM && h.an_ == AN_GIFT && h.anArg_ == GIFT_SHELL && h.pet.d.giftOnFloor == GIFT_NONE && h.pet.d.giftCount == g0 + 1, "tapped: it opens (a shell inside), and it's counted");
       run(h, p, GIFT_SECS + 0.2f);
-      check(h.scr == S_MAIN && !strcmp(h.msg_, "THANKS!"), "then THANKS!, and home");
+      check(h.scr == S_MAIN && !strcmp(h.msg_, "A SHELL"), "then what it was (A SHELL), and home");
     }
     {   // Old friends: a Big Blorbus fits its row
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
@@ -1881,7 +2588,7 @@ struct NewTests {
     check(g.scr == S_MENU, "...then the Play menu");
     run(g, p, 12.0f);
     check(!g.pet.sleeping, "they stay up while you're in the menu");
-    { const float r = d.resent; g.pet.exercise(30, 0); const bool cuddle = g.pet.petOnce();
+    { const float r = d.resent; g.pet.exercise(30, 0, 6); const bool cuddle = g.pet.petOnce();
       check(cuddle && d.resent >= r - 0.01f && d.petsUsed == 0, "up in the night: a game and a cuddle win no trust back"); }
     g.setScreen(S_MAIN); run(g, p, WAKE_UP_SECS + 2.0f);
     check(g.pet.sleeping && !g.vcrClock(), "back to sleep; two wake-ups: the clock still tells the time");
@@ -2047,6 +2754,7 @@ struct NewTests {
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
       g.pet.d.droppings = 3;
       g.pet.d.digestTimer = 1e6f;   /* (no potty trip in the middle of the wait) */ g.debugAct(acts[k]); run(g, p, 0.3f);
+      if (k < 5) skipCard(g, p);   // (playing: past the how-to card)
       const Screen s0 = g.scr;
       run(g, p, 20); for (int i = 0; i < 45; i++) step(g, p, true, 92, 4); step(g, p);   // a touch (held: not a tap) at 20 s keeps it
       run(g, p, 25);
@@ -2055,6 +2763,23 @@ struct NewTests {
       if (getenv("DBG")) printf("    s0 %d kept %d now %d\n", (int)s0, kept, (int)g.scr);
       char b[80]; snprintf(b, sizeof b, "%-8s: home after 30 s untouched (kept while touched)", nm[k]);
       check(s0 != S_MAIN && kept && g.scr == S_MAIN, b);
+    }
+    // the how-to card: dimmed once Auto off's time has gone by untouched, home CARD_HOME_SECS later; Auto off Never: it stays
+    for (int k = 0; k < 5; k++) {
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      g.pet.d.digestTimer = 1e6f; g.sv.eq[2] = 3;   // Auto off 30 s
+      g.debugAct(acts[k]); run(g, p, 0.3f);
+      const Screen s0 = g.scr; const bool card0 = g.onGameCard();
+      run(g, p, 29.0f); const bool up = g.scr == s0 && g.onGameCard(); const uint8_t lit = g.bright_;
+      run(g, p, 1.5f); const bool dim = g.scr == s0 && g.bright_ < lit;
+      run(g, p, CARD_HOME_SECS);
+      char b[90]; snprintf(b, sizeof b, "%-8s: card bright 30 s, dims, home 5 s later (Auto off 30 s)", nm[k]);
+      check(card0 && up && dim && g.scr == S_MAIN, b);
+      g.sv.eq[2] = 1; g.debugAct(acts[k]); run(g, p, 0.3f);   // Auto off Never
+      const uint8_t lit2 = g.bright_; run(g, p, 300.0f);
+      snprintf(b, sizeof b, "%-8s: card stays up and bright for good (Auto off Never)", nm[k]);
+      check(g.scr == s0 && g.onGameCard() && g.bright_ == lit2, b);
+      if (getenv("DBG")) printf("    card0 %d up %d lit %d dim %d scr %d\n", card0, up, lit, dim, (int)g.scr);
     }
   }
   void scrub() {
@@ -2138,6 +2863,21 @@ struct NewTests {
       char b[90]; snprintf(b, sizeof b, "%s: every shot lands (in 30 s), never through the floor", st[s].nm);
       check(!stuck && sane && worstT <= 31.0f, b);
     }
+    { // Bun rolls over to sit the right way up (as at home) before stopping, never on a side or upside down
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      if (!setLook(g, F_TN_BUN)) check(false, "Bun: the look can be set");
+      else {
+        int off = 0, stuck = 0;
+        for (int i = 0; i < 120; i++) {
+          g.pet.rng = 7654321u + i * 2654435761u;
+          const float a = (10 + (i * 37) % 60) * 3.14159f / 180.0f;
+          if (yeetOnce(g, p, -cosf(a) * Game::YEET_PULL, sinf(a) * Game::YEET_PULL) < 0) stuck++;
+          else if (((-(int)floorf(g.yt_.spin)) & 3) != 0 && g.yt_.t <= 30.0f) off++;
+        }
+        if (off || stuck) printf("    Bun: %d of 120 stopped turned, %d never stopped\n", off, stuck);
+        check(!off && !stuck, "Bun: every shot ends upright");
+      }
+    }
   }
 };
 }  // namespace lf
@@ -2193,7 +2933,7 @@ int lf::NewShots::run_(const char* dir) {
   }
   { // poop up
     SimPlat p; Game g(&p); g.begin(); NewTests::grown(g, p, TEEN_END + 60, 37);
-    g.debugAct(13); run(g, p, 0.5f); shot(g, "pop_card"); run(g, p, POP_CARD_SECS); shot(g, "pop_play");
+    g.debugAct(13); run(g, p, 0.5f); shot(g, "pop_card"); skipCard(g, p); run(g, p, 0.5f); shot(g, "pop_play");
     popPlay(g, p); run(g, p, 0.4f); shot(g, "pop_done"); run(g, p, 2.0f); shot(g, "pop_score");
   }
   { // yeet: a Lil Fella and a Lil Blob
@@ -2246,6 +2986,9 @@ int main(int argc, char** argv) {
   if (argc >= 2 && !strcmp(argv[1], "pop")) return lf::V010::pop();
   if (argc >= 2 && !strcmp(argv[1], "growth")) return cmdGrowth();
   if (argc >= 2 && !strcmp(argv[1], "eat")) return cmdEat();
+  if (argc >= 2 && !strcmp(argv[1], "seams")) return cmdSeams();
+  if (argc >= 2 && !strcmp(argv[1], "slosh")) return cmdSlosh();
+  if (argc >= 2 && !strcmp(argv[1], "sloshframes")) return cmdSloshFrames(argc, argv);
   if (argc >= 2 && !strcmp(argv[1], "journal")) return JournalTest::all();
   if (argc >= 2 && !strcmp(argv[1], "bench")) return cmdBench();
   if (argc >= 2 && !strcmp(argv[1], "tree")) return cmdTree();

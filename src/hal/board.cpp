@@ -47,6 +47,7 @@ static Arduino_CO5300* gfx = nullptr;   // the AMOLEDs: the 2.16 and the 1.8 V2 
 static Arduino_ST7789* gfx = nullptr;   // the LCD-1.83
 #endif
 static uint16_t* chunk = nullptr;        // DMA-capable scratch for the upscaler
+static uint8_t* shown = nullptr;         // what the panel is showing (flush); taken from the PSRAM in begin()
 static constexpr int LW = 184, LH = 224;
 static constexpr int ROWS = 16;          // logical rows per chunk -> 32 physical rows (20 at 5/4)
 static_assert(LW == lf::W && LH == lf::H && LW * 2 == GAME_PX_W && LH * 2 == GAME_PX_H, "touches are in the frame at 2x");
@@ -233,6 +234,14 @@ void begin() {
 #endif
   chunk = (uint16_t*)heap_caps_malloc((size_t)PIC_W * ROWS * 2 * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   if (!chunk) Serial.println("[hal] out of DMA memory for display chunk!");
+  // The copy of the picture on the panel (flush) lives in the 8 MB PSRAM, not the internal RAM: that is short, and the
+  // audio channel and this chunk need the DMA-capable part of it. (As a 41 KB static it left the AMOLED-1.8 with none
+  // for the audio channel once v1.1.3's YEET buffers were added: no sound at all.) Internal RAM only if there is no PSRAM.
+  shown = (uint8_t*)heap_caps_calloc((size_t)LW * LH, 1, MALLOC_CAP_SPIRAM);
+  if (!shown) shown = (uint8_t*)heap_caps_calloc((size_t)LW * LH, 1, MALLOC_CAP_INTERNAL);
+  if (!shown) Serial.println("[hal] out of memory for the copy of the picture!");
+  // So do the game's own big scratch buffers (bigNew, lcd.h): each is taken from the PSRAM the first time it's used.
+  lf::bigAllocHook = [](size_t n) -> void* { return heap_caps_calloc(n, 1, MALLOC_CAP_SPIRAM); };
 
   // IMU: QMI8658. The game no longer uses motion, so the chip is put to sleep and never read. (It keeps its
   // settings across a reset of the ESP32, so one left running by older firmware is switched off here.)
@@ -293,6 +302,12 @@ void begin() {
 #else
   Serial.println("[hal] audio disabled (LF_AUDIO=0)");
 #endif
+  // What is left once everything has started. The audio channel and the screen need DMA-capable internal RAM, and
+  // every static buffer in the game comes out of the same internal RAM: this line shows how close it is.
+  Serial.printf("[hal] memory: internal %u free (largest DMA block %u), PSRAM %u free\n",
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
 // Screen off: the panel controller is put to sleep too (brightness 0 alone leaves it scanning its memory), and the
@@ -471,13 +486,13 @@ static inline uint16_t pack565(uint32_t v) { v &= 0x07E0F81Fu; return (uint16_t)
 
 // Only what changed since the last flush is sent: the frame is compared, band by band (16 rows), with a copy of what
 // the panel is showing, and inside a changed band only the rows and columns that differ go out (most frames only
-// the fella moves, a small rectangle). A palette change repaints everything. The copy costs 41 KB of RAM; comparing
-// it is a few memcmp calls, far cheaper than fingerprinting every byte, and much less goes over the bus.
-static uint8_t shown[LW * LH];
+// the fella moves, a small rectangle). A palette change repaints everything. The copy costs 41 KB of RAM (`shown`,
+// in the PSRAM: see begin()); comparing it is a few memcmp calls, far cheaper than fingerprinting every byte, and much
+// less goes over the bus.
 static uint16_t shownPal[4];
 
 void flush(const uint8_t* frame, const uint16_t* pal) {
-  if (!gfx || !chunk) return;
+  if (!gfx || !chunk || !shown) return;
   const bool all = !shownValid || memcmp(shownPal, pal, sizeof shownPal) != 0;
   if (all) {   // a panel bigger than the game's picture: the rest of it is plain LCD background
     const int x0 = PIC_X0, y0 = PIC_Y0, x1 = x0 + PIC_W, y1 = y0 + PIC_H;

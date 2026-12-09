@@ -2,6 +2,8 @@
 
 Mini-games live behind the **Play** icon (four games) and the **Clean** icon (the scrub). Each one raises happiness by how well you did, up to 4 hearts. A game left untouched for 30 seconds goes back to the home screen.
 
+Each play game opens with a how-to card, which stays up until you tap it. Left untouched, the card dims after your Auto off time and goes back to the home screen 5 seconds later; with Auto off on Never it stays up.
+
 ## MOVE
 
 Things fall from the ceiling. Slide your finger anywhere on the screen to move your fella out of their way. One hit ends the game. Around 27 to 30 seconds is a perfect run.
@@ -26,4 +28,4 @@ Each poop is gone for good the moment it is scrubbed away. If you leave part-way
 
 ## Orbit Catch (Big Blorbus)
 
-ORBIT CATCH is Big Blorbus's game: in the Play menu it takes the place of MOVE. Eat the planets and dodge the spiky ones. A perfect round (four hearts) needs 26 planets and no spiky ones at all. Each round starts with a how-to card (tap to hop orbits, eat the planets, avoid the spiky ones) that goes after 4 seconds or at a tap; the round's clock waits for it. Each Big Blorbus plays it its own way: Big Blob is a wobbly chomper, Big Ballboi rolls round in his hamster ball and the Alien Cat flies a little UFO.
+ORBIT CATCH is Big Blorbus's game: in the Play menu it takes the place of MOVE. Eat the planets and dodge the spiky ones. A perfect round (four hearts) needs 26 planets and no spiky ones at all. Each round starts with a how-to card (tap to hop orbits, eat the planets, avoid the spiky ones) that stays up until you tap it; the round's clock waits for it. Each Big Blorbus plays it its own way: Big Blob is a wobbly chomper, Big Ballboi rolls round in his hamster ball and the Alien Cat flies a little UFO.

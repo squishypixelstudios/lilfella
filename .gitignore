@@ -10,3 +10,5 @@ sim/sim.exe
 sim/*.pdb
 .codegraph/
 __pycache__/
+# kept out of the repository
+dev_private*.inc

@@ -107,7 +107,7 @@ struct PetData {
   uint8_t giftOnFloor;        // Gift enum: what is inside the wrapped gift waiting on the floor (shown when it is opened)
   uint8_t sadness;            // 10-minute units spent awake at zero happiness (SAD_LIMIT -> they dissolve)
   uint8_t exploring;          // out exploring: the Place they're walking through (0 = at home; saves from before the places hold 1)
-  uint8_t pad1[2];           // [0] care mistakes, [1] bit 0 light off, bit 1 looks use the tree packing, bits 2-4 Big Blorbus pick
+  uint8_t pad1[2];           // [0] care mistakes, [1] bit 0 light off, bit 1 looks use the tree packing, bits 2-4 Big Blorbus pick, bits 5-6 Slosh's lump (meals since his last trip to the box, 0-3)
   float digestTimer, nightSleep, exploreTimer, exploreLeft;   // nightSleep: seconds asleep this night
   float nextSick, messAge, nightLight, giftAge;    // nextSick: age (s) of the starter bug (0 = not set); nightLight: of nightSleep, seconds with the light on; giftAge: spare (gifts used to age away, now they wait to be opened)
   uint16_t giftCount;         // this fella's trophies
@@ -159,10 +159,10 @@ class Pet {
   // player actions
   bool canFeed() const { return !sleeping && !d.exploring && d.hunger <= 98.0f; }   // a completely stuffed fella refuses food
   float feed(Food f, bool& overfed);       // returns chonk gained
-  void petIt(float amt);                  // affection (a gift taken: THANKS!)
+  void petIt(float amt);                  // affection (a gift taken)
   bool petHadEnough() const { return d.petLeftS && (d.petsUsed + 1) * PET_SECS > PET_BUDGET_SECS + 0.001f; }
   bool petOnce();                         // a pet: trust and happiness back; false once they've had enough this hour
-  void exercise(float funGain, float chonkLoss);   // a game played (games cost them nothing: play as much as you like)
+  void exercise(float funGain, float chonkLoss, float trust);   // a game played (games cost them nothing: play as much as you like); trust: what it wins back
   void disturb();                         // shaken while napping
   void wakeGently();
   void wakeAtNight(float lostSleep);      // woken in their sleep hours when they didn't need it (the trust is Game::nightWake's)

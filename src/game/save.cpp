@@ -18,8 +18,8 @@ void saveDefaults(SaveData& s) {
   s.version = SAVE_VERSION;
   s.size = sizeof(SaveData);
   s.mode = MODE_UNSET;
-  s.volume = 3;   // (0..5; the steps are in hal/audio.cpp)
-  s.brightness = 2;   // (the backlight is the biggest draw with the screen on)
+  s.volume = 4;   // (0..5; the steps are in hal/audio.cpp)
+  s.brightness = 4;   // (1..5. It was 2: the backlight is the biggest draw with the screen on, so a new save uses more now)
   s.eq[2] = 3;              // Auto off: 30 Sec until the player changes it (see AUTO_OFF_MS)
   // A fresh save needs none of the one-time upgrades for old saves. (Erase everything used to leave FIX_SICK and
   // FIX_LOCK unset, so the next restart ran those upgrades on the new fella: its sicknesses wiped, its LOCK opened.)

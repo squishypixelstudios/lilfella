@@ -268,7 +268,7 @@ void Game::leaveSettings() {
 }
 
 void Game::pageSettings(Frame& f) {
-  // (The developer options, Speed, Stage select, Battery and LEVEL UP, are on the About page: see pageAbout.)
+  // (The developer options, Speed, Stage select, Battery and LEVEL UP, are on a page of their own: see pageDev.)
   // three short pages of four tall rows, so each one is easy to hit with a finger; the two that wipe things are on
   // their own page. Under the rows, on every page, the BACK and MORE buttons sit side by side.
   enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_ABOUT };
@@ -314,7 +314,9 @@ void Game::pageSettings(Frame& f) {
     if (!tapIn(16, y, W - 32, SETTINGS_ROW_H)) continue;
     sound(SND_TAP);
     switch (a) {
-      case A_SOUND: sv.volume = (uint8_t)((sv.volume + 5) % 6); sound(SND_COO_SOFT); break;   // each tap is one step quieter: 2, 1, 0 OFF, then round to 5 MAX
+      // Sound and Brightness both go up a step with each tap, then round again: Sound 4, 5 MAX, 0 OFF, 1, 2, 3;
+      // Brightness 4, 5, 1, 2, 3 (it has no 0: a dark screen couldn't be tapped back). (Sound used to step down.)
+      case A_SOUND: sv.volume = (uint8_t)((sv.volume + 1) % 6); sound(SND_COO_SOFT); break;
       case A_BRIGHT: sv.brightness = (uint8_t)(sv.brightness % 5 + 1); break;
       case A_SCREEN: sv.eq[0] = sv.eq[0] == 1 ? 0 : 1; break;
       case A_AUTOOFF: { static const uint8_t nxt[5] = {2, 0, 3, 4, 1}; sv.eq[2] = nxt[sv.eq[2] < 5 ? sv.eq[2] : 0]; break; }   // 5 Sec -> 15 -> 30 -> 1 Min -> Never
@@ -343,29 +345,36 @@ void Game::pageSettings(Frame& f) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// About: who made it (Settings page 2), and under that the developer options, four buttons in a square.
-// (Developer options: remove them before the final version. Speed: timeScale. Stage select: stageSelect_ and
-// Game::debugSetLook. Battery: the power page, pagePower. LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and
-// devLevelUp_.)
+// About: who made it and the version (Settings page 2), in big letters.
 // ---------------------------------------------------------------------------------------------
 void Game::pageAbout(Frame& f) {
-  f.textCenter(W / 2, 6, "ABOUT", SH_INK);
-  f.textCenter(W / 2, 20, "Made by", SH_MID);
-  f.textCenter(W / 2, 31, "Squishy Pixel Studios", SH_INK);
-  f.textCenter(W / 2, 42, "squishypixelstudios.com", SH_MID);
-  char b[24]; snprintf(b, sizeof b, "Lil Fella v%s", LF_VERSION);
-  f.textCenter(W / 2, 54, b, SH_FAINT);
-  // ---- developer options ----
-  static const char kDev[] = "DEVELOPER";
-  const int dw = Frame::textWidth(kDev);
-  f.hline(ABOUT_X0, ABOUT_DEV_Y - 9, (W - dw) / 2 - ABOUT_X0 - 4, SH_FAINT);
-  f.hline((W + dw) / 2 + 4, ABOUT_DEV_Y - 9, (W - dw) / 2 - ABOUT_X0 - 4, SH_FAINT);
-  f.textCenter(W / 2, ABOUT_DEV_Y - 12, kDev, SH_FAINT);
+  f.textCenter(W / 2, 8, "ABOUT", SH_INK, 2);
+  f.textCenter(W / 2, 34, "Made by", SH_MID);
+  f.textCenter(W / 2, 48, "Squishy Pixel", SH_INK, 2);
+  f.textCenter(W / 2, 66, "Studios", SH_INK, 2);
+  f.textCenter(W / 2, 90, "squishypixelstudios.com", SH_MID);
+  char b[24]; snprintf(b, sizeof b, "v%s", LF_VERSION);
+  f.textCenter(W / 2, 116, "Lil Fella", SH_INK, 2);
+  f.textCenter(W / 2, 136, b, SH_MID, 2);
+  if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(S_SETTINGS);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The developer options, four buttons in a square, on a page of their own. Nothing in this repository opens it:
+// the way in (Game::devHook, run before every page is drawn) is in dev_private.inc, a file kept out of the
+// repository. A build without that file has the page and no way to reach it.
+// Speed: timeScale. Stage select: stageSelect_ and Game::debugSetLook. Battery: the power page, pagePower.
+// LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and devLevelUp_.
+// ---------------------------------------------------------------------------------------------
+void Game::pageDev(Frame& f) {
+  f.textCenter(W / 2, 8, "DEVELOPER", SH_INK, 2);
+  char b[24];
   const int x0 = ABOUT_X0, x1 = ABOUT_X1, y0 = ABOUT_DEV_Y, y1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP;
-  // Speed: time runs faster (x1, x1000, x3000)
-  static const int speeds[3] = {1, 1000, 3000};
+  // Speed: time runs faster (x1, x5, x100, x1000)
+  static const int speeds[4] = {1, 5, 100, 1000};
   snprintf(b, sizeof b, "Speed x%d", timeScale);
-  if (pageButton(f, x0, y0, ABOUT_BTN_W, ABOUT_BTN_H, b)) { int k = 0; for (int j = 0; j < 3; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 3]; }
+  f.textCenter(W / 2, 44, timeScale == 1 ? "Time runs as usual" : "Time is running fast", timeScale == 1 ? SH_FAINT : SH_MID);
+  if (pageButton(f, x0, y0, ABOUT_BTN_W, ABOUT_BTN_H, b)) { int k = 3; for (int j = 0; j < 4; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 4]; }
   // Stage select: the Journal's grid with every look shown; a tap makes the fella that look
   if (pageButton(f, x1, y0, ABOUT_BTN_W, ABOUT_BTN_H, "Stage select")) { stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return; }
   // Battery: the level (when there is one to read), and the page of battery-use numbers
@@ -377,10 +386,16 @@ void Game::pageAbout(Frame& f) {
   if (pageButton(f, x1, y1, ABOUT_BTN_W, ABOUT_BTN_H, "LEVEL UP", next != 0) && debugLevelUp()) { setFrom_ = S_MAIN; setScreen(S_MAIN); return; }
   static const char* const kNext[5] = {"", "Level up: Lil Blub", "Level up: Lil Blunkus", "Level up: Lil Fella", "Level up: Big Blorbus"};
   f.textCenter(W / 2, y1 + ABOUT_BTN_H + 6, next ? kNext[next] : !sv.hasBlob ? "Level up: no fella yet" : locked() ? "Level up: unlock first" : pet.d.age < DROP_AGE ? "Level up: in the dropper" : "Level up: fully grown", SH_FAINT);
-  if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(S_SETTINGS);
+  if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(devFrom_ == S_SETTINGS ? S_SETTINGS : S_ABOUT);
 }
 
-// The Battery page (Settings > About, a developer option): is the processor really sleeping with the screen off, and how fast is the battery going? (For
+#if __has_include("dev_private.inc")
+#include "dev_private.inc"
+#else
+void Game::devHook() {}
+#endif
+
+// The Battery page (a developer option: pageDev): is the processor really sleeping with the screen off, and how fast is the battery going? (For
 // tracking down battery drain on the device: leave it a few hours, then look.) Numbers since the device started.
 void Game::pagePower(Frame& f) {
   f.textCenter(W / 2, 8, "BATTERY", SH_INK);
@@ -419,7 +434,7 @@ void Game::pagePower(Frame& f) {
       } else line(" (rate after 30 min)", SH_MID);
     } else line("Battery: not read", SH_MID);
   }
-  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_ABOUT);
+  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_DEV);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -566,7 +581,7 @@ void Game::pageJournal(Frame& f) {
   if (pick && !sv.hasBlob) f.textCenter(W / 2, y + 4, "No fella yet", SH_FAINT);
   else if (journalSel_ >= 0) f.textCenter(W / 2, y + 4, pick || seenLook(journalSel_) ? lookName(journalSel_) : "???", SH_INK);
   else f.textCenter(W / 2, y + 4, pick ? "Tap one to become it" : "Tap one to see its name", SH_FAINT);
-  if (pageButton(f, 62, 198, 60, 24, "BACK", true, 10)) setScreen(pick ? S_ABOUT : S_SETTINGS);   // (Stage select was opened from About)
+  if (pageButton(f, 62, 198, 60, 24, "BACK", true, 10)) setScreen(pick ? S_DEV : S_SETTINGS);   // (Stage select was opened from the developer page)
 }
 
 void Game::pageConfirm(Frame& f) {

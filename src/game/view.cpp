@@ -11,6 +11,8 @@ static_assert((int)lf::pottyfx::P_BLOB == (int)lf::F_BABY && (int)lf::pottyfx::P
 namespace lf {
 
 static constexpr int FLOOR = MH - 1;    // bottom dot row things stand on
+static constexpr float SLOSH_JIGGLE = 0.7f;   // Slosh's way of hopping: his liquid thrown this far to one side (dots; he never leaves the floor)
+static constexpr float ROLL_TURN = 0.11f;     // Slosh: how far his face turns for each dot he rolls (radians): 0.55 at the end of a full roll
 static constexpr int FLOOR_MESS_SHOWN = 4;   // floor mess drawn (and tappable) at most this many
 static constexpr int FLOOR_MESS_STEP = 4;    // dots between one floor mess and the next
 
@@ -272,10 +274,21 @@ uint8_t Game::sickShade() const { return sickLook() > 0 ? SH_MID : 0; }
 // picture, so he's mirrored the other way (he used to walk, run and fly tail first).
 void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
   const Form f = form();
+  // Slosh is drawn as he is right now (how far he's rolled, where his liquid is, the lump in him), so a scene that
+  // draws him where he stands carries straight on from home. He has no sides to turn to (flip does nothing), and he
+  // never hops: his second frame is his liquid thrown to one side.
+  if (f == F_TN_SLOSH) { drawSlosh(x, y, mode, alt ? (((int)(anim_ * 3) & 1) ? SLOSH_JIGGLE : -SLOSH_JIGGLE) : 0.0f); return; }
   if (f == F_AD_LOAF) flip = !flip;
   int idle, a2, sl;
   blobSprite(f, idle, a2, sl);
   const uint8_t sk = sickShade();
+  // Dapper puts his monocle in now and then, on the home screen while he's up and well: every 40 s a roll of the
+  // dice, and one time in three he wears it for 12 s (never asleep, sick, or in a game, a meal or a trip)
+  if (f == F_S1C && scr == S_MAIN && !pet.d.exploring && mode != 3 && !sk) {   // (out exploring the screen is S_MAIN too: the walk)
+    uint32_t n = ((uint32_t)(anim_ / 40.0f) + 1) * 2654435761u;
+    n ^= n >> 15;
+    if (n % 3 == 0 && fmodf(anim_, 40.0f) < 12.0f) idle = SPR_S1C_MONO;
+  }
   if (sk) {
     if (mode == 0) mode = 1;                                         // too poorly to open their eyes properly
     if (mode != 3 && sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) x += ((int)(anim_ * 18) & 1) ? 1 : -1;   // a shiver (it stops halfway through getting better)
@@ -326,6 +339,12 @@ float Game::gameFit() const {
   return fx < fy ? fx : fy;
 }
 void Game::drawGameBlob(int x, int y, bool flip, int mode, bool alt) {
+  if (form() == F_TN_SLOSH) {   // upright (whatever he was doing at home), his lump in him; a step is his liquid thrown to one side
+    slosh::Look L; L.lump = sloshLump(); L.open = mode == 2;
+    if (alt) L.q = ((int)(anim_ * 3) & 1) ? SLOSH_JIGGLE : -SLOSH_JIGGLE;
+    drawSloshLook(x, y, mode, L);
+    return;
+  }
   const int sp = gameSprite();
   if (sp == lookSprite(form())) { drawBlob(x, y, flip, mode, alt); return; }
   const int art = gameArtSprite();
@@ -481,7 +500,16 @@ bool Game::inMatrix(int x, int y, int& dx, int& dy) const {
 void Game::startAnim(AnimId a, float len, int arg) {
   if (scr == S_ANIM && an_ == AN_MEDS && anT_ < anLen_) return;   // the medicine plays out: nothing cuts it short
   an_ = a; anT_ = 0; anLen_ = len; anArg_ = arg;
-  if (a == AN_EAT_MEAL || a == AN_EAT_SNACK || a == AN_EAT_DIET) { eatVar_ = (uint8_t)(pet.rnd() % eatfx::VARIANTS); eatFromX_ = (int)blobX_; }
+  sloshLump_ = -1; sceneFromX_ = blobX_;
+  if (a == AN_EAT_MEAL || a == AN_EAT_SNACK || a == AN_EAT_DIET) {
+    eatVar_ = (uint8_t)(pet.rnd() % eatfx::VARIANTS); eatFromX_ = (int)blobX_;
+    eatFrom_ = eatfx::From(); eatFrom_.x = (int)blobX_;
+    if (form() == F_TN_SLOSH) {   // his routine carries on from the picture home is showing, and this meal goes into his lump
+      const slosh::Look L = sloshLook();
+      eatFrom_.fill = fill(); eatFrom_.turn = L.turn; eatFrom_.q = L.q; eatFrom_.v = sloshV_;
+      setFill(fill() + 1);
+    }
+  }
   if (scr != S_ANIM) setScreen(S_ANIM);
 }
 
@@ -559,6 +587,12 @@ void Game::doIcon(int ic) {
 // ---------------------------------------------------------------------------------------------
 // the home LCD
 // ---------------------------------------------------------------------------------------------
+// Loaf's rare idle: with all his hearts full, now and then (a chance at each step he'd take) he turns into a big round
+// loaf of bread: squashes down into a lump and pops up as the bread (quick), sits a few loops of heat lines rising
+// off him, and squashes back to himself.
+static constexpr float BREAD_CHANCE = 1.0f / 300.0f, BREAD_IN = 0.25f, BREAD_OUT = 0.25f, BREAD_LOOP = 1.0f, BREAD_LOOPS = 3;
+static constexpr float BREAD_T = BREAD_IN + BREAD_LOOP * BREAD_LOOPS + BREAD_OUT;
+static bool heartsFull(float v) { return lroundf(v / 6.25f) >= 16; }   // (as the hearts page draws them: four whole)
 void Game::updateBlobWalk() {
   const int w = spriteW(lookSprite(form()));
   const int fm = pet.d.floorMess > FLOOR_MESS_SHOWN ? FLOOR_MESS_SHOWN : pet.d.floorMess;
@@ -574,16 +608,43 @@ void Game::updateBlobWalk() {
   if (form() == F_BB_BLOBBERT) { if (!items) xmin = -3; if (!fm && !boxOut) xmax = MW - w + 3; }   // too big for the screen: it squishes against the sides
   updateBall();
   if (blobTx_ > xmax) blobTx_ = (float)xmax;
-  if (blobX_ > xmax) blobX_ = (float)xmax;
   if (blobTx_ < xmin) blobTx_ = (float)xmin;
-  if (blobX_ < xmin) blobX_ = (float)xmin;
   blinkT_ -= dt;
   if (blinkT_ < -0.15f) blinkT_ = pet.rndRange(2.0f, 5.0f);
+  if (form() == F_TN_SLOSH) { rollSlosh(xmin, xmax); return; }   // (he rolls: no steps, no hop frame)
+  stillSlosh();
+  if (fill()) setFill(0);   // (the lump is Slosh's: nothing of it is kept by another look)
+  // Off their part of the floor (a scene left them over the box or a gift or against the wall, or the box came out
+  // under them): they hurry back onto it, a quick step every tenth of a second. (They used to jump there in one
+  // frame. Asleep, or a dropper, they're just put there.)
+  if (blobX_ > xmax || blobX_ < xmin) {
+    if (pet.sleeping || form() == F_DROPPER) { blobX_ = blobX_ > xmax ? (float)xmax : (float)xmin; hurryT_ = 0; }
+    else {
+      slideV_ = 0; inch_ = 0; breadT_ = -1;
+      if (stepT_ < 0.3f) stepT_ = 0.3f;   // (a moment's rest once they're back on it)
+      if ((hurryT_ -= dt) > 0) return;
+      hurryT_ = 0.1f;
+      const bool left = blobX_ > xmax;
+      const int x = (int)lroundf(blobX_) + (left ? -1 : 1);
+      blobX_ = (float)(left ? (x < xmax ? xmax : x) : (x > xmin ? xmin : x));
+      faceLeft_ = left; stepPhase_ = stepPhase_ ? 0 : 1;
+      return;
+    }
+  }
+  hurryT_ = 0;
   stepT_ -= dt;
   if (form() == F_AD_PUDDLE) { slidePuddle(xmin, xmax); return; }
   slideV_ = 0;
+  if (form() != F_AD_LOAF) { inch_ = 0; breadT_ = -1; }
+  if (breadT_ >= 0) {   // a loaf of bread doesn't walk (and wakes up a fella again if he dozes off or gets poorly)
+    breadT_ += dt;
+    if (breadT_ >= BREAD_T || pet.sleeping || sickShade()) { breadT_ = -1; stepT_ = 1.0f; }
+    stepPhase_ = 0;
+    return;
+  }
   if (stepT_ > 0) return;
   stepT_ = pet.rndRange(0.45f, 0.9f);
+  if (form() == F_AD_LOAF) { loafStep(xmin, xmax); return; }
   // (the hop / bob frame alternates only while a step is really taken: standing still they rest on the idle look.
   // Toggling it every tick kept a stopped Lil Blob flicking into its squashed hop frame, which read as the
   // landing's squash-and-wobble playing again, and could leave them stuck mid-hop when they stopped.)
@@ -622,6 +683,195 @@ void Game::slidePuddle(int xmin, int xmax) {
   if ((d > 0) != (blobTx_ - blobX_ > 0) || fabsf(blobTx_ - blobX_) < 0.05f) {   // there
     blobX_ = blobTx_; slideV_ = 0; stepT_ = pet.rndRange(0.8f, 2.4f);
     if (pet.rndf() < 0.3f) faceLeft_ = !faceLeft_;   // (a look back the way they came)
+  }
+}
+
+// Slosh has no feet either, and he doesn't hop: he rolls. A go of it is two or three times over to one side and back
+// to the other (a small roll to set off, full ones, and a smaller one to end on), then he sits a second or two. His
+// outline stays as it is (he's a bag of liquid: it's his skin that goes round) and his face turns with how far he has
+// rolled (drawSlosh). The liquid in him is a weight on a spring: it trails behind him as he goes, piles up the wall
+// he stops against, and goes on sloshing for a while after he has stopped. Now and then a go takes him somewhere
+// else on the floor (a little further one way than the other each time). Asleep or sick he doesn't roll.
+static constexpr float ROLL_A = 5.0f;        // how far a full roll takes him each way from where he sits upright (dots)
+static constexpr float ROLL_SECS = 3.0f;     // one roll there and back
+static constexpr float ROLL_END = 0.55f;     // how much of his swing is left when he stops at the end: he pulls up short, and the liquid carries on
+static constexpr float SLOSH_K = slosh::SPRING_K, SLOSH_DRAG = slosh::SPRING_DRAG;   // the liquid's spring (it sloshes about once a second) and its drag
+static constexpr float SLOSH_MAX = slosh::Q_MAX;             // ...and as far off to one side as it can get (dots)
+void Game::rollSlosh(int xmin, int xmax) {
+  stepPhase_ = 0; slideV_ = 0;
+  faceLeft_ = false;   // (he has no sides: his picture is never mirrored, here or in any scene)
+  stepT_ -= dt;
+  const float x0 = blobX_;
+  const bool off = blobX_ > xmax || blobX_ < xmin;
+  auto ease = [](float k) { k = clampFloat(k, 0, 1); return k * k * (3 - 2 * k); };
+  if (off || pet.sleeping || sickShade() || rollT_ < 0) {
+    // not rolling: he rights himself where he is. Off his part of the floor (a scene left him there, or the box came
+    // out under him) he scoots back onto it first (asleep he's just put there).
+    rollT_ = -1;
+    roll_ *= expf(-10.0f * dt);
+    if (fabsf(roll_) < 0.3f) roll_ = 0;
+    if (off) {
+      const float to = blobX_ > xmax ? (float)xmax : (float)xmin, step = 10.0f * dt;
+      blobX_ = pet.sleeping || fabsf(to - blobX_) <= step ? to : blobX_ + (to > blobX_ ? step : -step);
+      if (stepT_ < 0.3f) stepT_ = 0.3f;   // (a moment's rest once he's back on it)
+    } else if (!pet.sleeping && !sickShade() && stepT_ <= 0) {   // off he goes
+      const int room = xmax - xmin;
+      if (room < 3) stepT_ = 2;   // (nowhere to roll to)
+      else {
+        const float a = fminf(ROLL_A, room * 0.5f), lo = xmin + a, hi = xmax - a;   // (where he can sit upright and have room both ways)
+        const float c = clampFloat(roundf(blobX_), lo, hi);
+        rollIn_ = c - blobX_;
+        rollD_ = 0;
+        if (pet.rndf() < 0.35f) rollD_ = clampFloat(roundf(pet.rndRange(lo, hi)), fmaxf(lo, c - 6), fminf(hi, c + 6)) - c;
+        rollN_ = pet.rndf() < 0.5f ? 2 : 3;
+        const bool right = rollIn_ > 0 || (rollIn_ == 0 && pet.rndf() < 0.5f);   // (away from a wall he's up against)
+        rollA_ = right ? a : -a;
+        rollT_ = 0;
+      }
+    }
+  } else {
+    const float dur = rollN_ * ROLL_SECS, halves = 2.0f * rollN_;
+    const float u0 = rollT_ / dur;
+    rollT_ += dt;
+    const bool done = rollT_ >= dur;
+    const float u = done ? 1.0f : rollT_ / dur;
+    // (the swing builds up over the first half roll and dies down over the last, but not to nothing)
+    const float env = ease(u * halves) * (1.0f - (1.0f - ROLL_END) * ease((u - 1.0f) * halves + 1.0f));
+    const float o = done ? 0.0f : rollA_ * sinf(TAU_F * rollN_ * u) * env;
+    blobX_ += (o - roll_) + rollIn_ * (ease(u * halves) - ease(u0 * halves)) + rollD_ * (ease(u) - ease(u0));
+    blobX_ = clampFloat(blobX_, (float)xmin, (float)xmax);
+    roll_ = o;
+    if (done) { rollT_ = -1; blobX_ = roundf(blobX_); stepT_ = pet.rndRange(0.9f, 2.4f); }
+  }
+  sloshMove(blobX_ - x0);
+}
+
+// The liquid in him: left behind by however far he has just moved (dx dots, + to the right), pulled back to his middle
+// by the spring. (At home, rollSlosh; in YEET, screenYeet.)
+void Game::sloshMove(float dx) {
+  const int n = (int)(dt * 90.0f) + 1;
+  if (n > 12 || fabsf(dx) > 3) sloshQ_ = sloshV_ = 0;   // (a long gap, or he was put somewhere: it's level)
+  else {
+    const float h = dt / n;
+    for (int i = 0; i < n; i++) {
+      sloshQ_ -= dx / n;
+      sloshV_ += (-SLOSH_K * sloshQ_ - SLOSH_DRAG * sloshV_) * h;
+      sloshQ_ += sloshV_ * h;
+    }
+    if (fabsf(sloshQ_) > SLOSH_MAX) { sloshQ_ = sloshQ_ > 0 ? SLOSH_MAX : -SLOSH_MAX; sloshV_ = dt > 0 ? dx / dt : 0; }   // (up against his side: it's carried along)
+    if (dx == 0 && fabsf(sloshQ_) < 0.05f && fabsf(sloshV_) < 0.3f) sloshQ_ = sloshV_ = 0;   // (settled: too little to show)
+  }
+}
+
+// A frame of sitting still, for the scenes that draw him where he is (a pet, a gift, his medicine): he rights himself
+// and the liquid goes on settling, as it does at home when he stops rolling.
+void Game::settleSlosh() {
+  rollT_ = -1;
+  roll_ *= expf(-10.0f * dt);
+  if (fabsf(roll_) < 0.3f) roll_ = 0;
+  sloshMove(0);
+}
+
+// Slosh as he is right now: his face turned by how far he has rolled, the liquid where it has sloshed to, the lump of
+// what he has eaten floating in it (slosh::picture). Sitting upright with the liquid level and nothing eaten, it is his
+// sprite exactly. slop: his liquid thrown that much further to one side.
+slosh::Look Game::sloshLook(float slop) const {
+  slosh::Look L;
+  L.turn = roll_ * ROLL_TURN;
+  L.q = clampFloat(sloshQ_ + slop, -slosh::Q_MAX, slosh::Q_MAX);
+  L.lump = sloshLump();
+  return L;
+}
+void Game::drawSlosh(int x, int y, int mode, float slop) {
+  slosh::Look L = sloshLook(slop);
+  L.open = mode == 2;
+  drawSloshLook(x, y, mode, L);
+}
+// mode: as drawBlob's (0 awake, 1 eyes closed, 2 mouth open, 3 asleep)
+void Game::drawSloshLook(int x, int y, int mode, const slosh::Look& L) {
+  const Sprite& s = SPRITES[SPR_TN_SLOSH];
+  uint8_t sk = sickShade();
+  if (sk) {   // (as drawBlob: too poorly to open his eyes properly, and a shiver)
+    if (mode == 0) mode = 1;
+    if (mode != 3 && sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) x += ((int)(anim_ * 18) & 1) ? 1 : -1;
+  }
+  const int eyes = mode == 1 || mode == 3 ? 1 : 0;
+  uint8_t px[slosh::PX];   // (on the stack: it is small, and drawn every frame)
+  if (!slosh::picture(px, L)) { m_.sprite(x, y, L.open ? SPR_TN_SLOSH_EAT : SPR_TN_SLOSH, false, eyes, 0, SH_INK, sk); return; }
+  const Sprite st = {s.w, s.h, px};
+  m_.sprite(x, y, st, false, eyes, 0, SH_INK, sk);
+}
+
+// Loaf walks like an inchworm, his belly on the floor: his front half creeps out (one or two dots: more of his
+// middle), and when it stops his back half follows. Each step is one or the other.
+void Game::loafStep(int xmin, int xmax) {
+  stepPhase_ = 0;
+  if (inch_) {   // the back half catches up (asleep, the front just draws back in)
+    if (!pet.sleeping) blobX_ += faceLeft_ ? -inch_ : inch_;
+    inch_ = 0;
+    stepT_ = pet.rndRange(0.5f, 1.0f);
+    return;
+  }
+  if (pet.sleeping) return;
+  if (!sickShade() && heartsFull(pet.d.hunger) && heartsFull(pet.d.fun) && heartsFull(100 - pet.d.resent) && pet.rndf() < BREAD_CHANCE) {
+    breadT_ = 0;
+    return;
+  }
+  if (pet.rndf() < 0.3f) blobTx_ = (float)(int)pet.rndRange((float)xmin, (float)xmax + 0.99f);
+  const float d = blobTx_ - blobX_;
+  if (fabsf(d) >= 1) { faceLeft_ = d < 0; inch_ = fabsf(d) >= 2 ? 2 : 1; stepT_ = pet.rndRange(0.3f, 0.45f); }
+  else if (pet.rndf() < 0.15f) faceLeft_ = !faceLeft_;
+}
+
+// Loaf mid-creep: his picture with inch_ more columns of his middle let in, his back where it was and his front out.
+void Game::drawLoafInch(int x, int y, int mode) {
+  const Sprite& s = SPRITES[SPR_AD_LOAF];
+  uint8_t px[(20 + 2) * 11];   // (on the stack: the RAM for statics is full)
+  const int w = s.w + inch_, at = 16;   // (column 16: plain body, between his head and his tail end)
+  if (w * s.h > (int)sizeof px) return;
+  for (int r = 0; r < s.h; r++)
+    for (int c = 0; c < w; c++) px[r * w + c] = s.px[r * s.w + (c < at ? c : c < at + inch_ ? at : c - inch_)];
+  const uint8_t sk = sickShade();
+  if (sk && mode == 0) mode = 1;
+  const Sprite st = {(uint8_t)w, s.h, px};
+  m_.sprite(faceLeft_ ? x - inch_ : x, y, st, !faceLeft_, mode, 0, SH_INK, sk);   // (his head is at the left of his picture)
+}
+
+// Loaf as a loaf of bread (breadT_ seconds in): the morph in and out goes through a squashed lump, so the swap
+// happens while he's small. As bread his eyes are shut, content, and steam curls up off him.
+void Game::drawBread() {
+  const int lw = spriteW(SPR_AD_LOAF), lh = spriteH(SPR_AD_LOAF);
+  const int id = SPR_BREAD, bw = spriteW(id), bh = spriteH(id);
+  const int lx = (int)blobX_, bx = clampInt(lx + (lw - bw) / 2, 0, MW - bw);
+  const float t = breadT_;
+  const float k = t < BREAD_IN ? t / BREAD_IN : t > BREAD_T - BREAD_OUT ? (BREAD_T - t) / BREAD_OUT : 1.0f;   // 0 Loaf .. 1 bread
+  if (k < 0.5f) {   // Loaf, squashing down and out
+    const float q = k * 2;
+    const int w = (int)lroundf(lw + 3 * q), h = (int)lroundf(lh - 5 * q);
+    drawSquish(lx - (w - lw) / 2, FLOOR - h, SPR_AD_LOAF, w, h, !faceLeft_, 0);
+    return;
+  }
+  if (k < 1.0f) {   // the bread, rising out of the lump
+    const float q = (1 - k) * 2;
+    const int w = (int)lroundf(bw + 2 * q), h = (int)lroundf(bh - 7 * q);
+    drawSquish(bx - (w - bw) / 2, FLOOR - h, id, w, h, false, 0);
+    return;
+  }
+  m_.sprite(bx, FLOOR - bh, id, false, 1);
+  // heat lines: three short wavy lines rising off his crust, each a third of a loop behind the last. One loop is
+  // BREAD_LOOP seconds, and the bread sits for a whole number of them.
+  const Sprite& s = SPRITES[id];
+  const float lt = t - BREAD_IN;
+  for (int n = 0; n < 3; n++) {
+    const int c = bw / 2 + (n - 1) * 5;
+    int top = 0;
+    while (top < s.h && !s.px[top * s.w + c]) top++;
+    const float p = fmodf(lt / BREAD_LOOP + n / 3.0f, 1.0f);
+    const int rise = (int)(p * 4), y = FLOOR - bh + top - 2 - rise;
+    for (int i = 0; i < 3; i++) {   // three dots up, the middle one out to the side: a little squiggle that flips as it rises
+      const int sway = i == 1 ? (((rise + n) & 1) ? 1 : -1) : 0;
+      m_.set(bx + c + sway, y - i, SH_MID);
+    }
   }
 }
 
@@ -688,11 +938,15 @@ void Game::drawScene(bool withBlob) {
       m_.sprite((MW - spriteW(SPR_DROPPER)) / 2, 2, SPR_DROPPER);
       if ((int)(anim_ * 2) & 1) m_.smallCenter(21, "PUSH");   // blinks under the dropper's tip
     } else if (pet.sleeping) {
-      drawBlob(cx, cy, faceLeft_, 3, ((int)(anim_ * 1.2f) & 1));
+      if (f == F_TN_SLOSH) drawSlosh(cx, cy, 3);   // (dozed off mid-roll: he rights himself and the liquid settles)
+      else drawBlob(cx, cy, faceLeft_, 3, ((int)(anim_ * 1.2f) & 1));
       drawZzz(cx, cy, spriteW(idle), SH_INK);
     } else {
       const bool blink = blinkT_ < 0;
       if (f == F_AD_PUDDLE && !sickShade()) drawPuddle(blobX_, FLOOR, faceLeft_, blink ? 1 : 0, slideV_, true);
+      else if (f == F_TN_SLOSH) drawSlosh(cx, cy, blink ? 1 : 0);
+      else if (f == F_AD_LOAF && breadT_ >= 0) drawBread();
+      else if (f == F_AD_LOAF && inch_) drawLoafInch(cx, cy, blink ? 1 : 0);
       else drawBlob(cx, cy, faceLeft_, blink ? 1 : 0, stepPhase_ == 1);
       drawSickIcon(cx, cy, spriteW(idle));
       if (pet.grump > 0 && ((int)(anim_ * 2) & 1)) m_.sprite(clampInt(cx - 3, 0, MW), clampInt(cy - 2, 0, MH), SPR_ANGRY);
@@ -821,6 +1075,12 @@ void Game::drawWalkFella(int x, int floorY, bool blink, bool alt, float dist) {
   const Form f = form();
   const int art = lookSprite(f);
   if (f == F_AD_PUDDLE && !sickShade()) { drawPuddle((float)x, floorY, false, blink ? 1 : 0, 4.5f, false); return; }   // (it slides along: the goo trail behind is the walk's own)
+  if (f == F_TN_SLOSH) {   // he rolls along: over and back with the distance, his liquid a beat behind (no bobbing: he has no feet)
+    const float a = dist * (TAU_F / 12.0f);
+    slosh::Look L; L.turn = 0.4f * sinf(a); L.q = 0.9f * sinf(a - 1.2f); L.lump = sloshLump();
+    drawSloshLook(x, floorY - spriteH(art), blink ? 1 : 0, L);
+    return;
+  }
   if (f != F_BB_BLOBBERT && f != F_BB_BALLBOI) { drawBlob(x, floorY - spriteH(art), false, blink ? 1 : 0, alt); return; }
   const float k = fminf((float)WALK_BIG_W / spriteW(art), (float)WALK_BIG_H / spriteH(art));
   const int w = (int)lroundf(spriteW(art) * k), h = (int)lroundf(spriteH(art) * k);
@@ -1310,7 +1570,7 @@ void Game::drawToastyMeds(float t) {
     const float g = clampFloat((t - KNIFE_D0) / (KNIFE_D1 - KNIFE_D0), 0, 1);
     if (g < 1) {
       const int top = bot - hs + 1;
-      static uint8_t s[SHAPE_MAX * SHAPE_MAX];
+      static uint8_t* const s = bigNew<uint8_t>(SHAPE_MAX * SHAPE_MAX);
       shapeScale(id, w, hs, s);   // (at his own height, the picture exactly)
       const bool flat = hs <= 4;   // lying down: just its edges and the speckle (a face squashed that flat is a black bar)
       for (int r = 0; r < hs; r++) {
@@ -1357,19 +1617,61 @@ void Game::drawToastyMeds(float t) {
   }
 }
 
+// The scene's last frame is still in m_: try the fella standing on the floor at every x, facing either way, as home
+// will draw them, and keep the place their dots fit best (a dot where the scene has one of the same shade counts
+// most; where it has nothing, it counts against). Props in the scene can't fool it much: they would have to match
+// the fella's own outline. If nothing fits well enough (the scene ends with them somewhere home can't draw them),
+// blobX_ stays as the scene left it.
+static uint8_t sceneBuf[MW * MH];   // a whole scene's dots: the box trips draw into it, then pickUpFromScene keeps the last frame in it
+void Game::pickUpFromScene() {
+  const int idle = lookSprite(form());
+  const int w = spriteW(idle), cy = FLOOR - spriteH(idle), n = MW * (m_.h < MH ? m_.h : MH);
+  uint8_t* const last = sceneBuf;
+  memcpy(last, m_.d, n);
+  const int sickKeep = m_.sickKeep;
+  m_.sickKeep = 0;   // (the scenes draw them without the sickly speckle: with it, a sick fella's dots never fitted and they jumped back)
+  int best = -(1 << 30), bestX = (int)blobX_, need = 0;
+  bool bestFlip = faceLeft_;
+  // (the scenes' floor isn't always home's: some stand them a row or two lower or higher, so those heights are tried
+  // too; home can only draw them on its own floor, a dot's drop or hop at most)
+  static constexpr int8_t DYS[] = {0, 1, -1, 2, -2};
+  for (const int dy : DYS)
+    for (int flip = 0; flip < 2; flip++)
+      for (int x = -w / 2; x <= MW - w + w / 2; x++) {
+        m_.clear();
+        drawBlob(x, cy + dy, flip, 0, false);
+        int s = 0, lit = 0;
+        for (int i = 0; i < n; i++) {
+          if (!m_.d[i]) continue;
+          lit++;
+          s += last[i] == m_.d[i] ? 3 : last[i] ? 1 : -3;
+        }
+        // (ties: the nearer to where they were)
+        if (s > best || (s == best && abs(x - (int)blobX_) < abs(bestX - (int)blobX_))) { best = s; bestX = x; bestFlip = flip; need = lit * 2; }
+      }
+  memcpy(m_.d, last, n);
+  m_.sickKeep = sickKeep;
+  if (best < need) return;   // (under two-thirds of their dots in place: that's not them)
+  blobX_ = blobTx_ = (float)bestX; faceLeft_ = bestFlip; stepPhase_ = 0; slideV_ = 0;
+}
+
 void Game::screenAnim() {
   anT_ += dt;
   const float t = anT_;
   const int idle = lookSprite(form());
   const int w = spriteW(idle), h = spriteH(idle);
   const int cy = FLOOR - h;
+  // (a routine that draws the whole scene itself, fella and all: a look's own meal, its own trip to the box)
+  const bool wholeScene = ((an_ == AN_EAT_MEAL || an_ == AN_EAT_SNACK || an_ == AN_EAT_DIET) && !absorbsFood() && eatRoutine()) || (an_ == AN_POTTY && anArg_ == 1);
+  const bool isSlosh = form() == F_TN_SLOSH;
+  if (isSlosh && !wholeScene) settleSlosh();   // (the other scenes draw him where he sits: he rights himself and his liquid settles, as at home)
   switch (an_) {
     case AN_EAT_MEAL: case AN_EAT_SNACK: case AN_EAT_DIET: {
       constexpr float YUM_LEAD = 0.5f;   // all eaten: the happy "yum" lands this long before the scene ends
       if (t - dt < anLen_ - YUM_LEAD && t >= anLen_ - YUM_LEAD) sound(SND_YUM);
       if (absorbsFood()) { drawAbsorb(t); break; }
       if (const int r = eatRoutine()) {   // their own routine: a whole scene, frame for frame as previewed
-        const bool flash = eatfx::render(r, t, an_ != AN_EAT_SNACK, eatVar_, m_.d);
+        const bool flash = eatfx::render(r, t, an_ != AN_EAT_SNACK, eatVar_, m_.d, eatFrom_);
         if (flash) for (int i = 0; i < MW * MH; i++) m_.d[i] = m_.d[i] == 0 ? SH_INK : m_.d[i] == SH_INK ? 0 : m_.d[i];
         int n = 0; const float* cue = eatfx::chomps(r, n);
         for (int i = 0; i < n; i++) if (t - dt < cue[i] && t >= cue[i]) sound(SND_EAT);
@@ -1397,14 +1699,19 @@ void Game::screenAnim() {
     case AN_REFUSE: {
       const bool fl = ((int)(t * 4)) & 1;
       const int cx = clampInt((int)blobX_, 0, MW - w);   // (where they stand: no jump to the middle and back)
-      drawBlob(cx, cy, fl, 0, false);
+      if (isSlosh) drawSlosh(cx, cy, 0, 0.9f * sinf(t * TAU_F * 2.5f) * clampFloat(t / 0.3f, 0, 1) * clampFloat((anLen_ - t) / 0.3f, 0, 1));   // (he has no sides to shake his head to: his liquid goes from side to side, and settles)
+      else drawBlob(cx, cy, fl, 0, false);
       m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 2, 0, MH), SPR_ANGRY);
       if (t < dt * 1.5f) sound(SND_NOPE);
       break;
     }
     case AN_MEDS: {
       if (form() == F_TN_TOASTY) { drawToastyMeds(t); break; }   // (no needle for him: a knife slices the sickness off)
-      const int cx = w > MW - 12 ? MW - 8 - w : 4;   // (the very widest squeeze up against the wall to leave room for it)
+      int cx = w > MW - 12 ? (MW - 8 - w < -3 ? -3 : MW - 8 - w) : 4;   // (the very widest squeeze up against the wall to leave room for it, no further than home lets them)
+      if (isSlosh) {   // he takes it where he sits; too far right for the needle to be seen coming, he slides over as it comes
+        const float room = (float)(MW - w - spriteW(SPR_SYRINGE)), k = clampFloat(t / 0.6f, 0, 1);
+        cx = sceneFromX_ <= room ? (int)sceneFromX_ : (int)lroundf(sceneFromX_ + (room - sceneFromX_) * k * k * (3 - 2 * k));
+      }
       // Sick until the needle is in, then better bit by bit (sickLook): the speckle thins out, the shiver stops, and
       // at the end their eyes open: their own self again, for a moment before BETTER. Still sick after this dose
       // (anArg_ more to cure): nothing about them changes, they wince at the jab and that's all.
@@ -1441,9 +1748,9 @@ void Game::screenAnim() {
     case AN_POTTY: {
       if (anArg_ == 1) {   // in the box: the look's own routine draws the whole scene (fella, box, props) and cues the sounds
         const int r = (int)form(), n = clampInt(anPottyN_, 1, 3);
-        static uint8_t buf[MW * MH];
+        uint8_t* const buf = sceneBuf;
         drawLitter(0, pet.d.floorMess);   // (floor mess stays where it is)
-        pottyfx::render(r, t, n, pet.d.droppings > n ? pet.d.droppings - n : 0, anPottyX0_, buf);
+        pottyfx::render(r, t, n, pet.d.droppings > n ? pet.d.droppings - n : 0, anPottyX0_, buf, anPottyFrom_);
         for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (buf[y * MW + x]) m_.set(x, y, buf[y * MW + x]);
         pottyfx::Cue cs[32];
         const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 32);
@@ -1457,6 +1764,10 @@ void Game::screenAnim() {
       // on the floor (a protest): they squat where they are, with a grumble, and leave a pile
       const int x = clampInt((int)blobX_, 0, MW - w);
       const bool done = t > 1.9f, squat = t >= 0.5f && t < 2.2f;
+      if (isSlosh) {   // his lump is what he leaves: it shrinks away as he strains, and is gone as the pile lands
+        const int g = slosh::lumpOf(anPottyFrom_.fill);
+        sloshLump_ = t < 1.3f ? g : done ? 0 : (int)lroundf(g * (1.9f - t) / 0.6f);
+      }
       drawLitter(pet.d.droppings, pet.d.floorMess - (done ? 0 : 1));
       drawBlob(x, cy, false, squat ? 1 : 0, (t < 0.5f || t >= 2.2f) && ((int)(t * 6) & 1));
       if (anT_ >= anLen_) { blobX_ = blobTx_ = (float)x; faceLeft_ = false; }
@@ -1467,11 +1778,11 @@ void Game::screenAnim() {
       break;
     }
     case AN_LOCK: {   // the padlock snaps shut (arg 1) or springs open (arg 0) over them
-      const int cx = (MW - w) / 2;
+      const int cx = isSlosh ? clampInt((int)blobX_, 0, MW - w) : (MW - w) / 2;   // (Slosh: where he sits, the lock over him there)
       blobX_ = blobTx_ = (float)cx; faceLeft_ = false;   // (the lock is shown over the middle: they stay there after)
       drawBlob(cx, cy, false, anArg_ && t > 0.5f ? 1 : 0, !anArg_ && ((int)(t * 6) & 1));
       const bool shut = anArg_ ? t > 0.5f : t < 0.4f;
-      const int lx = MW / 2 - 4, ly = clampInt(cy - 11, 0, MH - 9);
+      const int lx = isSlosh ? clampInt(cx + w / 2 - 4, 0, MW - 12) : MW / 2 - 4, ly = clampInt(cy - 11, 0, MH - 9);
       // a little padlock: the body, and the shackle shut or swung open
       m_.rect(lx, ly + 4, 8, 5, SH_INK); m_.rect(lx + 3, ly + 5, 2, 2, SH_BG);
       if (shut) { m_.rect(lx + 1, ly + 1, 1, 3, SH_INK); m_.rect(lx + 6, ly + 1, 1, 3, SH_INK); m_.rect(lx + 2, ly, 4, 1, SH_INK); }
@@ -1640,7 +1951,14 @@ void Game::screenAnim() {
           m_.set(x0 + c, y0 + r - (crust ? lid : 0), p == 4 ? SH_MID : SH_INK);
         }
       } else {
-        drawSquish((MW - sw) / 2, FLOOR - sh, idle, sw, sh, false);
+        if (isSlosh) {
+          // Slosh swells where the others do, in the middle, but he gets there: over the first two beats he slides
+          // across from where he sat. (At his own size he's drawn as himself, lump and all: the scene starts as home left off.)
+          const float k = clampFloat(t / (2 * BEAT), 0, 1), e = k * k * (3 - 2 * k);
+          const float mid = (MW - w) * 0.5f, cxf = sceneFromX_ + (mid - sceneFromX_) * e + w * 0.5f;   // his middle
+          if (sw == w && sh == h) drawBlob((int)lroundf(cxf - w * 0.5f), FLOOR - h, false, 0, false);
+          else drawSquish((int)lroundf(cxf - sw * 0.5f), FLOOR - sh, idle, sw, sh, false);
+        } else drawSquish((MW - sw) / 2, FLOOR - sh, idle, sw, sh, false);
         // stars around them: two to start, a pair more with every swell, twinkling
         static const int8_t ST[6][2] = {{3, 5}, {MW - 8, 8}, {8, 14}, {MW - 6, 17}, {1, 20}, {MW - 12, 2}};
         const int stars = 2 + 2 * ((beat + 1) / 2 > 2 ? 2 : (beat + 1) / 2);
@@ -1667,6 +1985,19 @@ void Game::screenAnim() {
     default: break;
   }
   if (anT_ < anLen_) return;
+  // finished: no hard cut back home. The routines that draw the whole scene themselves leave the fella wherever the
+  // scene took them (Curly ate at the left, then popped up back where he'd stood): home carries on from there.
+  // (Big Ballboi's hamster sits still in the middle, as the scenes leave him. Before the pick-up: it draws him as home
+  // will, and with the hamster still where a step had slid him his dots didn't fit the scene's.)
+  ballHx_ = ballHy_ = ballHv_ = ballSq_ = 0; ballWasMoving_ = false;
+  sloshLump_ = -1;                    // (Slosh's lump: what he has eaten again, whatever the scene made of it)
+  // (Slosh: his own routines end with him upright and his liquid level, so that is how home finds him. The scenes that
+  // drew him where he sat leave him as he is: still settling, and home carries that on.)
+  if (wholeScene) { stillSlosh(); pickUpFromScene(); }
+  if (stepT_ < 0.8f) stepT_ = 0.8f;   // and a still beat before they wander off (no step, turn or slide on home's first frame),
+  stepPhase_ = 0; slideV_ = 0;        // standing on their idle frame (not a walk frame left over from before the scene)
+  inch_ = 0; breadT_ = -1;            // (Loaf: not mid-creep or a loaf of bread left over from before the scene, which stretched him or turned him to bread the moment he was home)
+  ballPrevX_ = blobX_;
   // finished: apply the effect
   switch (an_) {
     case AN_MEDS: {   // one dose cured one sickness (when it was given)
@@ -1676,7 +2007,11 @@ void Game::screenAnim() {
       break;
     }
     case AN_LOCK: say(anArg_ ? "LOCKED" : "UNLOCKED", 2.0f); break;
-    case AN_GIFT: say("THANKS!"); sound(SND_COIN); break;
+    case AN_GIFT: {   // what was inside, by name
+      static const char* const kGiftNames[] = {"A GIFT", "A FLOWER", "A SHELL", "A PEBBLE", "A BERRY", "A GEM"};
+      say(anArg_ > 0 && anArg_ <= GIFT_GEM ? kGiftNames[anArg_] : "A GIFT"); sound(SND_COIN);
+      break;
+    }
     case AN_WOKEN: {   // up: now what they were woken for
       const int ic = wakeFor_; wakeFor_ = -1; an_ = AN_NONE; setScreen(S_MAIN);
       if (ic == IC_FEED) feedMeal();
@@ -1846,7 +2181,7 @@ void Game::screenMeter() {
 static int dodgeHearts(float secs) { return heartsFor(secs, DODGE_HEART_AT); }
 // a Move or Jump game is over: the exercise it earns (by hearts), the count, the best so far
 static void gameDone(Game& g, int hs, float score, float& best) {
-  g.pet.exercise(4.0f + 6.0f * hs, 0.4f + 0.3f * hs);
+  g.pet.exercise(4.0f + 6.0f * hs, 0.4f + 0.3f * hs, 0.8f + 0.2f * hs);
   g.sv.lifeGames++;
   if (score > best) best = score;
 }
@@ -1871,7 +2206,15 @@ void Game::screenDodge() {
   char b[16];
   if (g.phase == 0) {
     memset(&g, 0, sizeof g);
-    g.x = g.tx = (float)((MW - w) / 2); g.next = 1.2f; g.phase = 1;
+    g.x = g.tx = (float)((MW - w) / 2); g.next = 1.2f; g.phase = 1; g.card = 1;
+  }
+  if (g.card > 0) {   // the card: how to play, before anything drops (it stays until a tap)
+    m_.smallCenter(GOY + 2, "TOUCH OR");
+    m_.smallCenter(GOY + 8, "HOLD TO");
+    m_.smallCenter(GOY + 14, "AVOID");
+    m_.smallCenter(GOY + 20, "OBJECTS");
+    if (in.tap && !onBack() && scrT_ > CARD_TAP_SECS) { g.card = 0; sound(SND_TAP); }
+    return;
   }
   g.t += dt;
   if (g.phase == 1) {
@@ -2052,15 +2395,14 @@ void Game::screenJump() {
   const int w = spriteW(sp), h = spriteH(sp), cy = FLOOR - h, fx = JUMP_FX;
   Jump& r = jp_;
   char b[16];
-  if (r.phase == 0) { memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.card = JUMP_CARD_SECS; }
-  if (r.card > 0) {   // the card: how to play, before anything comes at them (a tap starts the run, or it starts by itself)
+  if (r.phase == 0) { memset(&r, 0, sizeof r); r.next = 40; r.phase = 1; r.card = 1; }
+  if (r.card > 0) {   // the card: how to play, before anything comes at them (it stays until a tap starts the run)
     m_.smallCenter(GOY + 1, "TAP = JUMP");
     for (int x = 2; x < MW - 2; x += 2) m_.set(x, GOY + 8, SH_MID);
     m_.smallCenter(GOY + 11, "TAP IN AIR");
     m_.smallCenter(GOY + 17, "= DOUBLE");
     m_.smallCenter(GOY + 23, "JUMP");
-    r.card -= dt;
-    if (in.tap && !onBack() && r.card < JUMP_CARD_SECS - 0.3f) { r.card = 0; sound(SND_TAP); }
+    if (in.tap && !onBack() && scrT_ > CARD_TAP_SECS) { r.card = 0; sound(SND_TAP); }
     return;
   }
   // a couple of clouds drifting by in the bigger sky (slower than the ground, so they read as far away)
@@ -2135,7 +2477,7 @@ void Game::screenJump() {
 // ORBIT CATCH (Big Blorbus's game: in the Play menu in place of MOVE): the fella, as a little round chomper, circles a sun on one of two
 // orbits; tap to hop to the other one. Eat the planets, but not the spiky ones (3 tummy aches and it's over). 30 s.
 // Spiky planets never sit in the same slot on both orbits and always leave time to hop, so nothing is unavoidable.
-// Each round opens with a how-to card (ORBIT_CARD_SECS, or a tap); the round's clock and spawns wait for it.
+// Each round opens with a how-to card (up until a tap); the round's clock and spawns wait for it.
 // Each Big Blorbus has its own look here (eating is by angle and lane, so the look changes nothing): Big Blob is a
 // wobbly chomper, Big Ballboi rolls round in his hamster ball, the Alien Cat flies a little UFO with a tractor beam.
 // (o.stars counts the planets eaten, o.hits the tummy aches.)
@@ -2201,7 +2543,7 @@ void Game::orbitStep(float dtReal, bool tap, bool sim) {
     o.phase = 3; o.t = 0;
     if (!sim) {
       const int hs = orbitHearts(o.stars, o.hits);
-      pet.exercise(5.0f + 5.0f * hs, 0.2f * hs);
+      pet.exercise(5.0f + 5.0f * hs, 0.2f * hs, 1.0f + 0.2f * hs);
       sv.lifeGames++;
       if (o.stars > orbitBest_) orbitBest_ = o.stars;
       sound(hs >= 3 ? SND_WIN : SND_LOSE);
@@ -2212,15 +2554,14 @@ void Game::orbitStep(float dtReal, bool tap, bool sim) {
 void Game::screenOrbit() {
   Orbit& o = orb_;
   char b[16];
-  if (o.phase == 0) { memset(&o, 0, sizeof o); o.phase = 1; o.lastAst = -9; o.slot = -1; o.th = -1.0f; o.card = ORBIT_CARD_SECS; }   // (th < 0: the first star is a moment away)
-  if (o.phase == 1 && o.card > 0) {   // the card: how to play and what not to eat; the round's clock waits (a tap starts it, or it starts by itself)
+  if (o.phase == 0) { memset(&o, 0, sizeof o); o.phase = 1; o.lastAst = -9; o.slot = -1; o.th = -1.0f; o.card = 1; }   // (th < 0: the first star is a moment away)
+  if (o.phase == 1 && o.card > 0) {   // the card: how to play and what not to eat; the round's clock waits (it stays until a tap starts it)
     m_.smallCenter(GOY + 1, "ORBIT CATCH");
     for (int x = 2; x < MW - 2; x += 2) m_.set(x, GOY + 7, SH_MID);
     m_.smallCenter(GOY + 9, "TAP = HOP");
     m_.small(6, GOY + 16, "EAT");    orbPlanet(m_, 28, GOY + 18, true);
     m_.small(4, GOY + 23, "AVOID");  orbSpiky(m_, 29, GOY + 25);
-    o.card -= dt;
-    if (in.tap && !onBack() && o.card < ORBIT_CARD_SECS - 0.3f) { o.card = 0; sound(SND_TAP); }
+    if (in.tap && !onBack() && scrT_ > CARD_TAP_SECS) { o.card = 0; sound(SND_TAP); }
     return;
   }
   if (o.phase == 3) o.t += dt;   // the result screen's own clock
@@ -2590,7 +2931,8 @@ void meltStep(bool settle, int cx, int full) {
 
 void Game::screenEnding() {
   // Every life ends the same way: they melt into a puddle of goo and the dropper comes down over it. Then it's up to
-  // you: squeeze the bulb and let go, three times, to suck the puddle up. The dropper rises and the name page opens;
+  // you: squeeze the bulb and let go, three times, to suck the puddle up (each squeeze takes a third of it, the last
+  // one just like the others). The dropper rises and the name page opens;
   // "Let's goo!" leads to the opening scene, where one tap squeezes out the new blob.
   const int idle = lookSprite(form());
   const int w = spriteW(idle), h = spriteH(idle), cy = FLOOR - h;
@@ -2599,16 +2941,22 @@ void Game::screenEnding() {
   const int cx = (MW - w) / 2;
   const int dw = spriteW(SPR_DROPPER), dh = spriteH(SPR_DROPPER), dx0 = (MW - dw) / 2, tipX = dx0 + dw / 2;
   const int lowY = FLOOR - 1 - dh;                                         // dropper's tip just above the puddle
-  constexpr float T_MELT = 0.8f, T_POOL = 5.4f, T_SUCK = 2.0f, T_UP = ENDING_UP_AT;   // T_SUCK / T_UP: after the last squeeze
+  // T_GULP: how long a squeeze's goo takes to go up. T_RISE / T_UP: after the last squeeze, when the dropper starts up and is up
+  constexpr float T_MELT = 0.8f, T_POOL = 5.4f, T_GULP = 0.5f, T_RISE = 0.9f, T_UP = ENDING_UP_AT;
   const bool waiting = t >= ENDING_WAIT_AT && suckAt_ < 0;                 // the dropper is down, waiting for you
 
-  // your finger: press squeezes the bulb, letting go sucks some goo up
+  // your finger: press squeezes the bulb, letting go sucks some goo up. Every squeeze is a press of its own: it
+  // counts once the finger has really lifted (a touch that drops out for a frame under a held finger is not three
+  // squeezes).
   int dx, dy;
   if (waiting) {
-    if (in.pressed && inMatrix(in.px, in.py, dx, dy)) { squeezing_ = true; sound(SND_STRETCH); }
-    if (squeezing_ && !in.down) {
-      squeezing_ = false; endPulls_++; pullAt_ = t; sound(SND_POOF);
-      if (endPulls_ >= ENDING_PULLS) { suckAt_ = t; sound(SND_BLOW); }   // the last of it goes up the tube
+    if (in.pressed && !squeezing_ && inMatrix(in.px, in.py, dx, dy)) { squeezing_ = true; liftT_ = 0; sound(SND_STRETCH); }
+    if (squeezing_) {
+      liftT_ = in.down ? 0 : liftT_ + dt;
+      if (liftT_ >= 0.08f) {
+        squeezing_ = false; liftT_ = 0; endPulls_++; pullAt_ = t; sound(SND_POOF);
+        if (endPulls_ >= ENDING_PULLS) { suckAt_ = t; sound(SND_BLOW); }   // that was the last of it
+      }
     }
   }
   if (t >= T_MELT && t - dt < T_MELT) sound(SND_MELT);                     // they start to melt
@@ -2648,12 +2996,10 @@ void Game::screenEnding() {
     bool room = true;                                                      // (a tall fella stands where the words go: they wait for it to sink)
     for (int y = 0; y < 6 && room; y++) for (int x = 0; x < MW; x++) if (ML.g[y][x]) { room = false; break; }
     if (room) m_.smallCenter(0, t < 1.6f ? (recycled ? "BYE BYE" : "OH NO") : why);
-  } else if (s < 0) {                                                     // each squeeze takes a third of it
+  } else {                                                                // each squeeze takes a third of it, the last one too
     float rem = 1.0f;
-    if (endPulls_ > 0) rem = 1.0f - ((endPulls_ - 1) + (t - pullAt_ >= 0.5f ? 1.0f : (t - pullAt_) / 0.5f)) / (float)ENDING_PULLS;
+    if (endPulls_ > 0) rem = 1.0f - ((endPulls_ - 1) + (t - pullAt_ >= T_GULP ? 1.0f : (t - pullAt_) / T_GULP)) / (float)ENDING_PULLS;
     pool = (int)(full * rem + 0.5f);
-  } else if (s < T_SUCK) {
-    pool = (int)(full * (1.0f / ENDING_PULLS) * (1 - s / T_SUCK));         // the last third, shrinking as it's sucked up
   }
   if (pool > 0) {                                                          // the puddle of goo
     m_.rect(MW / 2 - pool, FLOOR, pool * 2, 1, SH_MID);
@@ -2663,17 +3009,14 @@ void Game::screenEnding() {
     const int x = dx0;
     int y = lowY, spr = SPR_DROPPER;
     if (t < ENDING_WAIT_AT) y = -dh + (int)((t - T_POOL) / (ENDING_WAIT_AT - T_POOL) * (lowY + dh));   // coming down
-    else if (s < 0) {                                                      // waiting for your squeezes
+    else if (s < T_RISE) {                                                 // waiting for your squeezes (and the last one going up, the same way)
       if (squeezing_) spr = SPR_DROPPER_SQ;
       for (int i = 0; i < endPulls_; i++) m_.set(tipX, y + dh - 2 - i, SH_MID);   // goo already in the glass
-      if (fmodf(t, 1.0f) < 0.7f) m_.small(0, 3, "PUSH");                    // blinks beside the bulb
+      if (s < 0 && fmodf(t, 1.0f) < 0.7f) m_.small(0, 3, "PUSH");           // blinks beside the bulb
       for (int i = 0; i < ENDING_PULLS; i++) m_.rect(i * 3, 9, 2, 2, i < endPulls_ ? SH_INK : SH_MID);   // squeezes so far
-    } else if (s < T_SUCK) {                                               // the goo climbs up the glass
-      const int up = ENDING_PULLS - 1 + (int)(s / T_SUCK * 3);
-      for (int i = 0; i < up; i++) m_.set(tipX, y + dh - 2 - i, SH_MID);
-    } else if (s < T_UP) y = lowY - (int)((s - T_SUCK) / (T_UP - T_SUCK) * (lowY - 2));
+    } else if (s < T_UP) y = lowY - (int)((s - T_RISE) / (T_UP - T_RISE) * (lowY - 2));
     else y = 2;                                                            // up top (a finger is still down: see above)
-    if (s >= T_SUCK) for (int i = 0; i < 4; i++) m_.set(tipX, y + dh - 2 - i, SH_MID);   // full of goo
+    if (s >= T_RISE) for (int i = 0; i < ENDING_PULLS; i++) m_.set(tipX, y + dh - 2 - i, SH_MID);   // the goo, in the glass
     m_.sprite(x, y, spr);
   }
 }

@@ -159,7 +159,7 @@ void Game::startPop() {
   }
   P.start = popCount();
   P.cur = popPick(); P.next = popPick();
-  P.card = POP_CARD_SECS;
+  P.card = 1;
   P.phase = 1;
   selIcon_ = IC_PLAY;
   setScreen(S_POP);
@@ -182,7 +182,7 @@ void Game::popEnd(bool won) {
   P.won = won; P.phase = 3; P.overT = 0;
   // cleared before the ceiling moved: 4. Cleared after one drop: 3. Cleared at all: 2. Lost, but at least as many popped as there were at the start: 1.
   P.hearts = won ? (P.drops == 0 ? 4 : P.drops == 1 ? 3 : 2) : (P.popped >= P.start ? 1 : 0);
-  pet.exercise(4.0f + 5.0f * P.hearts, 0.3f + 0.2f * P.hearts);
+  pet.exercise(4.0f + 5.0f * P.hearts, 0.3f + 0.2f * P.hearts, 0.8f + 0.2f * P.hearts);
   sv.lifeGames++;
   sound(won ? SND_WIN : SND_LOSE);
 }
@@ -255,14 +255,13 @@ void Game::screenPop() {
     endChoice_ = P.overT > RESULT_TAP_SECS;
     return;
   }
-  if (P.card > 0) {   // the card: how to play, with the five kinds along the bottom (a tap starts it, or it starts by itself)
+  if (P.card > 0) {   // the card: how to play, with the five kinds along the bottom (it stays until a tap starts it)
     m_.smallCenter(OY, "SLIDE = AIM");
     m_.smallCenter(OY + 6, "LET GO =");
     m_.smallCenter(OY + 12, "FIRE");
     m_.smallCenter(OY + 18, "MATCH 3");
     for (int k = 1; k < PK_COUNT; k++) bubble(m_, 2 + (k - 1) * 8, OY + 24, k);
-    P.card -= dt;
-    if (in.tap && P.card < POP_CARD_SECS - 0.3f) { P.card = 0; sound(SND_TAP); }
+    if (in.tap && !onBack() && scrT_ > CARD_TAP_SECS) { P.card = 0; sound(SND_TAP); }
     return;
   }
   // ---- play ----

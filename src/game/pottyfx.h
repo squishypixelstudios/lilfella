@@ -19,17 +19,28 @@ enum Routine : uint8_t {
 };
 
 struct Cue { float t; Sound s; };
+// How the fella stood when the trip began, for the routines that carry on from it. Slosh's does: its first frame is the
+// picture home was showing (his lump, how far over he was rolled, where his liquid was), on the row home has him on,
+// and the lump is what turns into the poop. The others don't look at this.
+struct From {
+  int fill = 0;         // Slosh: the meals in his lump (0..slosh::FILL_MAX)
+  float turn = 0;       // Slosh: how far his face was turned (radians, see slosh::Look)
+  float q = 0, v = 0;   // Slosh: how far his liquid was off to one side (dots), and how fast it was going (dots a second)
+};
 
 // how long routine r runs (seconds) for a trip of n poops (1-3), for a fella starting at x0 (see render)
 float duration(int r, int n, int x0);
 // draw routine r at time t into buf (40x28 shades 0..3, cleared first). n: poops this trip (1-3);
 // before: poops already in the box; x0: where the fella stands when the trip starts (left dot column). A fella
 // standing well to the right walks over first.
-void render(int r, double t, int n, int before, int x0, uint8_t* buf);
+void render(int r, double t, int n, int before, int x0, uint8_t* buf, const From& from = From());
 // the sounds, in time order: fills out (up to max) and returns how many
 int cues(int r, int n, int x0, Cue* out, int max);
 // where the fella stands (left dot column) when routine r is over
 int endX(int r, int x0);
+// does routine r start from where the fella stood, on home's own row, however far right that is? (Else a fella
+// standing well to the right is slid over to its mark first, and it draws them a row lower than home does.)
+bool startsInPlace(int r);
 // the routine's name for previews ("Squeeze in", "Tea cozy", ...)
 const char* title(int r);
 

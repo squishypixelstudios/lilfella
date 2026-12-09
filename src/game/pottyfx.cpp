@@ -2,6 +2,7 @@
 #include "pottyfx.h"
 #include "sprites.h"
 #include "lcd.h"
+#include "slosh.h"
 #include <math.h>
 #include <string.h>
 #include <initializer_list>
@@ -26,6 +27,7 @@ uint8_t* MAIN = nullptr;   // the frame, while a layer is open
 uint8_t LAY[EW * EH];
 int NP = 1, BEFORE = 0;    // poops this trip, poops already in the box
 D X0 = 4;                  // where the fella starts
+From FROM;                 // ...and how (pottyfx.h: Slosh carries on from it)
 Cue* CQ = nullptr; int CN = 0, CMAX = 0;   // collecting the sound cues (render: CQ == nullptr)
 
 inline D jr(D x) { return floor(x + 0.5); }
@@ -628,7 +630,7 @@ void loaf(D t) {
 // face: the eyes and mouth too (eyes left out when shut). Scaled by its shape, so the outline never breaks.
 void puddleShape(D x, D w, D h, int outline, bool face, bool shut) {
   const int W = (int)mn(SHAPE_MAX, mx(1, jr(w))), H = (int)mn(SHAPE_MAX, mx(1, jr(h)));
-  static uint8_t s[SHAPE_MAX * SHAPE_MAX];
+  static uint8_t* const s = bigNew<uint8_t>(SHAPE_MAX * SHAPE_MAX);
   shapeScale(SPR_AD_PUDDLE, W, H, s);
   for (int r = 0; r < H; r++) for (int c = 0; c < W; c++) {
     const uint8_t v = s[r * W + c];
@@ -815,28 +817,100 @@ void puff(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// SLOSH: a lava lamp. Hops up onto the rim of the box; the poop sinks slowly down through his liquid and out.
+// SLOSH: a lava lamp. Rolls over to the box and up onto its rim. The lump of what he has eaten, floating in his
+// liquid, draws itself in and darkens into a poop, which sinks slowly down through him and out. (Nothing eaten: a
+// lump gathers out of his liquid first. Two or three poops: the lump gives a piece to each.)
+// He is drawn with slosh::picture, the picture home draws him with, on the row home stands him on, from where he
+// stood and how (FROM), and he ends upright with his liquid level: no jump into the trip and none out of it. On the
+// floor he rolls; the only time he leaves it is up onto the box and down again.
 // ---------------------------------------------------------------------------------------------------------
+constexpr D SL_FLOOR = FL - 12, SL_RIM = FL - 15;   // his top row on the floor (home's) and sat up on the rim
+constexpr D SL_HOP = 18, SL_ON = 25, SL_OFF = 16;   // his left column where he leaves the floor, on the rim, and where he comes down
+constexpr D SL_SINK = 0.9, SL_TURN = 0.36, SL_DARK = 0.12;   // seconds: a poop sinking through him; the lump drawing in for it; the last of that, darkening
+inline D sloshEnd(D x0) { return mn(x0, 13); }      // where he ends up: where he was, or beside the box if that's where the box now is
+struct SloshT { D tA, tUp, tSink, tOff, tDown, tHome, end; };
+SloshT sloshTimes(D x0, int np) {
+  SloshT T;
+  T.tA = 0.3 + fabs(SL_HOP - x0) / 20;                        // over to the box
+  T.tUp = T.tA + 0.4;                                          // up onto its rim
+  T.tSink = T.tUp + 0.4;                                       // the first poop starts down
+  T.tOff = T.tSink + SL_SINK + 0.3 + G * (np - 1);             // the last is out: off he comes
+  T.tDown = T.tOff + 0.5;
+  T.tHome = T.tDown + 0.3 + fabs(SL_OFF - sloshEnd(x0)) / 20;  // and back
+  T.end = T.tHome + 0.2;
+  return T;
+}
+using slosh::rollTurn; using slosh::rollSlop;   // (how a roll turns his face and throws his liquid: slosh.h, as in his meal)
+inline D landSlop(D way, D s) { return s < 0 ? 0 : way * 0.9 * sin(s * 7) * exp(-s * 2.5); }   // he comes down: it surges on the way he was going, and swings back
+void sloshPut(D x, D y, D turn, D q, int lump, bool shut) {
+  slosh::Look L;
+  L.turn = (float)turn; L.q = (float)mx(-slosh::Q_MAX, mn(slosh::Q_MAX, q)); L.lump = lump;
+  const Sprite& s = SPRITES[SPR_TN_SLOSH];
+  uint8_t px[slosh::PX];
+  if (!slosh::picture(px, L)) { put(SPR_TN_SLOSH, x, y, PO().S(shut)); return; }
+  for (int r = 0; r < s.h; r++) for (int c = 0; c < s.w; c++) {
+    const uint8_t v = px[r * s.w + c];
+    if (!v) continue;
+    set(x + c, y + r, v == 4 ? 2 : 3);
+    if (v == 2 && shut && c + 1 < s.w && !px[r * s.w + c + 1]) set(x + c + 1, y + r, 3);   // (eyes closed: a dash each, as home's blink)
+  }
+}
 void slosh(D t) {
-  const D tUp = 1.1, tSink = 1.5, SK = 0.9, tOff = tSink + SK + 0.3 + EX(), tHome = tOff + 1.1;
-  cue(tUp, SND_BOUNCE); for (int k = 0; k < NP; k++) { cue(tSink + k * G, SND_BUBBLE); cue(tSink + k * G + SK, SND_PLOP); } cue(tOff, SND_BOUNCE); cue(tHome, SND_SPARKLE);
-  D x = X0, y = FL - 11;
-  if (t < 0.7) { x = jr(lerp(X0, 18, pr(t, 0, 0.7))); y -= stepBob(t); }
-  else if (t < tUp) { const D k = ez(pr(t, 0.7, tUp)); x = jr(lerp(18, 25, k)); y = jr(lerp(FL - 11, FL - 15, k) - sin(k * PI) * 4); }
-  else if (t < tOff) { x = 25; y = FL - 15; }
-  else if (t < tOff + 0.5) { const D k = ez(pr(t, tOff, tOff + 0.5)); x = jr(lerp(25, 16, k)); y = jr(lerp(FL - 15, FL - 11, k) - sin(k * PI) * 4); }
-  else { x = jr(lerp(16, X0, pr(t, tOff + 0.5, tHome))); y = FL - 11 - stepBob(t); }
+  const SloshT T = sloshTimes(X0, NP);
+  cue(T.tUp, SND_BOUNCE); for (int k = 0; k < NP; k++) { cue(T.tSink + k * G, SND_BUBBLE); cue(T.tSink + k * G + SL_SINK, SND_PLOP); } cue(T.tOff, SND_BOUNCE); cue(T.tHome, SND_SPARKLE);
+  // where he is, how far over he's rolled, where his liquid is, at any moment of the trip
+  const D endX = sloshEnd(X0), d1 = SL_HOP - X0, d2 = endX - SL_OFF;
+  auto pose = [&](D tt, D& x, D& y, D& turn, D& q) {
+    x = X0; y = SL_FLOOR; turn = 0; q = 0;
+    if (tt < T.tA) { const D k = pr(tt, 0, T.tA); x = X0 + d1 * ez(k); turn = rollTurn(d1, k); q = rollSlop(d1, k); }
+    else if (tt < T.tUp) { const D kl = pr(tt, T.tA, T.tUp), k = ez(kl); x = lerp(SL_HOP, SL_ON, k); y = lerp(SL_FLOOR, SL_RIM, k) - sin(k * PI) * 4; turn = 0.6 * sin(kl * PI); q = -1.0 * sin(kl * PI) * ez(mn(1, kl * 3)); }
+    else if (tt < T.tOff) { x = SL_ON; y = SL_RIM; q = landSlop(1, tt - T.tUp); }
+    else if (tt < T.tDown) { const D kl = pr(tt, T.tOff, T.tDown), k = ez(kl); x = lerp(SL_ON, SL_OFF, k); y = lerp(SL_RIM, SL_FLOOR, k) - sin(k * PI) * 4; turn = -0.6 * sin(kl * PI); q = 1.0 * sin(kl * PI) * ez(mn(1, kl * 3)); }
+    else { const D k = pr(tt, T.tDown, T.tHome); x = SL_OFF + d2 * ez(k); if (tt < T.tHome) { turn = rollTurn(d2, k); q = rollSlop(d2, k); } q += landSlop(-1, tt - T.tDown); }
+    for (int k = 0; k < NP; k++) { const D s = tt - (T.tSink + k * G + SL_SINK); if (s >= 0) q += 0.3 * sin(s * 9) * exp(-s * 5); }   // each one out ripples it
+    // (as home left him: still rolled over a little, his liquid still swinging)
+    turn += FROM.turn * (1 - ez(pr(tt, 0, 0.35)));
+    q += slosh::carryOn(FROM.q, FROM.v, tt);
+    q *= 1 - ez(pr(tt, T.tHome - 0.15, T.tHome + 0.1));   // level by the end: home picks up from there
+    x = jr(x); y = jr(y);
+  };
+  D x, y, turn, q;
+  pose(t, x, y, turn, q);
+  // the lump: g0 to begin with. Each poop takes its piece: the lump draws in to the size of one (SL_TURN), darkens
+  // (SL_DARK), and that goes down, leaving what's left for the next
+  const int g0 = slosh::lumpOf(FROM.fill);
+  auto left = [&](int k) { return g0 * (NP - 1 - k) / NP; };   // the lump once poop k has gone
+  int lump = g0, dark = 0;                                     // dark: 1 its lower half has darkened, 2 all of it
+  for (int k = 0; k < NP; k++) {
+    const D t0 = T.tSink + k * G;
+    const int was = k ? left(k - 1) : g0, one = (int)mx(left(k), slosh::LUMP_POO);
+    if (t < t0 - SL_TURN) break;
+    if (t < t0 - SL_DARK) { lump = (int)jr(lerp(was, one, pr(t, t0 - SL_TURN, t0 - SL_DARK))); dark = 0; }
+    else if (t < t0) { lump = one; dark = t < t0 - SL_DARK / 2 ? 1 : 2; }
+    else { lump = left(k); dark = 0; }
+  }
   int landed = 0;
-  for (int k = 0; k < NP; k++) landed += fall(k, t, tSink + k * G + SK, x + 6, FL - 4, 0.15);
+  for (int k = 0; k < NP; k++) landed += fall(k, t, T.tSink + k * G + SL_SINK, SL_ON + 6, SL_RIM + 10, 0.15);
   box(BEFORE + landed);
   open();
-  put(SPR_TN_SLOSH, x, y, PO().S(t > tSink && t < tOff));
+  sloshPut(x, y, turn, q, lump, t > T.tSink - SL_TURN && t < T.tOff);
   close();
-  for (int k = 0; k < NP; k++) {   // sinking through him, slowly, like wax
-    const D t0 = tSink + k * G;
-    if (t >= t0 && t < t0 + SK) { const D kk = pr(t, t0, t0 + SK); put(SPR_POO, x + 6 + jr(sin(kk * 5 + k) * 1.5), jr(lerp(y + 4, y + 9, kk))); }
+  if (dark) {   // the lump, turning: where it floats
+    slosh::Look L; L.q = (float)q; L.lump = lump;
+    int c, r;
+    if (slosh::lumpSpot(L, c, r)) { for (int i = -1; i <= 1; i++) set(x + c + i, y + r, 3); if (dark > 1) set(x + c, y + r - 1, 3); }
   }
-  for (int k = 0; k < NP; k++) fall(k, t, tSink + k * G + SK, x + 6, FL - 4, 0.15);
+  for (int k = 0; k < NP; k++) {   // sinking through him, slowly, like wax: from where it floated, a wander to one side and back, out of his bottom
+    const D t0 = T.tSink + k * G;
+    if (t < t0 || t >= t0 + SL_SINK) continue;
+    D sx, sy, st, sq; pose(t0, sx, sy, st, sq);
+    slosh::Look L; L.q = (float)sq; L.lump = (int)mx(left(k), slosh::LUMP_POO);
+    int c = 7, r = slosh::SURF + 1;
+    slosh::lumpSpot(L, c, r);
+    const D kk = pr(t, t0, t0 + SL_SINK);
+    put(SPR_POO, x + jr(lerp(c, 7, mn(1, kk * 3)) + sin(kk * 2 * PI) * 1.5) - 1, y + jr(lerp(r, 11, kk)) - 1);
+  }
+  for (int k = 0; k < NP; k++) fall(k, t, T.tSink + k * G + SL_SINK, SL_ON + 6, SL_RIM + 10, 0.15);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1054,7 +1128,7 @@ void nimbus(D t) {
   const D tUp = 1.4, tGo = 1.8, tBack = 2.4 + EX(), tHome = tBack + 1.4;
   cue(0.3, SND_WHOOSH); cue(tUp, SND_BUBBLE); for (int k = 0; k < NP; k++) cue(tGo + k * G + 0.45, SND_PLOP); cue(tBack, SND_WHOOSH); cue(tHome, SND_SPARKLE);
   D x = X0, by = FL - 11;
-  const D hover = jr(sin(t * 3));
+  const D hover = jr(sin(t * 3) * (1 - pr(t, tHome - 0.4, tHome)));   // (the bobbing dies away as he gets home: he ends where home floats him)
   const D xOver = BX + (BWD - 17) / 2;   // (over the middle of the box)
   if (t < tUp) { const D k = ez(pr(t, 0, tUp)); x = jr(lerp(X0, xOver, k)); by = jr(lerp(FL - 11, 1, k)); }
   else if (t < tBack) { x = xOver; by = 1; }
@@ -1108,8 +1182,8 @@ void bigBlobbert(D t) {
   D sq = 0;
   if (t < tSq) sq = ez(pr(t, 0, tSq)); else if (t < tUn) sq = 1; else sq = 1 - ez(pr(t, tUn, tUn + 0.5));
   w = jr(lerp(36, 24, sq)); h = jr(lerp(25, 27, sq));
-  D x = jr(lerp(2, 0, sq));
-  if (t > tUn + 0.5) { const D k = t - tUn - 0.5; w = jr(36 + sin(k * 14) * 2 * exp(-k * 4)); x = 2; }
+  D x = t < tUn ? jr(lerp(2, 0, sq)) : 0;   // (he stays against the wall after: home keeps him there while the box is out)
+  if (t > tUn + 0.5) { const D k = t - tUn - 0.5; w = jr(36 + sin(k * 14) * 2 * exp(-k * 4)); }
   // the arm: from his right side, over to above the box
   D reach = 0;
   if (t >= tArm && t < tBack) reach = ez(pr(t, tArm, tArm + 0.9)); else if (t >= tBack && t < tBack + 0.7) reach = 1 - ez(pr(t, tBack, tBack + 0.7));
@@ -1152,7 +1226,7 @@ void bigBallboi(D t) {
   D x = 6;
   if (t < tRoll) x = jr(lerp(6, 0, ez(pr(t, 0, tRoll))));
   else if (t < tEnd + 0.2) x = 0;
-  else x = jr(lerp(0, 6, ez(pr(t, tEnd + 0.2, tEnd + 1.0))));
+  else x = jr(lerp(0, 1, ez(pr(t, tEnd + 0.2, tEnd + 1.0))));   // (only a dot back off the wall: further would be over the box, where home won't have him)
   for (int k = 0; k < NP; k++) { const D t0 = tFire + k * F; if (t >= t0 && t < t0 + 0.12) x -= 1; }
   int landed = 0;
   for (int k = 0; k < NP; k++) landed += arc(k, t, tFire + k * F, x + 27, FL - 13, 3, 0.65);
@@ -1224,7 +1298,7 @@ const Entry TABLE[] = {
   {sprout, 4.7, G, "Helicopter leaf"},
   {spiky, 5.1, G, "Ceiling cactus, pot hat"},
   {puff, 3.9, G, "Let-go balloon"},
-  {slosh, 4.0, G, "Lava lamp"},
+  {slosh, 4.0, G, "Lava lamp"},   // (his length is sloshTimes': it goes by how far he rolls)
   {wobbles, 5.0, G, "Slinky hoop"},
   {mallow, 4.2, G, "Toasting stick"},
   {toasty, 2.9, 0.8, "Pop-up toaster"},
@@ -1245,11 +1319,13 @@ static_assert(sizeof(TABLE) / sizeof(TABLE[0]) == P_COUNT, "one routine per look
 // opening frame sliding left), and every time after that moves along by the walk.
 constexpr int START_MAX = 6;   // the furthest right a routine starts from
 bool fixedSpot(int r) { return r == P_BIG_BLOBBERT || r == P_BIG_BALLBOI || r == P_ALIEN; }   // (the giants stay where they are)
-D preWalk(int r, int x0) { return !fixedSpot(r) && x0 > START_MAX ? (x0 - START_MAX) / 16.0 : 0; }
+bool startsInPlace(int r) { return r == P_SLOSH; }   // (he rolls over from wherever he is himself)
+D preWalk(int r, int x0) { return !fixedSpot(r) && !startsInPlace(r) && x0 > START_MAX ? (x0 - START_MAX) / 16.0 : 0; }
 
 float duration(int r, int n, int x0) {
   if (r <= P_NONE || r >= P_COUNT) return 0;
   n = n < 1 ? 1 : n > 3 ? 3 : n;
+  if (r == P_SLOSH) return (float)sloshTimes(x0, n).end;   // (how far he has to roll, there and back)
   return (float)(preWalk(r, x0) + TABLE[r].base + TABLE[r].perExtra * (n - 1));
 }
 
@@ -1265,11 +1341,11 @@ void boxFor(int r, D t, D len) {
   BX = (int)jr(lerp(BX_HOME, BX_BIG, k)); BWD = EW - BX;
 }
 
-void render(int r, double t, int n, int before, int x0, uint8_t* buf) {
+void render(int r, double t, int n, int before, int x0, uint8_t* buf, const From& from) {
   memset(buf, 0, EW * EH);
   if (r <= P_NONE || r >= P_COUNT) return;
   const D pre = preWalk(r, x0);
-  B = buf; NP = n < 1 ? 1 : n > 3 ? 3 : n; BEFORE = before; CQ = nullptr;
+  B = buf; NP = n < 1 ? 1 : n > 3 ? 3 : n; BEFORE = before; CQ = nullptr; FROM = from;
   boxFor(r, t, duration(r, NP, x0));
   TNOW = t;
   PREWALK = t < pre;
@@ -1297,9 +1373,10 @@ int endX(int r, int x0) {
   switch (r) {
     case P_DAPPER: return 10;          // by the sink
     case P_BOOP: return 10;
-    case P_BIG_BLOBBERT: return 2;
-    case P_BIG_BALLBOI: return 6;
+    case P_BIG_BLOBBERT: return 0;
+    case P_BIG_BALLBOI: return 1;
     case P_ALIEN: return 3;
+    case P_SLOSH: return (int)sloshEnd(x0);
     default: return start;
   }
 }

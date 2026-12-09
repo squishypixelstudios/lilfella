@@ -66,7 +66,8 @@ class Matrix {
   void rect(int x, int y, int w, int h, uint8_t s);
   // sprite in dots. mode: 0 awake, 1 eyes closed, 2 mouth open. fill: shade for the body inside the outline (0 = none).
   // sick: the body gets a sickly speckle (every other dot inside the outline, in `sick` shade; 0 = not sick)
-  void sprite(int x, int y, int id, bool flip = false, int mode = 0, uint8_t fill = 0, uint8_t ink = SH_INK, uint8_t sick = 0);
+  void sprite(int x, int y, int id, bool flip = false, int mode = 0, uint8_t fill = 0, uint8_t ink = SH_INK, uint8_t sick = 0) { sprite(x, y, SPRITES[id], flip, mode, fill, ink, sick); }
+  void sprite(int x, int y, const Sprite& sp, bool flip = false, int mode = 0, uint8_t fill = 0, uint8_t ink = SH_INK, uint8_t sick = 0);   // (one made on the fly)
   // 5x7 text in dots (6 dot advance)
   void text(int x, int y, const char* s, uint8_t sh = SH_INK);
   void textCenter(int y, const char* s, uint8_t sh = SH_INK);
@@ -91,5 +92,18 @@ inline int spriteH(int id) { return SPRITES[id].h; }
 // out: w * h dots, the codes of Sprite::px (0 empty, 1 outline, 2 eye, 3 mouth, 4 grey). w, h: 1..SHAPE_MAX.
 constexpr int SHAPE_MAX = 64;
 void shapeScale(int id, int w, int h, uint8_t* out);
+
+// Big scratch buffers. Every `static T buf[N];` in the game takes N * sizeof(T) of the board's internal RAM for good,
+// and that RAM is short: the system, the screen and the audio channel live in it too (v1.1.3's YEET buffers left the
+// AMOLED-1.8 without enough to start its sound). So a scratch buffer of 4 KB or more that only one game or one
+// animation uses is declared
+//     static uint8_t* const buf = bigNew<uint8_t>(N);
+// instead: it is taken the first time that line is reached, zeroed, and kept for good, from the board's 8 MB PSRAM
+// (the simulator and the web page: the ordinary heap). Mind that it is a pointer: sizeof(buf) is not the buffer's
+// size. Only inside a function (one at file scope would be taken before the board has set the PSRAM up). Buffers the
+// home screen draws with every frame stay plain arrays: the PSRAM is slower to reach.
+void* bigAlloc(size_t bytes);              // never null: out of memory stops the game
+template <class T> inline T* bigNew(int n) { return (T*)bigAlloc(sizeof(T) * (size_t)n); }
+extern void* (*bigAllocHook)(size_t bytes);   // where bigAlloc gets its (zeroed) memory; set by the board's start-up
 
 }  // namespace lf

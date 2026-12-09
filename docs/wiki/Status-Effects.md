@@ -275,7 +275,7 @@ still going at bedtime ends there (they come home and go to sleep).
   (Clean still works: the mess can be cleaned up while they are away). The attention icon stays off.
 - **When they're back:** often with a wrapped gift, bottom left. Inside: a flower, a shell, a pebble, a berry or, rarely, a gem.
   The healthier they are, the more often they find something (55% of trips at health 0, 95% at full health).
-- **Tap the gift** to open it: the lid pops off and the treasure rises out (`THANKS!`, and they like that). It waits until you do.
+- **Tap the gift** to open it: the lid pops off and the treasure rises out (the screen says what it was, `A SHELL` say, and they like that). It waits until you do.
 
 ## Overfed (hidden)
 

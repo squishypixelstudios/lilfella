@@ -13,10 +13,13 @@
 #include "lcd.h"
 #include "pet.h"
 #include "save.h"
+#include "slosh.h"
+#include "eatfx.h"
+#include "pottyfx.h"
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.3";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.5";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -31,7 +34,7 @@ constexpr int SETTINGS_ROW_H = 37;     // row height: 74 physical px, about 6 mm
 constexpr int SETTINGS_ROWS = 4;       // rows on a page; under them one more row holds the Back and More buttons, side by side
 constexpr int SETTINGS_NAV_Y = SETTINGS_Y0 + SETTINGS_ROWS * SETTINGS_STEP;   // y of that row (it is SETTINGS_ROW_H tall)
 constexpr int SETTINGS_BACK_X = 16, SETTINGS_MORE_X = 94, SETTINGS_NAV_W = 74;   // Back on the left, More on the right (a page with no More: Back takes the whole row)
-// The About page: the developer buttons, two by two (34 tall: a third taller than the 26 they were), and BACK under them
+// The developer page: its buttons, two by two (34 tall), and BACK under them. The About page's BACK is in the same place.
 constexpr int ABOUT_X0 = 6, ABOUT_X1 = 94, ABOUT_BTN_W = 84, ABOUT_BTN_H = 34, ABOUT_GAP = 4, ABOUT_DEV_Y = 78;
 constexpr int ABOUT_BACK_X = 52, ABOUT_BACK_Y = 180, ABOUT_BACK_W = 80;
 constexpr uint32_t AUTO_OFF_MS[5] = {5000, 0, 15000, 30000, 60000};   // untouched this long: the screen turns off
@@ -49,12 +52,12 @@ constexpr float NEWBORN_AWAKE = 1800.0f;  // a fresh Lil Blob's bedtime doesn't 
                                           // teaches the light comes at 6-9 minutes), and one still going at 30 minutes runs on into the night
 constexpr float ENDING_WAIT_AT = 6.8f;  // an ending: they melt, and the dropper is down over the puddle, waiting for your push
 constexpr int ENDING_PULLS = 3;       // an ending: squeezes needed to suck the puddle up
-constexpr float ENDING_UP_AT = 3.0f;   // seconds after the last squeeze when the dropper is back up top: the name page opens
+constexpr float ENDING_UP_AT = 2.0f;   // seconds after the last squeeze when the dropper is back up top: the name page opens
 constexpr float EAT_SECS = 2.6f;        // eating: bites (Lil Blunkus and Lil Fella)
 constexpr float ABSORB_SECS = 6.0f;     // eating: walk over, stretch round the food, it dissolves (Lil Blob, Lil Blub)
 constexpr float GAME_IDLE_SECS = 30.0f; // a game (or the scrub) left untouched this long goes back to the home screen
-constexpr float ORBIT_CARD_SECS = 4.0f;  // ORBIT CATCH: its how-to card goes on its own after this long, or at a tap
-constexpr float JUMP_CARD_SECS = 4.0f;    // JUMP: the how-to card (tap = jump, tap again = double jump) goes on its own after this long, or at a tap
+constexpr float CARD_HOME_SECS = 5.0f;  // a game's how-to card left untouched: dimmed after Auto off's time, home this long after that (Auto off Never: it stays)
+constexpr float CARD_TAP_SECS = 0.3f;   // a game's how-to card stays up until it's tapped; taps this soon after the game opens don't count
 // ---- POP: the bubble shooter (pop.cpp) ----
 constexpr int POP_COLS = 8;             // bubbles across (the odd rows hold one fewer, half a bubble along)
 constexpr int GAME_MH = 43;             // the games have the whole screen: the icons are put away and the LCD is this many rows of dots (28 on the home screen)...
@@ -64,7 +67,6 @@ constexpr int POP_SAFE_ROWS = 7;        // rows that fit above the line; a bubbl
 constexpr int POP_START_ROWS = 3;       // full rows to start with...
 constexpr int POP_START_EXTRA = 4;      // ...and up to this many more hanging under them
 constexpr int POP_DROP_EVERY = 8;       // shots between the ceiling coming down a row
-constexpr float POP_CARD_SECS = 4.0f;   // the how-to card goes on its own after this long, or at a tap
 constexpr float POP_MAX_ANG = 1.31f;    // aim: up to 75 degrees either side of straight up
 // The five kinds of bubble: no colours on this LCD, so they differ by what's inside them.
 enum PopKind : uint8_t { PK_NONE, PK_X, PK_TRIANGLE, PK_DIAMOND, PK_EMPTY, PK_BLACK, PK_COUNT };
@@ -89,7 +91,7 @@ enum Screen : uint8_t {
   S_MAIN, S_MENU, S_ANIM, S_METER, S_DODGE, S_JUMP, S_ORBIT, S_EVOLVE, S_POP, S_YEET, S_SCRUB, S_LOCK,
   S_WAKE,   // WAKE UP? (Feed or Play while they're asleep for the night). (The LCD screens run S_MAIN..S_ENDING)
   S_ENDING,
-  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_POWER,
+  S_SETTINGS, S_CONFIRM, S_FRIENDS, S_JOURNAL, S_ABOUT, S_POWER, S_DEV,
   S_COUNT
 };
 // The games (and POP, YEET, ...) use the whole screen: no icons, a taller LCD (GAME_MH rows), and a BACK button top right.
@@ -153,7 +155,7 @@ class Game {
   uint32_t epoch = 0;
   float idleSec = 0;
   bool clockOk = false;
-  int timeScale = 1;   // debug fast-forward
+  int timeScale = 1;   // debug fast-forward (the developer page's Speed: 1, 5, 100, 1000)
   bool showTouch = false;
 
   void simulate(float seconds, bool away);
@@ -169,11 +171,13 @@ class Game {
   bool seenLook(int f) const { return f == F_BABY || (sv.journal >> f & 1u); }   // (Lil Blob: everyone starts as one)
   int journalCount(int stage, int* total) const;   // looks raised in a stage (0 Lil Blob .. 4 Big Blorbus; -1 all), total = how many there are
   void debugAct(int which);   // tests / web page: 0 feed meal, 1 snack, 2 clean, 3 meds, 5 dodge, 6 meter, 7 settings, 8 squeeze the dropper now
-  bool debugSetLook(Form f);  // developer option (Settings > About, Stage select): become this look now (false: no path to it)
-  int debugNextLevel() const; // developer option (Settings > About, LEVEL UP): the stage whose look picker would open next (1-3, 4 Big Blorbus; 0 none)
+  bool debugSetLook(Form f);  // developer option (the developer page, Stage select): become this look now (false: no path to it)
+  int debugNextLevel() const; // developer option (the developer page, LEVEL UP): the stage whose look picker would open next (1-3, 4 Big Blorbus; 0 none)
   bool debugLevelUp();        // ... and go there now: the age jumps to that stage's start, so the picker opens on the home screen
   bool devLevelUp_ = false;   // LEVEL UP was pressed: the picker opens even at night or with the light off (cleared when it opens)
   bool stageSelect_ = false;  // the Journal page is being used as the Stage select list
+  int devTaps_ = 0;           // devHook's own count (cleared by setScreen)
+  Screen devFrom_ = S_ABOUT;  // where the developer page was opened from: its BACK goes there
 
  private:
   struct In {
@@ -215,6 +219,7 @@ class Game {
   bool squeezing_ = false;    // ending: your finger is squeezing the bulb
   int endPulls_ = 0;          // ending: squeezes done so far (ENDING_PULLS needed to suck it all up)
   float pullAt_ = -1;         // ending: when the last squeeze was let go
+  float liftT_ = 0;           // ending: how long the finger has been off the bulb (a squeeze counts once it has really lifted)
   bool nameFresh_ = true;       // the name on the page is still a random one: the first key you type replaces it
   char nameBuf_[12] = "";       // the name on the name page (random, see pickName)
   int nameSeed_ = 0;
@@ -240,8 +245,36 @@ class Game {
   float blobX_ = 12, blobTx_ = 12;
   bool faceLeft_ = false;
   float stepT_ = 0.6f, blinkT_ = 3;
+  float hurryT_ = 0;   // off their part of the floor: seconds to their next quick step back onto it (updateBlobWalk)
   int stepPhase_ = 0;
   float slideV_ = 0;   // Puddle doesn't step: it slides (dots a second, + to the right)
+  int inch_ = 0;       // Loaf creeps like an inchworm: how many dots his front half is out ahead of his back (0: together)
+  float breadT_ = -1;  // Loaf's rare idle: seconds into being a round loaf of bread (-1: he isn't one)
+  void loafStep(int xmin, int xmax);
+  void drawLoafInch(int x, int y, int mode);
+  void drawBread();
+  // Slosh doesn't step or hop: he rolls to one side and back to the other, and the liquid in him sloshes about
+  float rollT_ = -1;   // seconds into the rolling he's doing (-1: sitting still)
+  float rollA_ = 0;    // ...how far it takes him each way (dots; + if it sets off to the right)
+  float rollIn_ = 0;   // ...how far he first has to get from a wall to have room for it (dots, + to the right)
+  float rollD_ = 0;    // ...and how far along the floor he'll have wandered by the end of it
+  int rollN_ = 2;      // ...and how many times there and back
+  float roll_ = 0;     // how far he is rolled over from upright right now (dots along the floor, + to the right)
+  float sloshQ_ = 0, sloshV_ = 0;   // the liquid: how far it is off to one side of him (dots, + right), and how fast it's going
+  void stillSlosh() { rollT_ = -1; roll_ = sloshQ_ = sloshV_ = 0; }   // upright, the liquid level: as his picture is
+  void rollSlosh(int xmin, int xmax);
+  void settleSlosh();         // a frame of sitting still: he rights himself and the liquid goes on settling (the scenes that draw him where he is)
+  slosh::Look sloshLook(float slop = 0) const;                    // as he is now: how far he's rolled, where his liquid is, the lump in him
+  void drawSlosh(int x, int y, int mode, float slop = 0);         // ...drawn (slop: his liquid thrown that much further to one side: his way of hopping)
+  void drawSloshLook(int x, int y, int mode, const slosh::Look& look);   // any picture of him (the games, the walk)
+  void sloshMove(float dx);   // the liquid: he has just moved dx dots (at home, and in YEET)
+  // His lump: what he has eaten since his last trip to the box, floating in his liquid (slosh.h). Each meal makes it a
+  // size bigger, up to slosh::FILL_MAX; at the box it turns into the poop and goes. Kept in the save (pad1[1] bits 5-6).
+  int fill() const { return (pet.d.pad1[1] >> 5) & 3; }
+  void setFill(int n) { pet.d.pad1[1] = (uint8_t)((pet.d.pad1[1] & ~(3 << 5)) | (clampInt(n, 0, slosh::FILL_MAX) << 5)); }
+  int sloshLump_ = -1;        // a scene's own say on the lump's size (slosh::Look::lump) while it plays; -1: as much as he has eaten
+  int sloshLump() const { return sloshLump_ >= 0 ? sloshLump_ : slosh::lumpOf(fill()); }
+  float sceneFromX_ = 0;      // where he stood when the scene being shown began (he glides to its mark from there)
   Form lastForm_ = F_COUNT;
   int evoSel_ = 0;
 public:   // (the simulator tests the evolution tree)
@@ -262,11 +295,11 @@ public:   // (the simulator tests the evolution tree)
   void blobSprite(Form f, int& idle, int& alt, int& sleep) const;
   float ballHx_ = 0;
   // JUMP: a side-scroller, tap to jump the things coming at you
-  struct Jump { int phase, hitX, air2, cause, sinceP, wallDone, nextP; float t, dist, y, vy, next, score, boost, card; struct { float x; uint8_t w, h, kind, by; bool on; uint8_t dj; } ob[6]; } jp_{};   // wallDone: double-jumped over a tall wall (needed for the 4th heart); nextP: things to come before the next power-up; card: seconds the how-to card has left (0 = playing)
+  struct Jump { int phase, hitX, air2, cause, sinceP, wallDone, nextP; float t, dist, y, vy, next, score, boost, card; struct { float x; uint8_t w, h, kind, by; bool on; uint8_t dj; } ob[6]; } jp_{};   // wallDone: double-jumped over a tall wall (needed for the 4th heart); nextP: things to come before the next power-up; card: > 0 while the how-to card is up (0 = playing)
   void jumpStep(float dtReal, bool press, bool sim);   // one tick of JUMP (sim = look-ahead for tests: no spawning, sounds or rewards)
   float runBest_ = 0;
   // ORBIT CATCH: the fella circles a sun on one of two orbits eating planets, tap to hop between them (Big Blorbus's game: in the Play menu in place of MOVE)
-  struct Orbit { int phase, lane, stars, hits, slot, lastAst, gk; float t, th, lanePos, flash, gulp, gx, gy; struct { float a; uint8_t lane, kind; bool on; } it[14]; float card; } orb_{};   // (stars: planets eaten, hits: tummy aches; gulp/gx/gy/gk: the last bite; card: seconds the how-to card has left, 0 = playing)
+  struct Orbit { int phase, lane, stars, hits, slot, lastAst, gk; float t, th, lanePos, flash, gulp, gx, gy; struct { float a; uint8_t lane, kind; bool on; } it[14]; float card; } orb_{};   // (stars: planets eaten, hits: tummy aches; gulp/gx/gy/gk: the last bite; card: > 0 while the how-to card is up)
   int orbitBest_ = 0;
   void orbitStep(float dtReal, bool tap, bool sim);
   void migrateLooks();                                  // saves from before the evolution tree: re-pack the picked looks
@@ -298,7 +331,7 @@ public:
   // POP (Play menu): a bubble shooter after Puzzle Bobble. Aim, fire, match three of a kind (pop.cpp).
   struct Pop {
     int phase;                    // 1 aiming, 2 a bubble in flight, 3 over (a moment to see how), 4 the result
-    float t, card, overT, ang, bx, by, vx, vy, shake, carry;   // card: seconds the how-to card has left; ang: the aim (0 = straight up)
+    float t, card, overT, ang, bx, by, vx, vy, shake, carry;   // card: > 0 while the how-to card is up; ang: the aim (0 = straight up)
     int drops, sinceDrop, shots, popped, start, hearts;  // drops: rows the ceiling has come down; start: bubbles at the start
     bool aiming, won;
     uint8_t cur, next;            // the bubble in the launcher, and the one after it (PopKind)
@@ -325,6 +358,8 @@ private:
   void drawGameBack(Frame& f);          // the games' furniture, in place of the icons
   float gameIdle_ = 0;        // seconds a game screen has gone untouched (GAME_IDLE_SECS: back home)
   Screen gameScr_ = S_MAIN;
+  bool onGameCard() const;    // a game showing its how-to card (it waits for a tap)
+  bool cardDimmed() const;    // ...left untouched past Auto off's time: dimmed, and home CARD_HOME_SECS later
 
 public:
   // Clean (soap icon): scrub the mess away. Rub a finger back and forth; suds build up and every poop since the last
@@ -350,6 +385,8 @@ public:
     float nextOb;
     float bodyX;             // SpikyBoi: where his pot (the launcher) stands; only his cactus flies, on its spring
     float raise;             // SpikyBoi: how far the spring holds the cactus up over the pot while aiming (dots)
+    float air;               // Cheeks: how full of air his cheeks are (1 off the sling; each bounce lets some out)
+    float lastFx;            // Slosh: where he was last drawn (his liquid is left behind by however far he has moved since)
     YeetOb ob[YEET_OBS];
     struct { float x, y, vx, vy, life; uint8_t k; } pt[YEET_PARTS];   // k: a Trail (yeet.cpp)
   } yt_{};
@@ -359,10 +396,11 @@ public:
 private:
   void startYeet();
   void screenYeet();
-  void drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode);
+  void drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode, int own = -1);   // own: a picture of their own (Cheeks)
+  bool drawYeetSlosh(float cx, float cy, bool squashed);   // Slosh, drawn as at home (never scaled, his lump in him); false: not drawn
 
   // mini-games
-  struct Dodge { int phase, hitX; float t, x, tx, next, score; bool left; struct { float x, y, v; uint8_t kind, w, h; bool on; } it[10]; } dg_{};
+  struct Dodge { int phase, hitX; float t, x, tx, next, score, card; bool left; struct { float x, y, v; uint8_t kind, w, h; bool on; } it[10]; } dg_{};
   float dodgeBest_ = 0;   // best Dodge time since power-on
   void screenJump();
   void screenOrbit();
@@ -395,7 +433,7 @@ private:
   bool tapPending_ = false;   // a plain tap sounds only if nothing else did that frame (see sound())
   void autosave(bool force, bool passive = false);   // passive: nobody asked for it (the screen going off)
   void applyOfflineCatchUp();
-  int offlineEnding_ = 0;     // an ending that happened while the game was closed (Ending); shown when it next opens
+  int offlineEnding_ = 0;     // an ending nobody has seen yet: it happened while the game was closed or the screen was off (Ending). It plays when the screen is next on
   void newPet();
   void endLife(int ending);
   void logFriend(int ending);   // add the current fella to the friends log
@@ -405,7 +443,7 @@ private:
   bool endChoice_ = false;       // this frame is a game's result: REPLAY is shown top left, opposite BACK (endButtons)
   void endButtons(Frame& f);     // ...drawn and answered
   void sayLong(const char* s);   // a line too long for the LCD: it scrolls across the top once
-  void platformDefaults();       // a fresh save's settings that depend on the device (AMOLED: NIGHT, brightness 3)
+  void platformDefaults();       // a fresh save's settings that depend on the device (AMOLED: NIGHT)
   uint16_t needIcons() const;    // the icons that would fix what's wrong now (a bit per IconId)
   void chatTick();               // all is well: now and then they have something to say (the call icon lights)
   uint32_t autoOffMs() const { return AUTO_OFF_MS[sv.eq[2] < 5 ? sv.eq[2] : 0]; }   // 0 = never
@@ -448,6 +486,8 @@ private:
   int pottyPending_ = 0; float pottyAge_ = 0;   // a trip to the box they made while you weren't looking at the home screen
   int pottyN_ = 1, anPottyN_ = 1;               // how many poops that trip left (1-3), and in the trip being shown
   int anPottyX0_ = 0;                           // where they stood when the trip being shown started (its routine: pottyfx)
+  pottyfx::From anPottyFrom_;                   // ...and how (Slosh: his lump, how far he was rolled, where his liquid was)
+  void dropPotty();                             // a trip that will never be shown
   void mainInput();
   bool iconTapped(int& which) const;
   bool inMatrix(int x, int y, int& dx, int& dy) const;
@@ -456,6 +496,7 @@ private:
   void screenMenu();
   void feedMeal();
   void screenAnim();
+  void pickUpFromScene();   // a scene drawn whole (eatfx, pottyfx) has ended: home picks them up where its last frame shows them
   void screenMeter();
   void screenDodge();
   void screenEvolve();
@@ -470,6 +511,7 @@ public:
   float eatSecs() const;
   uint8_t eatVar_ = 0;        // the routine's random variant, picked every feed (eatfx.h VARIANTS: Marshy's wall, Toasty's seasoning)
   int eatFromX_ = 0;          // where they stood when the food came (the Lil Blob's meal is laid out from it: see drawAbsorb)
+  eatfx::From eatFrom_;       // ...and how, for the routines that carry on from it (Slosh)
   const uint8_t* dots() const { return m_.d; }   // the LCD dots (tests)
 private:
   float ballHy_ = 0, ballHv_ = 0, ballSq_ = 0, ballPrevX_ = 0; int ballRun_ = 1; bool ballWasMoving_ = false;   // Big Ballboi's hamster
@@ -510,7 +552,9 @@ private:
   void pageFriends(Frame& f);
   void pageJournal(Frame& f);
   void pageAbout(Frame& f);
-  void pagePower(Frame& f);   // Settings > About > POWER: how the battery is being looked after
+  void pageDev(Frame& f);     // the developer options
+  void devHook();             // the way in to that page: only in a build that has dev_private.inc (pages.cpp); otherwise does nothing
+  void pagePower(Frame& f);   // the developer page > Battery: how the battery is being looked after
   void eraseAll();            // Settings → Erase everything
   bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true, int reach = 0);   // reach: extra px around it that still count (a lone button; one near the bottom edge also takes everything under it)
   bool tapIn(int x, int y, int w, int h) const;

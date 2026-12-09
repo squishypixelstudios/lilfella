@@ -35,9 +35,11 @@ Trust runs out. (This ending used to be called "ran away".) Ignoring your fella 
 1. The caption appears: BYE BYE or THANK YOU (with sparkles) for a Recycled ending, otherwise OH NO and the reason.
 2. Your fella slowly melts into a puddle. Their own dots turn to goo and run down to the floor, so each look melts as itself: most sag from the top, jellies slide to one side, puffs cave in, some drip, some sink into their own puddle, and an overfed fella lets go all at once.
 3. The dropper comes down over the puddle and waits. PUSH blinks on the screen.
-4. Squeeze the dropper and let go. It sucks up a part of the puddle. Do this three times to suck up all of it.
-5. The dropper rises back up. About three seconds after the last squeeze, the name screen opens on its own. You do not need to shake the device or tap anything.
+4. Squeeze the dropper and let go. It sucks up a third of the puddle. Do this three times to suck up all of it; each squeeze works the same way.
+5. The dropper rises back up. About two seconds after the last squeeze, the name screen opens on its own. You do not need to shake the device or tap anything.
 6. Name the new blob, then tap **Let's goo!**
 7. The opening scene shows the dropper again. Tap once to squeeze out the new blob.
+
+If a life ends while the screen is off, none of this happens yet. The ending waits and plays from step 1 the next time the screen is on.
 
 The fella's record goes into [Old Friends and Journal](Old-Friends-and-Journal.md), with their look, name, ending, and age.

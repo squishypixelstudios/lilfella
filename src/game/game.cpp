@@ -15,7 +15,8 @@ namespace lf {
 //                     index+1 in the list the path so far allows, see the evolution tree below)
 //   pet.d.pad0[1]     LOCK (1 = locked)
 //   pet.d.pad1[0]     care mistakes
-//   pet.d.pad1[1]     bit0 light off, bit1 looks packed in the evolution-tree layout, bits2-4 the Big Blorbus pick
+//   pet.d.pad1[1]     bit0 light off, bit1 looks packed in the evolution-tree layout, bits2-4 the Big Blorbus pick,
+//                     bits5-6 Slosh's lump: meals eaten since his last trip to the box (Game::fill)
 //   pet.d.pad2        first-hour lessons (see game.h)
 
 static const char* const kNames[] = {   // a new blob's random name (11 characters at most)
@@ -142,8 +143,8 @@ void Game::begin() {
   pet.rng = (plat->randomSeed() ^ 0xA5A5A5A5u) | 1u;
   nowMs = plat->millis();
   if (sv.hasBlob) migrateLooks();
-  if (sv.volume > 5) sv.volume = 3;
-  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 2;
+  if (sv.volume > 5) sv.volume = 4;   // (a value that can't be: the new save's)
+  if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 4;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
   showTouch = false; sv.eq[1] = 0;   // (the touch overlay's Settings row is gone: off, also in a save that had it on)
   updateClock();
@@ -296,16 +297,18 @@ void Game::endLife(int ending) {
   logFriend(ending);
   sv.hasBlob = 0;
   pet.d.exploring = 0;
-  anArg_ = ending; suckAt_ = -1; squeezing_ = false; endPulls_ = 0; pullAt_ = -1;
+  offlineEnding_ = 0;
+  anArg_ = ending; suckAt_ = -1; squeezing_ = false; endPulls_ = 0; pullAt_ = -1; liftT_ = 0;
   sound(ending == END_RECYCLED ? SND_WIN : SND_SAD);   // the caption; the melt has its own sound (screenEnding)
   stayAwake();
   setScreen(S_ENDING);
   autosave(true);
 }
 
-// A fresh save on an AMOLED: the NIGHT screen (black costs it nothing), Sound 3 and Brightness 3.
+// A fresh save on an AMOLED: the NIGHT screen (black costs it nothing). (Sound and Brightness are 4 on every board,
+// saveDefaults: an AMOLED used to start at 3 and 3, the LCD at 3 and 2.)
 void Game::platformDefaults() {
-  if (plat->nightByDefault()) { sv.eq[0] = 1; sv.volume = 3; sv.brightness = 3; }
+  if (plat->nightByDefault()) sv.eq[0] = 1;
   sv.fixes |= FIX_NIGHT;
 }
 
@@ -492,6 +495,7 @@ static const char* const kChat[] = {
   "I NAMED MY FAVORITE DOT. IT'S GARY.",
   "YOU HAVE A NICE FACE. BIG BUT NICE.",
   "I THINK THE BACK BUTTON IS WATCHING ME.",
+  "GOO GOO GOO, I GOT SOME APPLES, GOO GOO GOO, YOU GOT SOME TOO",
 };
 // The morning after a night of 2 or more wake-ups, one of these waits on the call icon.
 static const char* const kMorning[] = {
@@ -697,6 +701,21 @@ void Game::backHomeForSleep() {
   if (scr == S_MENU || scr == S_METER || scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB || scr == S_LOCK || scr == S_WAKE || scr == S_SETTINGS || scr == S_CONFIRM) setScreen(S_MAIN);
 }
 
+bool Game::onGameCard() const {
+  switch (scr) {
+    case S_DODGE: return dg_.phase == 1 && dg_.card > 0;
+    case S_JUMP: return jp_.phase == 1 && jp_.card > 0;
+    case S_ORBIT: return orb_.phase == 1 && orb_.card > 0;
+    case S_POP: return pop_.card > 0;
+    case S_YEET: return yt_.phase == 0;
+    default: return false;
+  }
+}
+bool Game::cardDimmed() const {
+  const uint32_t offMs = autoOffMs();
+  return offMs && onGameCard() && gameIdle_ * 1000 >= offMs;
+}
+
 void Game::updatePower() {
   // left untouched for a few seconds: the screen goes off (unless Settings says never). The motion sensor is not
   // used any more (it is switched off, see hal), so this no longer waits for the device to be laid flat.
@@ -717,7 +736,7 @@ void Game::updatePower() {
   if (!keepOn && idleSec > 90.0f && offMs) {   // untouched for 1.5 minutes: off (unless Auto off is Never: on, at full brightness)
     if (screenOn_) backHomeForSleep();
     screenOn_ = false;
-  } else if (!keepOn && idleSec > 20.0f && offMs) {   // untouched for 20 s: dimmed (not with Auto off on Never: that keeps the set brightness)
+  } else if ((!keepOn && idleSec > 20.0f && offMs) || cardDimmed()) {   // untouched for 20 s (a game's how-to card: Auto off's time): dimmed (not with Auto off on Never: that keeps the set brightness)
     bright_ = (uint8_t)(base * 15 / 100 < 8 ? 8 : base * 15 / 100);
   } else {
     bright_ = base;
@@ -743,6 +762,7 @@ SimCtx Game::ctx(bool away) const {
 
 void Game::stepSim(float seconds, bool away) {
   if (form() == F_DROPPER) return;   // the dropper waits for you to push it
+  if (pet.ended) return;             // their life is over and the ending is waiting for you to look (handleEvents)
   if (pet.upLate && scr != S_MAIN && pet.upT < 10) pet.upT = 10;   // woken in the night: they stay up while you feed them or play
   pet.tick(seconds, ctx(away));
   if (newbornT_ > 0) newbornT_ -= seconds;
@@ -813,6 +833,14 @@ void Game::sound(Sound s) {
   if (sv.volume > 0 && timeScale == 1) plat->playSound(s, sv.volume);
 }
 
+// A trip to the box that happened but won't be shown. Slosh's lump went with it: taken out of him now, unless he is
+// on show this very moment (asleep with the light on, say), where a lump vanishing would be a jump: then he keeps it
+// for his next trip.
+void Game::dropPotty() {
+  pottyPending_ = 0;
+  if (!(screenOn_ && (scr == S_MAIN || scr == S_ANIM) && !lightOff())) setFill(0);
+}
+
 void Game::setScreen(Screen s) {
   prev_ = scr;
   scr = s;
@@ -821,6 +849,7 @@ void Game::setScreen(Screen s) {
   in.pressed = false;
   in.longPress = false;
   menuPress_ = -1;
+  devTaps_ = 0;
   if (s == S_MAIN) selIcon_ = -1;
 }
 
@@ -828,7 +857,10 @@ void Game::handleEvents() {
   Event e;
   while (pet.pop(e)) {
     switch (e.type) {
-      case EV_ENDING: endLife(e.arg); return;
+      // Nobody is looking (the screen is off): the ending waits, and plays from its start when the screen next comes
+      // on (frame). It used to play to a dark screen, and you came back to the dropper already waiting.
+      // (Saved as they are at that moment, so a restart before you look ends the same way.)
+      case EV_ENDING: if (screenOn_) endLife(e.arg); else { offlineEnding_ = e.arg; autosave(true, true); } return;
       case EV_POOP:
         if (scr != S_MAIN) sound(SND_PLOP);   // (on the home screen you see them go: the sounds are in the animation)
         // they trot over to the box (or protests on the floor) if you're watching
@@ -873,13 +905,12 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     if (clockOk && epoch > before && epoch - before >= 120) {
       backHomeForSleep();
       sv.lastSeen = before;
-      applyOfflineCatchUp();
-      if (offlineEnding_) { const int e = offlineEnding_; offlineEnding_ = 0; endLife(e); }
+      applyOfflineCatchUp();   // (an ending in that time plays once the screen is on: below)
     }
   }
   if (tapPending_) { tapPending_ = false; if (sv.volume > 0 && timeScale == 1) plat->playSound(SND_TAP, sv.volume); }
   anim_ += dt;
-  scrT_ += dt;
+  if (screenOn_ || scr != S_ENDING) scrT_ += dt;   // (an ending stands still while the screen is off: none of it is missed)
   if (pet.d.exploring) walkT_ += dt; else walkT_ = 0;   // out exploring: how far along the walk they are
   idleSec += dt;
   if (msgT_ > 0) msgT_ -= dt;
@@ -907,25 +938,33 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   if (swallow_) { if (!touchDown) swallow_ = false; touchDown = false; }
   updateInput(touchDown, physX / 2, physY / 2);
   if (in.down || in.released) wake();
-  // a game left untouched: after GAME_IDLE_SECS it's put away (and the screen can rest)
+  // a game left untouched: after GAME_IDLE_SECS it's put away (and the screen can rest). On its how-to card it dims
+  // after Auto off's time and goes home CARD_HOME_SECS after that; with Auto off on Never the card stays up.
   {
     const bool game = scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_POP || scr == S_YEET || scr == S_SCRUB;
+    const uint32_t offMs = autoOffMs();
+    const float limit = !onGameCard() ? GAME_IDLE_SECS : offMs ? offMs / 1000.0f + CARD_HOME_SECS : -1.0f;
     if (!game || in.down || scr != gameScr_) gameIdle_ = 0;
-    else if ((gameIdle_ += dt) >= GAME_IDLE_SECS) { gameIdle_ = 0; setScreen(S_MAIN); }
+    else if ((gameIdle_ += dt) >= limit && limit > 0) { gameIdle_ = 0; setScreen(S_MAIN); }
     gameScr_ = scr;
   }
 
   updateSim();
   handleEvents();
+  if (offlineEnding_ && screenOn_) endLife(offlineEnding_);   // an ending that was waiting for the screen: it plays now
   checkGrowth();
   if (pottyPending_) {
     pottyAge_ += dt;
-    if (pottyAge_ > 600 || !sv.hasBlob) pottyPending_ = 0;   // too long ago to show
-    else if (pet.sleeping) pottyPending_ = 0;   // never show an awake trip to the box while they sleep
+    if (pottyAge_ > 600 || !sv.hasBlob) dropPotty();   // too long ago to show
+    else if (pet.sleeping) dropPotty();   // never show an awake trip to the box while they sleep
     else if (screenOn_ && scr == S_MAIN && !lightOff() && !pet.d.exploring && form() != F_DROPPER) {
       // a trip to the box: the look's own routine (pottyfx); a protest on the floor: the grumpy squat (view.cpp)
       anPottyN_ = pottyPending_ == 1 ? pottyN_ : 1;
       anPottyX0_ = (int)blobX_;
+      // Slosh: the trip carries on from the picture home is showing, and the lump in him is what he leaves there
+      anPottyFrom_ = pottyfx::From();
+      if (form() == F_TN_SLOSH) { const slosh::Look L = sloshLook(); anPottyFrom_.fill = fill(); anPottyFrom_.turn = L.turn; anPottyFrom_.q = L.q; anPottyFrom_.v = sloshV_; }
+      setFill(0);
       const float len = pottyPending_ == 1 ? pottyfx::duration((int)form(), anPottyN_, anPottyX0_) : 2.8f;
       startAnim(AN_POTTY, len, pottyPending_); pottyPending_ = 0; pottyN_ = 1;
     }
@@ -978,6 +1017,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     if (choice) endButtons(f);
   } else {
     f.clear(SH_BG);
+    devHook();
     switch (scr) {
       case S_SETUP_CLOCK: pageClock(f); break;
       case S_SETUP_NAME: pageName(f); break;
@@ -988,6 +1028,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       case S_JOURNAL: pageJournal(f); break;
       case S_ABOUT: pageAbout(f); break;
       case S_POWER: pagePower(f); break;
+      case S_DEV: pageDev(f); break;
       default: scr = S_MAIN; break;
     }
   }

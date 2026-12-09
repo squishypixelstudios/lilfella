@@ -94,14 +94,14 @@ the serial monitor open, check these in order:
 
 - **Tap the fella** to pet them. From Lil Blunkus on they sometimes go **exploring**: the LCD goes with them on a
   walk through a neighbourhood, a forest or a city, and they come back with a found treasure (a flower, shell,
-  pebble, berry or a rare gem): tap it to take it (THANKS!).
+  pebble, berry or a rare gem): tap it to open it and see which.
 - **Games are free.** There is no energy: play as many games as you like, nothing wears them out, and they never
   nap from tiredness. The only daytime nap is a Lil Blob's test nap (the light lesson); see the [wiki](docs/wiki/Status-Effects.md#napping-in-the-day).
 - **Sick?** They get sick when hunger hits empty or the light stays on through their night (plus one starter bug in the
   first 5 minutes, which doesn't count). The body goes speckled and droopy, with an icon by the head for each kind
   (germ, crossed-out bowl, lit bulb) and a number when there's more than one.
 - **The litter box** shows up (bottom right) only while there's poop in it waiting to be cleaned. Tap it to clean it. **Tap an empty spot** to see the time (in the dark too: any tap on the LCD). **Hold the LCD** ~1 s for **Settings**: page 1 sound (each tap is one step quieter), brightness, LCD
-  or night palette, auto off; page 2 old friends, journal, clock and About, which has the developer options at the bottom (Speed, Stage select, Battery, LEVEL UP); page 3 new blob and
+  or night palette, auto off; page 2 old friends, journal, clock and About (who made it, and the version); page 3 new blob and
   **erase everything** (every fella, old friends and settings, back to the first-start clock page). BACK and MORE sit side by side under the rows of every page.
   The **Journal** marks every look you've raised, by stage.
 - **Auto off:** left untouched, the screen turns off after **5 Sec**, **15 Sec**, **30 Sec** (default) or **1 Min**; **Never**

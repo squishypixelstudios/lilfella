@@ -1,5 +1,6 @@
 #include "lcd.h"
 #include "font5x7.h"
+#include <stdlib.h>
 
 namespace lf {
 
@@ -87,8 +88,7 @@ void Matrix::rect(int x, int y, int w, int h, uint8_t s) {
   for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + w; xx++) set(xx, yy, s);
 }
 
-void Matrix::sprite(int x, int y, int id, bool flip, int mode, uint8_t fill, uint8_t ink, uint8_t sick) {
-  const Sprite& sp = SPRITES[id];
+void Matrix::sprite(int x, int y, const Sprite& sp, bool flip, int mode, uint8_t fill, uint8_t ink, uint8_t sick) {
   const int w = sp.w, h = sp.h;
   auto at = [&](int c, int r) -> uint8_t { return (c < 0 || r < 0 || c >= w || r >= h) ? 0 : sp.px[r * w + c]; };
   auto put = [&](int c, int r, uint8_t s) { set(x + (flip ? w - 1 - c : c), y + r, s); };
@@ -195,6 +195,15 @@ void Matrix::render(Frame& f, uint8_t offShade, uint8_t bgShade) const {
       uint8_t* g = row + (DOT - 1) * W; g[0] = g[1] = g[2] = g[3] = bgShade;   // the gap row under it
     }
   }
+}
+
+// Big scratch buffers (lcd.h): from the board's PSRAM where it has set bigAllocHook, else the ordinary heap.
+void* (*bigAllocHook)(size_t bytes) = nullptr;
+void* bigAlloc(size_t bytes) {
+  void* p = bigAllocHook ? bigAllocHook(bytes) : nullptr;
+  if (!p) p = calloc(bytes, 1);
+  if (!p) abort();   // (megabytes are free: it doesn't happen, and nothing could be drawn without it)
+  return p;
 }
 
 void shapeScale(int id, int w, int h, uint8_t* out) {

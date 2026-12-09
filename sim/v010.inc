@@ -58,8 +58,9 @@ struct V010 {
       check(curOn && nextOn, "the launcher's bubble and the next one are kinds that are on the field");
       step(g, p, true, 92, MY + 60); step(g, p, true, 92, MY + 60); step(g, p); step(g, p);
       check(P.card <= 0 && P.phase == 1 && P.shots == 0, "a tap puts the card away (and doesn't fire)");
-      g.debugAct(-1); run(g, p, 0.2f); g.debugAct(13); run(g, p, POP_CARD_SECS + 0.2f);
-      check(g.scr == S_POP && P.card <= 0 && P.phase == 1, "left alone, the card goes by itself");
+      g.debugAct(-1); run(g, p, 0.2f); g.debugAct(13); run(g, p, 8.0f);
+      check(g.scr == S_POP && P.card > 0 && P.phase == 1 && P.shots == 0, "left alone, the card stays up (until a tap)");
+      tapDot(g, p, 20, 14); check(P.card <= 0 && P.phase == 1, "...and a tap puts it away");
     }
     {   // the five kinds look different from each other
       popOpen(g, p, true);
@@ -269,13 +270,13 @@ struct V010 {
       check(lit(g, 0, 18, MW, 5) > 10, "...the battery percentage is still there");
       g.debugAct(-1); run(g, p, 0.3f);
     }
-    {   // Settings > Sound steps down
+    {   // Settings > Sound steps up
       g.debugAct(7); run(g, p, 0.3f);
       int seen[8], n = 0;
       seen[n++] = g.sv.volume;
       for (int i = 0; i < 6; i++) { tap(g, p, 92, SETTINGS_Y0 + 12); seen[n++] = g.sv.volume; }
-      check(seen[0] == 3, "a new save's volume is 3");
-      check(seen[1] == 2 && seen[2] == 1 && seen[3] == 0 && seen[4] == 5 && seen[5] == 4 && seen[6] == 3, "each tap on Sound is one step quieter: 3, 2, 1, 0, then round to 5, 4, 3");
+      check(seen[0] == 4 && g.sv.brightness == 4, "a new save's Sound is 4, and its Brightness");
+      check(seen[1] == 5 && seen[2] == 0 && seen[3] == 1 && seen[4] == 2 && seen[5] == 3 && seen[6] == 4, "each tap on Sound is one step louder: 4, 5, then round to 0, 1, 2, 3, 4");
       g.debugAct(-1); run(g, p, 0.3f);
     }
     {   // out exploring: the LCD shows their walk through the place they went to, not the room
@@ -400,8 +401,8 @@ struct V010 {
       tapDot(g, p, 20, 14);
       check(g.jp_.card <= 0 && g.jp_.phase == 1 && g.jp_.y <= 0.01f, "a tap puts the card away (and isn't a jump)");
       run(g, p, 0.5f); check(g.jp_.dist > 0, "then the run starts");
-      g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, JUMP_CARD_SECS + 0.3f);
-      check(g.jp_.card <= 0 && g.jp_.dist > 0, "left alone, the card goes by itself");
+      g.debugAct(-1); run(g, p, 0.3f); g.debugAct(11); run(g, p, 8.0f);
+      check(g.jp_.card > 0 && g.jp_.dist == 0, "left alone, the card stays up (until a tap)");
       g.debugAct(-1); run(g, p, 0.3f);
       // 40 runs of 40 s each (bumping into things doesn't stop these): where and when the power-ups turn up
       int heights[32] = {0}, n = 0, firstMin = 9999, firstMax = 0, xs[16] = {0}; bool reach = true;

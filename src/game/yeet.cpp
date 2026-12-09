@@ -279,16 +279,33 @@ const YeetPhys PHYS[5] = {
 enum ObKind : uint8_t { OB_TRAMP, OB_ROCK, OB_BIRD, OB_CLOUD, OB_GUST, OB_MUD, OB_SPRING, OB_BUMPER, OB_WALL, OB_KINDS };
 const uint8_t OB_WEIGHT[OB_KINDS] = {3, 4, 4, 3, 2, 3, 2, 3, 2};   // (OB_WALL: a tall post, a rock to clear)
 // how each look flies, lands, and what it shouts when it goes
-enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF, FL_TOAST };
+enum Fly : uint8_t { FL_SPIN, FL_SPINB, FL_STRETCH, FL_FLAT, FL_FLIP, FL_WOBBLE, FL_STIFF, FL_ROLL, FL_FLAIL, FL_PUFF, FL_TOAST, FL_BALLOON, FL_SLOSH };
 // (TR_FEATHER is not a look's trail: it's the burst when a bird is hit. TR_POWDER: the grey flecks in TR_TOAST's)
 enum Trail : uint8_t { TR_NONE, TR_GOO, TR_STAR, TR_CRUMB, TR_LEAF, TR_BUBBLE, TR_LINES, TR_HEART, TR_SPARK, TR_PUFF, TR_FEATHER, TR_TOAST, TR_POWDER };
 // (LD_STILL: no landing of their own, they just stop. A landing never turns them: they've stopped, and stay the way
 // up they stopped. LD_FACE used to stand them on their head and LD_SPINOUT spun them round, both after they'd stopped.)
-enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_HOP, LD_SLOSH, LD_STILL, LD_HERO };
+enum Land : uint8_t { LD_SPLAT, LD_DIZZY, LD_FACE, LD_POSE, LD_PUDDLE, LD_HOP, LD_SLOSH, LD_STILL, LD_HERO, LD_PFFT };
 // Toasty (FL_TOAST): off the sling upright like anyone, then a quick flip round in the air and rear-first till he
 // first hits the ground, lying flat out with his crust trailing, glancing back over it; from there on he's upright
 // like anyone. A contrail of crumbs and powder falls behind him (TR_TOAST), and he lands like a hero: a big squash,
 // then he stands and holds it (LD_HERO).
+// Cheeks (FL_BALLOON) is drawn in pictures of his own (cheeksPic): in the sling he crams his cheeks, fuller the harder
+// it's pulled; off it, a moment later, they blow up into two balloons (MMPH!, mouth full). Each bounce lets a puff of
+// air out of them (Yeet::air), till they're down to crammed, then to nothing. Down for good, he lets the rest out
+// (LD_PFFT): a jet of air out of his mouth that scoots him back a dot or two, then a happy hop. Drawing only: his
+// body, for the physics, is his game size like any Lil Blub's.
+constexpr float CHEEKS_STUFF_AT = 0.45f;   // how far back the band is pulled (of all the way) before he crams them
+constexpr float CHEEKS_BLOW_AT = 0.12f;    // off the sling: when the balloons come out (s)
+constexpr float CHEEKS_PUFF = 0.34f;       // the air one bounce lets out
+constexpr float CHEEKS_PFFT = 0.9f;        // the landing's PFFT lasts this long (s); then the hop
+// Slosh (FL_SLOSH) rolls, through the air and along the ground, as he does at home: his outline stays as it is (it's
+// his skin that goes round) and his face turns with how far he has gone, right round and round. He is never scaled:
+// wobbling in flight and squashed by each bounce like the others, his outline broke up and his liquid lost dots. A
+// bounce squashes him by a single row, and nothing of him is lost (drawYeetSlosh). The liquid in him is the one he
+// has at home, on its spring (sloshMove): pressed to his back while he flies, piling up his front as he slows, and
+// sloshing on for a while after he has stopped. Stopped, he rolls the shorter way round till his face is upright.
+// Drawing only: his physics is any Lil Blunkus's.
+constexpr float SLOSH_YEET_GAIN = 2.0f;    // how much further the liquid is thrown here than by the same move at home
 constexpr float TOAST_FLIP_AT = 0.3f, TOAST_FLIP_STEP = 0.06f;   // when the flip starts, and each quarter turn of it
 constexpr int TOAST_FLIP_STEPS = 5;                               // a turn and a quarter, ending rear-first
 struct Style { uint8_t fly, trail, land; const char* cry; };
@@ -297,7 +314,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_STRETCH, TR_GOO, LD_STILL, "WHEE!"},      // F_BABY: Lil Blob: a teardrop of goo (stopped, it just sits there: so small, the splat was a jumble)
   {FL_SPIN, TR_STAR, LD_DIZZY, "WOO!"},         // F_S0: Blobbert: round, so it spins
   {FL_FLAT, TR_PUFF, LD_HOP, "MOCHI!"},         // F_S0B: Mochi: a frisbee
-  {FL_PUFF, TR_BUBBLE, LD_POSE, "PFFT!"},       // F_S0C: Cheeks: puffs up
+  {FL_BALLOON, TR_BUBBLE, LD_PFFT, "MMPH!"},    // F_S0C: Cheeks: cheeks blown up like balloons, PFFT when he's down
   {FL_FLIP, TR_CRUMB, LD_FACE, "BEAN!"},        // F_TN_BEAN: Bean: somersaults, lands with a thud (on his head, if that's how he came down)
   {FL_SPINB, TR_SPARK, LD_SPLAT, "BUN!"},       // F_TN_BUN: Bun
   {FL_ROLL, TR_LINES, LD_DIZZY, "CURL!"},       // F_TN_CURL: Curly: rolls like a wheel
@@ -308,7 +325,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_FLAIL, TR_LEAF, LD_FACE, "SPROING"},      // F_TN_SPROUT: Sprout: leaves everywhere
   {FL_STIFF, TR_LINES, LD_HOP, "BOING!"},       // F_AD_DANGO: SpikyBoi (drawn his own way: his head on its spring)
   {FL_PUFF, TR_PUFF, LD_SPLAT, "POOF!"},        // F_AD_PUFF: Puff
-  {FL_WOBBLE, TR_GOO, LD_SLOSH, "SLOSH!"},      // F_TN_SLOSH: Slosh: sloshes about, doesn't flatten
+  {FL_SLOSH, TR_GOO, LD_SLOSH, "SLOSH!"},       // F_TN_SLOSH: Slosh: rolls, his liquid sloshing; never scaled
   {FL_WOBBLE, TR_STAR, LD_DIZZY, "WOBBLE"},     // F_TN_WOBBLES: Wobbles
   {FL_PUFF, TR_HEART, LD_HOP, "MALLOW"},        // F_TN_MALLOW: Mallow
   {FL_TOAST, TR_TOAST, LD_HERO, "TOAST!"},      // F_TN_TOASTY: Toasty: flies rear-first, lands like a hero
@@ -346,8 +363,8 @@ constexpr int SOLID_MAX = 96;
 void putSolid(Matrix& m, int x0, int y0, int w, int h, const uint8_t* on, int up) {
   if (w <= SOLID_MAX && h <= SOLID_MAX) {
     constexpr int CELLS = (SOLID_MAX + 2) * (SOLID_MAX + 2);
-    static uint8_t out[CELLS];
-    static int16_t st[CELLS];
+    static uint8_t* const out = bigNew<uint8_t>(CELLS);   // (bigNew: 29 KB of scratch from the PSRAM, see lcd.h)
+    static int16_t* const st = bigNew<int16_t>(CELLS);
     const int bw = w + 2, bh = h + 2;   // (a dot of room all round to start from)
     const int ux = up == 1 ? 1 : up == 3 ? -1 : 0, uy = up == 0 ? -1 : up == 2 ? 1 : 0;
     int n = 0;
@@ -380,6 +397,7 @@ void Game::startYeet() {
   yt_.x = seatX(spriteW(gameSprite())); yt_.y = restY(spikyYeet(form()), spriteH(gameSprite())); yt_.nextOb = 46.0f;   // (the first thing is just past the edge of the screen)
   yt_.bodyX = yt_.x;
   yt_.lastHit = -1; yt_.gyScr = -1;   // (nothing drawn yet)
+  yt_.lastFx = yt_.x; sloshQ_ = sloshV_ = 0;   // (Slosh: the liquid level)
   selIcon_ = IC_PLAY;
   setScreen(S_YEET);
 }
@@ -396,13 +414,13 @@ void Game::yeetLaunch(float pullX, float pullY) {
   if (sy + pullY + hh * 0.5f > GY) pullY = GY - hh * 0.5f - sy;   // (not down through the ground)
   Y.x = seatX(spriteW(id)) + pullX; Y.y = sy + pullY;
   Y.vx = -pullX * P.k; Y.vy = -pullY * P.k;
-  Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false; Y.touched = false;
+  Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false; Y.touched = false; Y.air = 1;
   sound(SND_WHOOSH);
 }
 
 // the fella drawn turned (rot: quarter turns clockwise) and stretched (sx, sy), centred on (cx, cy) in screen dots
-void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode) {
-  const int id = gameArtSprite();   // (a Big Blorbus: its own look, shrunk to its Lil Fella's size)
+void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode, int own) {
+  const int id = own >= 0 ? own : gameArtSprite();   // (a Big Blorbus: its own look, shrunk to its Lil Fella's size)
   sx *= gameFit(); sy *= gameFit();
   const Sprite& sp = SPRITES[id];
   const int w = sp.w, h = sp.h;
@@ -437,11 +455,11 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
   // outline up. He is scaled by his shape instead (shapeScale), which keeps every bit of it. So is Big Blob: shrunk to
   // his Lil Fella's size, skipped rows and columns took most of his outline. (He's never drawn under 5 dots tall, see
   // above: flatter than that, a SPLAT with his eyes shut, his eyes sit in the outline and the shut ones leave holes.)
-  static uint8_t shp[SHAPE_MAX * SHAPE_MAX];
+  static uint8_t* const shp = bigNew<uint8_t>(SHAPE_MAX * SHAPE_MAX);
   const bool byShape = (id == SPR_AD_PUDDLE || id == SPR_BB_BLOBBERT) && (W2 != w || H2 != h) && W2 <= SHAPE_MAX && H2 <= SHAPE_MAX;
   if (byShape) shapeScale(id, W2, H2, shp);
   // drawn into pic first, then put down solid (putSolid); one too big for it (never, today) goes straight down
-  static uint8_t pic[SOLID_MAX * SOLID_MAX];
+  static uint8_t* const pic = bigNew<uint8_t>(SOLID_MAX * SOLID_MAX);
   const bool solid = RW <= SOLID_MAX && RH <= SOLID_MAX;
   if (solid) memset(pic, 0, (size_t)RW * RH);
   auto dot = [&](int rx, int ry, uint8_t s) { if (solid) pic[ry * RW + rx] = s; else m_.set(x0 + rx, y0 + ry, s); };
@@ -487,6 +505,30 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
     }
 }
 
+// Slosh in YEET, drawn as at home and never scaled (slosh::picture): his outline as it is, his face turned by how far
+// he has rolled (Y.spin, in quarter turns), the liquid where it has sloshed to, the lump of what he has eaten riding
+// in it. squashed (a bounce): one row shorter, two rows of his middle drawn as one, so every dot of his outline and
+// face is still there; his bottom stays where it is. Put down solid, like everyone. cx, cy: his middle, in screen
+// dots. False, and nothing drawn, if his picture isn't the one slosh::picture was written for.
+bool Game::drawYeetSlosh(float cx, float cy, bool squashed) {
+  const Sprite& sp = SPRITES[SPR_TN_SLOSH];
+  const int w = sp.w, h = sp.h;
+  uint8_t px[slosh::PX];
+  slosh::Look L; L.turn = yt_.spin * (PI_F * 0.5f); L.q = sloshQ_; L.lump = sloshLump();
+  if (!slosh::picture(px, L)) return false;
+  int H = h;
+  if (squashed && h >= 8) {
+    const int ra = h / 2 + 1;   // (rows 7 and 8 of his 12: the widest of him, where his sides are straight)
+    auto rank = [](uint8_t v) { return v == 2 || v == 3 ? 3 : v == 1 ? 2 : v == 4 ? 1 : 0; };   // his face over his outline, that over what's in him
+    for (int c = 0; c < w; c++) { const uint8_t a = px[ra * w + c], b = px[(ra + 1) * w + c]; if (rank(b) > rank(a)) px[ra * w + c] = b; }
+    memmove(px + (ra + 1) * w, px + (ra + 2) * w, (size_t)(h - ra - 2) * w);
+    H = h - 1;
+  }
+  for (int i = 0; i < w * H; i++) px[i] = !px[i] ? 0 : px[i] == 4 ? SH_MID : SH_INK;
+  putSolid(m_, (int)lroundf(cx - w / 2.0f), (int)lroundf(cy - h / 2.0f) + (h - H), w, H, px, 0);
+  return true;
+}
+
 void Game::yeetStep(float dtReal) {
   Yeet& Y = yt_;
   if (Y.phase != 2) return;
@@ -496,6 +538,7 @@ void Game::yeetStep(float dtReal) {
   const bool spk = spikyYeet(form());
   const int sw = spriteW(id), sh = spk ? SPIKY_HEAD : spriteH(id);   // (SpikyBoi: only his head flies)
   const bool turns = boxTurns(form());
+  const bool cheeks = STYLE[form() < F_COUNT ? form() : 0].fly == FL_BALLOON;
   // more things out past the edge of the screen
   while (Y.nextOb < Y.camX + 90.0f) {
     int slot = -1;
@@ -599,7 +642,13 @@ void Game::yeetStep(float dtReal) {
     // the ground
     if (Y.y + hy >= GY) {
       Y.y = GY - hy; Y.touched = true;
-      if (Y.vy > 10.0f && !Y.inMud) { Y.vy = -Y.vy * P.rest; Y.squash = 0.15f; sound(SND_BOUNCE); }
+      if (Y.vy > 10.0f && !Y.inMud) {
+        Y.vy = -Y.vy * P.rest; Y.squash = 0.15f; sound(SND_BOUNCE);
+        if (cheeks && Y.air > 0) {   // a puff of air squeezed out of each cheek
+          Y.air -= CHEEKS_PUFF;
+          for (int side = -1, k = 0; side <= 1 && k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) { Y.pt[k] = {Y.x + side * 4.0f, Y.y, side * 9.0f, -5.0f, 0.45f, TR_PUFF}; side += 2; }
+        }
+      }
       else if (Y.vy >= 0) { if (!Y.splatDone) { Y.splatDone = true; sound(SND_SPLAT); } Y.vy = 0; Y.onGround = true; }   // (on their way up off the ground: leave them be)
     }
     if (Y.onGround) {   // rolling to a stop (mud stops them dead)
@@ -620,10 +669,34 @@ void Game::yeetStep(float dtReal) {
   const Style& st = STYLE[form() < F_COUNT ? form() : 0];
   const float speed = sqrtf(Y.vx * Y.vx + Y.vy * Y.vy);
   const float rolled = Y.vx * dtReal / (sw * 0.8f) * 4.0f / PI_F;   // quarter turns along the ground this frame
-  if (st.fly == FL_ROLL) Y.spin += rolled;
+  if (st.fly == FL_ROLL || st.fly == FL_SLOSH) Y.spin += rolled;   // (Slosh: in the air too, and his face turns smoothly with it)
   else if (st.fly == FL_SPIN || st.fly == FL_SPINB) {
     if (!Y.onGround) Y.spin += dtReal * speed * 0.12f;
     else Y.spin += st.fly == FL_SPIN ? rolled : -rolled;   // (SPINB's turns are drawn the other way round)
+  }
+  // Bun, all but stopped, rolls over the shorter way till sat the right way up (as at home), and only then has
+  // stopped. (Bun used to come to rest on a side or upside down, wherever the roll left off.)
+  bool settling = false;
+  if (form() == F_TN_BUN && Y.onGround && fabsf(Y.vx) < 0.8f) {
+    const int r = (-(int)floorf(Y.spin)) & 3;   // the quarter turn Bun's drawn at (FL_SPINB)
+    if (r) {
+      settling = true;
+      // spin going down turns her on (r+1), going up back (r-1); level pegging, the way she was rolling
+      const bool down = r == 2 ? Y.vx >= 0 : r == 3;
+      const float step = clampFloat(dtReal * 7.0f, 0, 0.5f);
+      Y.spin += down ? -step : step;
+      if (((-(int)floorf(Y.spin)) & 3) == 0) Y.spin = floorf(Y.spin) + 0.5f;   // (well inside upright: no flicker back)
+    }
+  }
+  // Slosh, all but stopped, rolls the shorter way round till his face is the right way up (4 quarter turns is once
+  // round), and only then has stopped.
+  if (st.fly == FL_SLOSH && Y.onGround && fabsf(Y.vx) < 0.8f) {
+    const float up = roundf(Y.spin / 4.0f) * 4.0f, off = up - Y.spin;
+    if (fabsf(off) > 0.02f) {
+      settling = true;
+      const float step = fmaxf(fabsf(off) * (1.0f - expf(-7.0f * dtReal)), 1.2f * dtReal);   // (eases in, and gets there)
+      Y.spin += fabsf(off) <= step ? off : off > 0 ? step : -step;
+    } else Y.spin = up;
   }
   // a trail behind them
   const bool toast = st.trail == TR_TOAST;
@@ -655,13 +728,13 @@ void Game::yeetStep(float dtReal) {
   Y.meters = (int)((Y.x - seatX(sw)) / DOTS_PER_M + 0.5f);
   if (Y.meters < 0) Y.meters = 0;
   // stopped?
-  if (Y.onGround && fabsf(Y.vx) < 0.8f) Y.rest += dtReal; else Y.rest = 0;
+  if (Y.onGround && fabsf(Y.vx) < 0.8f && !settling) Y.rest += dtReal; else Y.rest = 0;
   if (Y.rest > 0.5f || Y.t > 30.0f) {
     Y.phase = 3; Y.landT = 0;
     // the score
     const int m = Y.meters;
     Y.hearts = m >= 150 ? 4 : m >= 100 ? 3 : m >= 60 ? 2 : m >= 30 ? 1 : 0;
-    pet.exercise(4.0f + 5.0f * Y.hearts, 0.3f + 0.2f * Y.hearts);
+    pet.exercise(4.0f + 5.0f * Y.hearts, 0.3f + 0.2f * Y.hearts, 0.8f + 0.2f * Y.hearts);
     sv.lifeGames++;
     if (m > sv.yeetBest) { Y.best = true; sv.yeetBest = (uint16_t)(m > 65535 ? 65535 : m); }
   }
@@ -721,7 +794,7 @@ void Game::screenYeet() {
     endChoice_ = Y.landT > 0.6f;
     return;
   }
-  if (Y.phase == 3 && Y.landT > 1.8f) { Y.phase = 4; Y.landT = 0; sound(Y.hearts >= 3 ? SND_WIN : Y.hearts ? SND_COO : SND_SAD); return; }
+  if (Y.phase == 3 && Y.landT > 1.8f) { Y.phase = 4; Y.landT = 0; sloshQ_ = sloshV_ = 0; sound(Y.hearts >= 3 ? SND_WIN : Y.hearts ? SND_COO : SND_SAD); return; }   // (Slosh's liquid: level again for home)
   // ---- the world ----
   const float cx0 = Y.camX, cy0 = Y.camY;
   auto SXo = [&](float wx) { return (int)lroundf(wx - cx0); };
@@ -824,7 +897,8 @@ void Game::screenYeet() {
     }
     // a bounce squashes them wider and flatter on the screen: turned on their side, that's the picture's other way
     // round (squashed the picture's way, a turned fella was pulled up tall and thin, his corners into spikes)
-    if (Y.squash > 0) { if (rot & 1) { sxs *= 0.7f; sys *= 1.3f; } else { sxs *= 1.3f; sys *= 0.7f; } }
+    // (Not Slosh: he is never scaled. His squash is a single row, see drawYeetSlosh.)
+    if (Y.squash > 0 && st.fly != FL_SLOSH) { if (rot & 1) { sxs *= 0.7f; sys *= 1.3f; } else { sxs *= 1.3f; sys *= 0.7f; } }
     // Turned a quarter on the ground (rolling, or touching down), the body's box is the other way round: its bottom
     // stays on what it's on. (Turned about its middle, a box getting shorter left them in the air: Curly, 16 by 13,
     // hopped a dot and a half off the ground and fell back every other quarter turn as he rolled along.)
@@ -847,9 +921,19 @@ void Game::screenYeet() {
       }
       case LD_FACE: if (t < 1.2f) { mode = 1; fx += ((int)(t * 12) & 1) ? 0.5f : -0.5f; } break;   // the thud: eyes screwed shut, a shudder
       case LD_POSE: bob = -fabsf(sinf(t * 6.0f)) * 2.0f * clampFloat(1 - t / 1.2f, 0, 1); if ((int)(t * 5) & 1) m_.sprite(SXo(fx + hw), SYo(fy - hh - 2), SPR_SPARK); break;
-      case LD_SLOSH: fx += sinf(t * 11.0f) * 1.2f * clampFloat(1 - t / 1.4f, 0, 1); break;   // sways side to side as he settles, never flattening
+      case LD_SLOSH: break;   // he sits where he stopped, and the liquid in him goes on sloshing till it's level (he used to sway side to side himself)
       case LD_PUDDLE: { const float k = t < 0.6f ? t / 0.6f : t < 1.2f ? 1 : clampFloat(1 - (t - 1.2f) / 0.5f, 0, 1); sxs = 1 + 0.5f * k; sys = 1 - 0.65f * k; break; }
       case LD_HOP: bob = -fabsf(sinf(t * 9.0f)) * 2.5f * clampFloat(1 - t / 1.5f, 0, 1); break;
+      case LD_PFFT:   // Cheeks lets the air out (the jet is drawn after him) and it scoots him back; then a happy hop
+        fx -= 2.0f * clampFloat((t - 0.1f) / 0.4f, 0, 1);
+        if (t >= 0.1f && t - dt < 0.1f) sound(SND_BLOW);
+        if (t >= CHEEKS_PFFT) {
+          const float u = t - CHEEKS_PFFT;
+          if (u - dt < 0) sound(SND_SPARKLE);
+          bob = -fabsf(sinf(u * 8.0f)) * 2.0f * clampFloat(1 - u / 0.8f, 0, 1);
+          if ((int)(u * 5) & 1) m_.sprite(SXo(fx + hw), SYo(fy - hh - 2), SPR_SPARK);
+        }
+        break;
       case LD_HERO: {   // the superhero landing: a big squash, then he springs up straight and holds it, stock still, a glint off his crust
         if (t < 0.3f) { const float k = 1 - t / 0.3f; sxs = 1 + 0.35f * k; sys = 1 - 0.38f * k; }   // (no stretch after: a taller toast doubled his eyes)
         if (t >= 0.3f && t - dt < 0.3f) sound(SND_SPARKLE);
@@ -864,6 +948,15 @@ void Game::screenYeet() {
   // stopped and turned upright he seemed to squash down. Turned, he's drawn to his upright size (and the physics
   // keeps his upright box: boxTurns).
   if (f == F_AD_BALLBOI && Y.phase >= 2 && (rot & 1)) { sxs *= (float)sh / sw; sys *= (float)sw / sh; }
+  // Cheeks's own pictures (FL_BALLOON, above): crammed in the sling, ballooned in the air, letting it out (PFFT)
+  int pic = -1;
+  if (st.fly == FL_BALLOON) {
+    if (Y.phase == 1) { if (sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) >= YEET_PULL * CHEEKS_STUFF_AT) pic = SPR_Y_CHEEKS_STUFF; }
+    else if (Y.phase == 2) {
+      if (Y.t >= CHEEKS_BLOW_AT && Y.t - dt < CHEEKS_BLOW_AT) sound(SND_BLOW);
+      pic = Y.t < CHEEKS_BLOW_AT ? SPR_Y_CHEEKS_STUFF : Y.air > 0.5f ? SPR_Y_CHEEKS_BALLOON : Y.air > 0 ? SPR_Y_CHEEKS_STUFF : -1;
+    } else if (Y.phase == 3 && Y.landT < CHEEKS_PFFT) pic = SPR_Y_CHEEKS_BLOW;
+  }
   // a Big Blorbus's own touches (drawing only: the physics is its Lil Fella's). Big Blob jiggles after every bounce
   // and landing; Big Ballboi is drawn as his ball (upright and round: the shell spins, see below)
   static float s_jig = 0;
@@ -880,9 +973,14 @@ void Game::screenYeet() {
   // touch down before they bounced; on a rock's top a splat floated.) Turning, in the air, is about their middle.
   // On the ground they stand on it, and a hop (bob) lifts them off it. Never drawn into the ground: turned on its
   // side, stretched or puffed up, the picture can be taller than the body (that cut their bottom rows off).
+  if (st.fly == FL_SLOSH) {   // Slosh's liquid: left behind by however far he has just moved (in the sling too)
+    sloshMove(clampFloat((fx - Y.lastFx) * SLOSH_YEET_GAIN, -2.9f, 2.9f));   // (kept under the jump sloshMove takes for his being put somewhere)
+    Y.lastFx = fx;
+  }
   const bool odd = rot & 1, turns = boxTurns(f);
-  int W2 = (int)lroundf(sw * sxs) < 1 ? 1 : (int)lroundf(sw * sxs), H2 = (int)lroundf(sh * sys) < 1 ? 1 : (int)lroundf(sh * sys);
-  { const Sprite& art = SPRITES[gameArtSprite()]; if (art.w <= 8 && art.h <= 6) { if (W2 < sw) W2 = sw; if (H2 < sh) H2 = sh; } }   // (a tiny one is never drawn smaller than it is)
+  const int pw = pic >= 0 ? spriteW(pic) : sw, ph = pic >= 0 ? spriteH(pic) : sh;   // (the picture: Cheeks's own can be bigger than his body)
+  int W2 = (int)lroundf(pw * sxs) < 1 ? 1 : (int)lroundf(pw * sxs), H2 = (int)lroundf(ph * sys) < 1 ? 1 : (int)lroundf(ph * sys);
+  { const Sprite& art = SPRITES[pic >= 0 ? pic : gameArtSprite()]; if (art.w <= 8 && art.h <= 6) { if (W2 < pw) W2 = pw; if (H2 < ph) H2 = ph; } }   // (a tiny one is never drawn smaller than it is)
   const float RH = (float)(odd ? W2 : H2);   // drawn height, as drawYeetFella works it out
   if (Y.phase >= 2) {
     const float bodyH = (float)((Y.rot & 1) && turns ? sw : sh);   // the physics' body, turned as it last was
@@ -907,7 +1005,7 @@ void Game::screenYeet() {
     const int byS = by;
     // the body (the bottom rows of his sprite): squashes a dot while the spring is pulled hard
     const bool squat = Y.phase == 1 && sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) > YEET_PULL * 0.6f;
-    static uint8_t part[SOLID_MAX * SOLID_MAX];   // (each half put down solid: putSolid)
+    static uint8_t* const part = bigNew<uint8_t>(SOLID_MAX * SOLID_MAX);   // (each half put down solid: putSolid)
     if (sw <= SOLID_MAX && bh <= SOLID_MAX) {
       for (int r = 0; r < bh; r++) for (int c = 0; c < sw; c++) {
         const uint8_t p = sp.px[(SPIKY_HEAD + r) * sw + c];
@@ -976,7 +1074,22 @@ void Game::screenYeet() {
     s_lights += dt * (Y.phase == 1 ? 3.0f : 2.0f + sp2 * 0.35f);                      // the spin (a slow turn while it waits)
     const int ph = (int)s_lights % 3;
     for (int x = -hw + ph; x <= hw; x += 3) m_.set(cxs + x, yb - 1, 0);               // the lights, running round the rim
-  } else drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode);
+  } else if (st.fly == FL_SLOSH && id == SPR_TN_SLOSH && drawYeetSlosh(fx - cx0, fy - cy0 + bob, Y.phase == 2 && Y.squash > 0)) {
+    // (drawn: Slosh, his own way)
+  } else drawYeetFella(fx - cx0, fy - cy0 + bob, rot, sxs, sys, flip, mode, pic);
+  if (st.land == LD_PFFT && Y.phase == 3 && Y.landT >= 0.1f && Y.landT < CHEEKS_PFFT) {   // Cheeks's PFFT: air streaming out ahead of his mouth
+    const float t = Y.landT - 0.1f;
+    const int yb = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1;   // his bottom row: his mouth is the row above
+    const int mx0 = SXo(fx) + 4;
+    for (int s = -1; s <= 1; s++) for (int k = 0; k < 3; k++) {   // three streams fanning out, three dashes each, the far end puffs
+      const float d = fmodf(t * 40.0f + k * 7.0f, 21.0f);
+      const int x = mx0 + (int)d, y = yb - 1 + (int)lroundf(d * (s < 0 ? -0.3f : s == 0 ? -0.08f : 0.1f));
+      if (y >= gy) continue;
+      if (d < 15.0f) for (int j = 0; j < 3; j++) m_.set(x + j, y, SH_MID);
+      else m_.rect(x, y - 1, 2, 2, SH_MID);
+    }
+    m_.rect(0, 0, Matrix::smallWidth("PFFT!") + 2, 7, 0); m_.small(1, 1, "PFFT!");
+  }
   if (!spk) { Y.drawBot = (int)lroundf(fy - cy0 + bob - RH * 0.5f) + (int)RH - 1; Y.gyScr = gy; }   // (tests: the lowest row drawn, the ground's row)
   // the band, from the prongs to their back, while aiming (and the dotted line where they'll go)
   if (Y.phase == 1) {

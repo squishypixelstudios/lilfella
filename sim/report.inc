@@ -70,6 +70,7 @@ struct Reporter {
     const int gs = G->gameSprite();
     const int w = spriteW(gs), cy = GAME_MH - 1 - spriteH(gs);
     const float delay = skill == 0 ? 0.0f : skill == 1 ? 0.30f : 0.50f, look = skill == 0 ? 2.0f : skill == 1 ? 1.0f : 0.7f;
+    wait(CARD_TAP_SECS + 0.1f); if (G->scr == S_DODGE && G->dg_.card > 0) tapD(20, 14);   // the how-to card waits for a tap
     int target = (int)G->dg_.x; float next = 0;
     for (int f = 0; f < 30 * 90 && G->scr == S_DODGE && G->dg_.phase <= 1; f++) {
       Game::Dodge& d = G->dg_;
@@ -107,7 +108,7 @@ struct Reporter {
   void playPop() {   // the bubble shooter, with a fairly steady hand
     if (G->scr != S_POP) return;
     uint32_t rs = 4242;
-    for (int f = 0; f < 30 * 6 && G->scr == S_POP && G->pop_.card > 0; f++) fr();
+    wait(CARD_TAP_SECS + 0.1f); if (G->scr == S_POP && G->pop_.card > 0) tapD(20, 14);   // the how-to card waits for a tap
     for (int shots = 0; G->scr == S_POP && G->pop_.phase == 1 && shots < 400; shots++) {
       const int x = popAimX(popBotAngle(*G, 0.05f, rs));
       for (int k = 0; k < 2; k++) { P->ms += 33; G->frame(fb, true, x * 2, (MY + 60) * 2); sample(33); }
@@ -435,7 +436,7 @@ struct TouchMap {
       bool fits = SETTINGS_NAV_Y + SETTINGS_ROW_H <= H && SETTINGS_BACK_X + SETTINGS_NAV_W <= SETTINGS_MORE_X && SETTINGS_MORE_X + SETTINGS_NAV_W <= W - 16 && SETTINGS_ROW_H < SETTINGS_STEP;
       check(fits, "settings: rows and buttons are on the screen and don't overlap");
     }
-    {   // About, every pixel: the four developer buttons and BACK (which also takes 10 px around it and all below it)
+    {   // The developer page, every pixel: the four developer buttons and BACK (which also takes 10 px around it and all below it)
       struct Rc { int x, y, w, h; };
       const int y1 = ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP;
       const Rc rc[5] = {{ABOUT_X0, ABOUT_DEV_Y, ABOUT_BTN_W, ABOUT_BTN_H}, {ABOUT_X1, ABOUT_DEV_Y, ABOUT_BTN_W, ABOUT_BTN_H},
@@ -446,15 +447,15 @@ struct TouchMap {
         if (rc[i].x < 0 || rc[i].y < 0 || rc[i].x + rc[i].w > W || rc[i].y + rc[i].h > H) apart = false;
         for (int j = i + 1; j < 5; j++) if (rc[i].x < rc[j].x + rc[j].w && rc[j].x < rc[i].x + rc[i].w && rc[i].y < rc[j].y + rc[j].h && rc[j].y < rc[i].y + rc[i].h) apart = false;
       }
-      check(apart, "about: the buttons are on the screen and don't overlap");
+      check(apart, "developer page: the buttons are on the screen and don't overlap");
       for (int state = 0; state < 2; state++) {   // 0: a fella that can level up; 1: a locked one (LEVEL UP is off)
         int wrong = 0, dead = 0, stray = 0, hits[5] = {0};
         const PetData d0 = g->pet.d; const int ts0 = g->timeScale;
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
           g->pet.d = d0; g->pet.d.pad0[1] = (uint8_t)state; g->pet.sleeping = false; g->devLevelUp_ = false; g->timeScale = ts0;
-          g->setScreen(S_ABOUT); R.fr();
+          g->setScreen(S_DEV); g->devFrom_ = S_ABOUT; R.fr();
           R.tapXY(x, y);
-          const int got = g->timeScale != ts0 ? 0 : g->scr == S_JOURNAL ? 1 : g->scr == S_POWER ? 2 : g->scr == S_SETTINGS ? 4 : g->scr != S_ABOUT ? 3 : -1;
+          const int got = g->timeScale != ts0 ? 0 : g->scr == S_JOURNAL ? 1 : g->scr == S_POWER ? 2 : g->scr == S_ABOUT ? 4 : g->scr != S_DEV ? 3 : -1;
           int want = -1;
           for (int i = 0; i < 5; i++) if (x >= rc[i].x && x < rc[i].x + rc[i].w && y >= rc[i].y && y < rc[i].y + rc[i].h) want = i;
           if (want == 3 && state) want = -1;
@@ -463,17 +464,17 @@ struct TouchMap {
           if (got == 3 && !(g->debugNextLevel() == 0 || g->pet.d.age >= BABY_END)) wrong++;   // (LEVEL UP really moved them on)
         }
         g->pet.d = d0; g->pet.sleeping = false; g->devLevelUp_ = false; g->timeScale = ts0; g->an_ = AN_NONE; g->setScreen(S_MAIN);
-        char b2[140]; snprintf(b2, sizeof b2, "about (%s), every pixel: %d wrong, %d dead, %d stray; px %d/%d/%d/%d/%d", state ? "locked" : "can level up", wrong, dead, stray, hits[0], hits[1], hits[2], hits[3], hits[4]);
+        char b2[140]; snprintf(b2, sizeof b2, "developer page (%s), every pixel: %d wrong, %d dead, %d stray; px %d/%d/%d/%d/%d", state ? "locked" : "can level up", wrong, dead, stray, hits[0], hits[1], hits[2], hits[3], hits[4]);
         check(!wrong && !dead && !stray && hits[0] && hits[1] && hits[2] && (state ? !hits[3] : hits[3] > 0) && hits[4], b2);
       }
-      // the pages the developer buttons open come back to About, from anywhere on their BACK button
+      // the pages the developer buttons open come back to the developer page, from anywhere on their BACK button
       int back = 0, rows = 0;
       for (int s2 = 0; s2 < 2; s2++) for (int y = 196; y < H; y++) {
         g->stageSelect_ = s2 == 0; g->setScreen(s2 ? S_POWER : S_JOURNAL); R.fr(); R.tapXY(92, y); rows++;
-        if (g->scr == S_ABOUT) back++;
+        if (g->scr == S_DEV) back++;
       }
       g->stageSelect_ = false; g->setScreen(S_MAIN);
-      char b3[100]; snprintf(b3, sizeof b3, "stage select and battery: BACK returns to About (%d of %d rows)", back, rows); check(back == rows, b3);
+      char b3[100]; snprintf(b3, sizeof b3, "stage select and battery: BACK returns to the developer page (%d of %d rows)", back, rows); check(back == rows, b3);
     }
     // old friends: 8 entries = 2 pages; Back in the middle, page arrows either side
     for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.hall[i]; memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }
@@ -570,7 +571,7 @@ struct TouchMap {
         d.petsUsed = 0; d.petLeftS = 0; d.giftOnFloor = gift; d.floorMess = mess; d.droppings = drop; d.giftAge = d.messAge = 0;
         g->lastForm_ = g->form(); g->pottyPending_ = 0; d.digestTimer = 9999; g->msgT_ = 0; g->clockShowT_ = 0; g->petCd_ = 0;
         g->setScreen(S_MAIN); g->blobX_ = g->blobTx_ = startX;
-        g->stepT_ = 99; g->updateBlobWalk();   // the walking limits only (no random steps), so every tap sees the same scene
+        g->stepT_ = 99; g->pet.sleeping = true; g->updateBlobWalk(); g->pet.sleeping = false;   // the walking limits only (no random steps), so every tap sees the same scene (asleep: put straight there, not hurried there a dot at a time)
         settledX = g->blobX_; g->blobTx_ = g->blobX_;
       };
       scene(); scenes++;

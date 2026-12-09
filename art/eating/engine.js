@@ -401,6 +401,7 @@ function loaf(t) {
   const wig = t >= 0.6 && t < 1.3 ? (Math.sin(t * 40) > 0 ? 0 : -1) : 0;
   if (t >= 1.3 && t < 2.0) { const k = ez(pr(t, 1.3, 2.0)); left = Math.round(lerp(19, 4, k)); w = Math.round(lerp(20, 25, Math.sin(k * Math.PI / 1) ) + (k > 0.5 ? lerp(0, 0, 0) : 0)); w = k < 0.5 ? Math.round(lerp(20, 27, k * 2)) : Math.round(lerp(27, 24, (k - 0.5) * 2)); lift = Math.round(Math.sin(k * Math.PI) * 7); }
   else if (t >= 2.0) { left = 4; w = 24; }
+  if (t >= 6.3) w = Math.round(lerp(24, 20, ez(pr(t, 6.3, 6.9))));   // settles back to his own length: home picks up from there
   if (t >= 2.0 && t < 2.3) { h = 11 - Math.round(Math.sin(pr(t, 2.0, 2.3) * Math.PI) * 3); }
   const eaten = t > 2.3;
   if (t >= 2.0 && t < 2.3) { /* landing sploot */ }
@@ -430,8 +431,9 @@ function nimbus(t) {
   let left = 3, by = 16, rain = t < 1.0 || (t > 3.9 && t < 6.0), storm = t > 3.3 && t < 5.9;
   if (t >= 1.0 && t < 2.2) left = 3 + Math.round(ez(pr(t, 1.0, 2.2)) * 19);
   else if (t >= 2.2 && t < 6.2) left = 22; else if (t >= 6.2) left = 22;
-  const hover = Math.round(Math.sin(t * 3) * 1);
-  by = 16 + (t >= 1.0 ? -3 : 0) + hover;
+  const settle = ez(pr(t, 6.8, 7.3));   // (at the end he sinks back to where he floats at home, and his drizzle is back)
+  const hover = Math.round(Math.sin(t * 3) * (1 - settle));
+  by = 16 + (t >= 1.0 ? Math.round(-3 * (1 - settle)) : 0) + hover;
   if (t < 3.4) {
     const fcx = 31;
     if (t < 0.4) food(fcx, dropY(t, 0, 0.4, 23), 0);
@@ -445,7 +447,7 @@ function nimbus(t) {
   if (t >= 3.35 && t < 3.7) { let x = left + 8, y = by + 9; for (let i = 0; i < 5; i++) { const nx = x + (i % 2 ? 2 : -2), ny = y + 3; line(x, y, nx, ny, 3); x = nx; y = ny; if (y > 27) break; } }
   if (t >= 3.9 && t < 6.0) { const k = pr(t, 3.9, 5.8); const w = Math.round(k * 12); rect(left + 8 - Math.round(w / 2), 27, w, 1, 2); }
   if (t >= 5.9) {
-    put('AD_NIMBUS', left, by, { rmin: 0, rmax: 8, shut: t < 6.4 });
+    put('AD_NIMBUS', left, by, { rmin: 0, rmax: settle >= 1 ? 99 : 8, shut: t < 6.4 });
     const k = pr(t, 6.0, 6.8); for (let a = 0; a < 17 * k; a++) { const ang = Math.PI * (1 - a / 17); const cx = left + 8, cy = by - 1; set(cx + Math.cos(ang) * 9, cy - Math.sin(ang) * 7, 3); set(cx + Math.cos(ang) * 8, cy - Math.sin(ang) * 6, 2); }
   }
 }
@@ -723,63 +725,164 @@ function bun(t) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// SLOSH: a jar of liquid. Slurps the food up as a stream of dots and his level rises; then he sloshes
-// side to side, a drop splashes over the rim... he hurries over and slurps that up too.
+// SLOSH: a bag of liquid. Rolls over to the food and slurps it up as a stream of dots. It doesn't raise
+// his liquid: it gathers into a lump floating in it, a size bigger for this meal (the lump stays in him
+// at home, and at the box it's what turns into the poop). Then a happy slosh from side to side, a drop
+// is flung out over his rim... he rolls over and slurps that up too, and rolls back.
+// He is drawn as the game draws him everywhere (src/game/slosh.cpp: sloshPicture here is slosh::picture,
+// line for line), on the row home stands him on, and the scene starts from where he was and how (SLOSH):
+// no jump into it and none out of it. He rolls; he never hops. No wave marks on his liquid.
 // ---------------------------------------------------------------------------------------------
-function sloshBody(name, x, y, L, T, wph, o) {
-  const R = SP[name], w = R[0].length, mid = (w - 1) / 2;
-  for (let r = 0; r < R.length; r++) {
-    const row = R[r]; let l = row.indexOf('X'), rr = row.lastIndexOf('X');
-    if (l < 0) continue;
-    let le = l; while (row[le + 1] === 'X') le++;
-    let rs = rr; while (row[rs - 1] === 'X') rs--;
-    const edge = r === 0 || r === R.length - 1;
-    const dx = o && o.dx ? o.dx(r) : 0;
+// where and how he stood when the food came: his left column, the meals already in his lump (0-3), how
+// far his face was turned (radians), how far his liquid was off to one side (dots) and how fast it was
+// going. The game passes what home was showing; the lab takes turns (restart)
+const SLOSH = { x: 4, fill: 0, turn: 0, q: 0, v: 0, n: -1 };
+const SLOSH_TURNS = [{ x: 4, fill: 0 }, { x: 21, fill: 1 }, { x: 9, fill: 2 }, { x: 25, fill: 3 }];
+const lround = x => Math.sign(x) * Math.round(Math.abs(x));   // C's lround: halves go away from zero
+const SL_SURF = 6, SL_TILT = 1.9, SL_QMAX = 1.4, SL_FILL_MAX = 3, SL_LUMP_MAX = 7;
+const lumpOf = fill => fill <= 0 ? 0 : 2 * Math.min(fill, SL_FILL_MAX) + 1;   // the lump's size for that many meals
+const slCode = ch => ch === 'X' ? 1 : ch === 'E' ? 2 : ch === 'M' ? 3 : ch === 'G' ? 4 : 0;
+// his sprite, the inside of each of its rows, and where the liquid is when it's q dots off to one side
+function sloshTank(q) {
+  const R = SP.TN_SLOSH, w = R[0].length, h = R.length;
+  const T = { w, h, tilt: -q * SL_TILT, shift: lround(q * 1.3), midc: (w - 1) / 2, midr: (h - 1) / 2, lo: [], hi: [] };
+  T.at = (c, r) => slCode(R[r][c]);
+  for (let r = 0; r < h; r++) { T.lo[r] = 1; T.hi[r] = 0; }
+  for (let r = 1; r < h - 1; r++) {
+    let l = 0, rr = w - 1;
+    while (l < w && T.at(l, r) !== 1) l++;
+    while (rr >= 0 && T.at(rr, r) !== 1) rr--;
+    if (l > rr) continue;
+    while (l + 1 < w && T.at(l + 1, r) === 1) l++;
+    while (rr - 1 >= 0 && T.at(rr - 1, r) === 1) rr--;
+    T.lo[r] = l + 1; T.hi[r] = rr - 1;
+  }
+  T.inside = (c, r) => r > 0 && r < h - 1 && c >= T.lo[r] && c <= T.hi[r];
+  T.surf = c => SL_SURF + lround(T.tilt * (c - T.midc) / T.midc);   // the last row of air over the liquid, in column c
+  // the lump of size g: the column of its middle (carried along with the liquid, a dot clear of his sides) and the row of its lower half
+  T.lump = g => {
+    const a = Math.floor(g / 2), b = Math.floor((g - 1) / 2), r = SL_SURF + 1;
+    let c0 = Math.floor((w - 1) / 2) + T.shift;
+    if (c0 - a - 1 < T.lo[r]) c0 = T.lo[r] + a + 1;
+    if (c0 + b + 1 > T.hi[r]) c0 = T.hi[r] - b - 1;
+    return [c0, T.surf(c0) + 1];
+  };
+  return T;
+}
+// his picture: codes 0 empty, 1 outline, 2 eye, 3 mouth, 4 grey. look: turn (his face, radians clockwise about
+// his middle), q (the liquid, dots off to one side), lump (its size, 0-7), open (his mouth)
+function sloshPicture(look) {
+  const T = sloshTank(look.q), w = T.w, h = T.h, px = new Uint8Array(w * h), lump = new Uint8Array(w * h);
+  for (let r = 0; r < h; r++) {   // his outline, as it is; and the liquid under its top
+    if (r === 0 || r === h - 1) { for (let c = 0; c < w; c++) px[r * w + c] = T.at(c, r) === 1 ? 1 : 0; continue; }
     for (let c = 0; c < w; c++) {
-      const ch = row[c];
-      if (ch === 'X' && (edge || c <= le || c >= rs)) set(x + c + dx, y + r, 3);
-      if (!edge && c > le && c < rs) {
-        const surf = L + T * (c - mid) / mid;
-        if (r > surf + 0.5) set(x + c + dx, y + r, 2);
-        else if (Math.abs(r - surf) <= 0.5) set(x + c + dx, y + r, ((c + wph) % 4 + 4) % 4 < 2 ? 3 : 2);
-      }
-      if (ch === 'E' && !(o && o.shut)) set(x + c + dx, y + r, 3);
-      if (ch === 'M') set(x + c + dx, y + r, 3);
+      if (c < T.lo[r] || c > T.hi[r]) { if (T.at(c, r) === 1) px[r * w + c] = 1; continue; }
+      if (r > T.surf(c)) px[r * w + c] = 4;
     }
   }
+  // the bubbles in the liquid (blank dots under its top) and the drops over it go where the liquid has
+  for (let r = 1; r < h - 1; r++) for (let c = T.lo[r]; c <= T.hi[r]; c++) {
+    const v = T.at(c, r), bubble = r > SL_SURF && v === 0, drop = r < SL_SURF && v === 4;
+    if (!bubble && !drop) continue;
+    const nc = c + T.shift;
+    if (nc < 0 || nc >= w) continue;
+    const rise = T.surf(nc) - SL_SURF, nr = r + rise - (drop && rise < 0 ? 1 : 0);
+    if (!T.inside(nc, nr)) continue;
+    if (bubble && px[nr * w + nc] === 4) px[nr * w + nc] = 0;
+    if (drop && px[nr * w + nc] === 0 && nr < T.surf(nc)) px[nr * w + nc] = 4;
+  }
+  // the lump: a dome, its lower half in the liquid and its upper half out of it, a dot of blank between it and the liquid
+  const g = Math.max(0, Math.min(SL_LUMP_MAX, look.lump | 0));
+  if (g) {
+    const [c0, rb] = T.lump(g), a = Math.floor(g / 2), b = Math.floor((g - 1) / 2);
+    for (let c = c0 - a; c <= c0 + b; c++) if (T.inside(c, rb)) lump[rb * w + c] = 1;
+    for (let c = c0 - a + 1; c <= c0 + b - 1; c++) if (T.inside(c, rb - 1)) lump[(rb - 1) * w + c] = 1;
+    for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+      if (!lump[r * w + c]) continue;
+      for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const nc = c + dc, nr = r + dr; if (T.inside(nc, nr) && !lump[nr * w + nc] && px[nr * w + nc] === 4) px[nr * w + nc] = 0; }
+    }
+    for (let i = 0; i < w * h; i++) if (lump[i]) px[i] = 4;
+  }
+  // his face, turned about his middle
+  const F = look.open ? SP.TN_SLOSH_EAT : SP.TN_SLOSH, cs = Math.cos(look.turn), sn = Math.sin(look.turn);
+  for (let r = 1; r < h - 1; r++) for (let c = T.lo[r]; c <= T.hi[r]; c++) {
+    const v = slCode(F[r][c]);
+    if (v !== 2 && v !== 3) continue;
+    const fx = c - T.midc, fy = r - T.midr, nc = lround(T.midc + fx * cs - fy * sn), nr = lround(T.midr + fx * sn + fy * cs);
+    if (!T.inside(nc, nr)) continue;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {   // (no drop right beside an eye or his mouth)
+      if (!T.inside(nc + i, nr + j) || lump[(nr + j) * w + nc + i]) continue;
+      if (px[(nr + j) * w + nc + i] === 4 && nr + j < T.surf(nc + i)) px[(nr + j) * w + nc + i] = 0;
+    }
+    px[nr * w + nc] = v;
+  }
+  return { px, w, h };
 }
+// his picture at (x, y). shut: eyes closed, a dash each (as home's blink)
+function sloshPut(x, y, turn, q, lump, open, shut) {
+  const P = sloshPicture({ turn, q: Math.max(-SL_QMAX, Math.min(SL_QMAX, q)), lump, open });
+  for (let r = 0; r < P.h; r++) for (let c = 0; c < P.w; c++) {
+    const v = P.px[r * P.w + c];
+    if (!v) continue;
+    set(x + c, y + r, v === 4 ? 2 : 3);
+    if (v === 2 && shut && c + 1 < P.w && !P.px[r * P.w + c + 1]) set(x + c + 1, y + r, 3);
+  }
+}
+// A roll along the floor from standing to standing, d dots (+ right), k of the way through it (0..1): how far his
+// face is turned by it (he leans into it and is upright again as he stops) and where it throws his liquid (left
+// behind as he sets off, slow to get going, piling up his front as he pulls up). rollAfter: the liquid swinging
+// back and forth once he has stopped, s seconds on. carryOn: the liquid left to itself (home's own spring)
+const rollAmp = d => Math.sign(d) * Math.min(1, Math.abs(d) / 5);
+const rollTurn = (d, k) => rollAmp(d) * 0.5 * Math.sin(Math.PI * k);
+const rollSlop = (d, k) => -rollAmp(d) * 1.2 * Math.sin(2 * Math.PI * k) * ez(cl(k * 3));
+const rollAfter = (d, s) => s < 0 ? 0 : -rollAmp(d) * 0.8 * Math.sin(s * 7) * Math.exp(-s * 2.2);
+const carryOn = (q0, v0, t) => { const g = 1.8 / 2, wd = Math.sqrt(42 - g * g); return t < 0 ? q0 : Math.exp(-g * t) * (q0 * Math.cos(wd * t) + (v0 + g * q0) / wd * Math.sin(wd * t)); };
+// The food lands on the side he has more room on. All of it is worked out as if that were his right; mir turns it
+// round for the other way (his picture is never mirrored: only where things are, and which way he rolls and slops).
 function slosh(t) {
-  const fcx = 31, y0 = 16, F = FD();
-  let x = 2, L = 6.4, T = 0, lift = 0;
-  if (t < 0.4) food(fcx, dropY(t, 0, 0.4, 23), 0);
-  if (t >= 0.4 && t < 1.0) { const k = pr(t, 0.4, 1.0); x = Math.round(lerp(2, 11, ez(k))); lift = hop(k, 2, 1); T = Math.sin(k * 12) * 1.2; }
-  else if (t >= 1.0) x = 11;
-  // drinking
-  const st = stepIn(t, [1.5, 2.0, 2.5]);
-  if (t >= 0.4 && t < 2.6) food(fcx, 23, Math.min(3, st));
-  if (t >= 1.0 && t < 2.6) {
-    L = lerp(6.4, 4.6, pr(t, 1.0, 2.6));
-    for (let i = 0; i < 4; i++) { const k = ((t - 1.0) * 2.2 + i / 4) % 1; set(Math.round(lerp(fcx - 3, x + 8, k)), Math.round(lerp(25, y0 + 5, k) - Math.sin(k * Math.PI) * 3), 2); }
-  } else if (t >= 2.6) L = 4.6;
-  // the slosh
-  let sx = 0;
-  if (t >= 2.6 && t < 4.4) { const k = t - 2.6; T = 2.6 * Math.sin(k * 7) * Math.exp(-k * 0.6); sx = -Math.round(Math.sin(k * 7) * Math.exp(-k * 0.6)); }
-  // the spilled drop
-  const dropT0 = 2.6 + (Math.PI / 2) / 7;   // the first big tilt to the right
-  let dx_ = null, dy_ = null;
-  if (t >= dropT0 && t < dropT0 + 0.55) { const k = pr(t, dropT0, dropT0 + 0.55); dx_ = Math.round(lerp(x + 14, x + 21, k)); dy_ = Math.round(y0 + 4 - Math.sin(k * Math.PI) * 5 + k * 18); }
-  else if (t >= dropT0 + 0.55 && t < 4.75) { dx_ = x + 21; dy_ = 26; }
-  // the mop-up: hop right onto the drop, slurp, hop back
-  if (t >= 4.4 && t < 4.75) { const k = pr(t, 4.4, 4.75); sx = Math.round(k * 6); lift = hop(k, 1, 2); }
-  else if (t >= 4.75 && t < 5.0) sx = 6;
-  else if (t >= 5.0 && t < 5.5) { const k = pr(t, 5.0, 5.5); sx = Math.round((1 - k) * 6); lift = hop(k, 1, 2); }
-  if (t >= 4.75) L = 4.3;
-  if (dx_ != null) { if (dy_ < 26) put('DROP', dx_ - 1, dy_ - 2); else { set(dx_ - 1, 27, 2); set(dx_, 27, 2); set(dx_ + 1, 27, 2); set(dx_, 26, 2); } }
+  const FROM = SLOSH, from = Math.max(0, Math.min(25, FROM.x)), mir = from > 13, way = mir ? -1 : 1;
+  const x0 = mir ? 25 - from : from;                         // where he starts (0..13), the food to his right
+  const MXc = (c, wd) => mir ? 39 - c - (wd - 1) : c;        // the left column of something wd dots wide
+  const fcx = 31, y0 = 15, EAT = 11, sts = [1.5, 2.0, 2.5];   // y0: his top row, home's; EAT: where he eats from
+  // the food
+  const st = stepIn(t, sts);
+  if (t < 0.4) food(mir ? 39 - fcx : fcx, dropY(t, 0, 0.4, 23), 0, { flip: mir });
+  else if (t < 2.6) food(mir ? 39 - fcx : fcx, 23, st, { flip: mir });
+  // where he is, how far over he's rolled, where his liquid is
+  let x = x0, turn = 0, q = 0;
+  const d1 = EAT - x0;                                       // over to the food
+  { const k = pr(t, 0.25, 1.0); x = x0 + d1 * ez(k); if (t < 1.0) { turn += rollTurn(d1, k); q += rollSlop(d1, k); } else q += rollAfter(d1, t - 1.0); }
+  for (const g of sts) if (t >= g) q += 0.4 * Math.sin((t - g) * 9) * Math.exp(-(t - g) * 5);   // each gulp ripples it
+  if (t >= 2.6 && t < 4.4) {                                 // the happy slosh: he rocks from side to side, and it goes with him
+    const k = t - 2.6, o = -2.0 * Math.sin(k * 7) * Math.exp(-k * 0.9) * (1 - ez(pr(t, 4.0, 4.4)));
+    x += o; turn += o * 0.11; q += -1.3 * Math.sin(k * 7) * Math.exp(-k * 0.7) * (1 - ez(pr(t, 4.0, 4.4)));
+  }
+  if (t >= 4.4) {                                            // over to the drop, and back
+    const k1 = pr(t, 4.4, 4.75), k2 = pr(t, 5.0, 5.5);
+    x += 6 * ez(k1) - 6 * ez(k2);
+    if (t < 4.75) { turn += rollTurn(6, k1); q += rollSlop(6, k1); } else q += rollAfter(6, t - 4.75);
+    if (t >= 5.0) { if (t < 5.5) { turn += rollTurn(-6, k2); q += rollSlop(-6, k2); } else q += rollAfter(-6, t - 5.5); }
+  }
+  q *= 1 - ez(pr(t, 6.1, 6.5));                              // level by the end: home picks up from there
+  // (as home left him: still rolled over a little, his liquid still swinging)
+  turn += way * FROM.turn * (1 - ez(pr(t, 0, 0.35)));
+  q += way * carryOn(FROM.q, FROM.v, t) * (1 - ez(pr(t, 6.1, 6.5)));
+  // the lump: a size bigger by the end of the meal, a gulp at a time
+  const g0 = lumpOf(FROM.fill), g1 = lumpOf(FROM.fill + 1);
+  let lump = g0;
+  for (let i = 0; i < g1 - g0; i++) if (t >= sts[3 - (g1 - g0) + i] + 0.12) lump++;
+  // drawing
+  const bx = Math.round(x);
+  if (t >= 1.0 && t < 2.6)                                   // slurping: a stream of dots from the food to his mouth
+    for (let i = 0; i < 4; i++) { const k = ((t - 1.0) * 2.2 + i / 4) % 1; set(MXc(Math.round(lerp(fcx - 3, bx + 8, k)), 1), Math.round(lerp(25, y0 + 5, k) - Math.sin(k * Math.PI) * 3), 2); }
+  const dropT0 = 2.6 + (Math.PI / 2) / 7, dropX = EAT + 21;   // the drop: off his rim on the first big slosh, down onto the floor
+  if (t >= dropT0 && t < dropT0 + 0.55) { const k = pr(t, dropT0, dropT0 + 0.55); put('DROP', MXc(Math.round(lerp(EAT + 14, dropX, k)) - 1, 3), Math.round(lerp(y0 + 3, 25, k) - Math.sin(k * Math.PI) * 5) - 2); }
+  else if (t >= dropT0 + 0.55 && t < 4.75) { for (let i = -1; i <= 1; i++) set(MXc(dropX + i, 1), 27, 2); set(MXc(dropX, 1), 26, 2); }
   const open = (t >= 1.0 && t < 2.6) || (t >= 4.7 && t < 4.95);
-  const wph = Math.floor(t * 6);
-  sloshBody(open ? 'TN_SLOSH_EAT' : 'TN_SLOSH', x + sx, y0 - lift, L, T, wph, { shut: t > 5.6 && t < 6.6 });
-  if (t >= 4.75 && t < 4.95) spark(x + 16, y0 - 2);
-  if (t > 6.0 && Math.floor(t * 5) % 2 === 0) spark(x + 16, y0);
+  sloshPut(mir ? 25 - bx : bx, y0, way * turn, way * q, lump, open, t > 5.6 && t < 6.6);
+  for (const g of sts) if (t >= g && t < g + 0.12) set(MXc(bx + 7, 1), y0 + 6, 2);   // a gulp, on its way down to the lump
+  if (t >= 4.75 && t < 4.95) spark(MXc(bx + 16, 3), y0 - 2);
+  if (t > 6.0 && Math.floor(t * 5) % 2 === 0) spark(MXc(bx + 16, 3), y0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -920,6 +1023,7 @@ function blobbert(t) {
     const g = ez(pr(t, 4.2, 5.3));
     w = 15 + g * 3; h = 12 + g * 2;
     if (t >= 5.3) { const k = t - 5.3, a = Math.exp(-k * 1.6); w = 17 + Math.sin(k * 13) * 2.4 * a; h = 13 - Math.sin(k * 13) * 1.6 * a; shut = k > 0.3 && k < 1.1; }
+    if (t >= 6.2) { const k = ez(pr(t, 6.2, 6.7)); w = lerp(w, 15, k); h = lerp(h, 12, k); }   // back to his own size: home picks up from there
   }
   floorWarp('S0_IDLE', cx, Math.round(w), Math.round(h), 0, { shut });
   if (t >= 2.6 && t < 2.85) { put('SPARK', Math.round(cx - w / 2) - 5, 14); }
@@ -1046,6 +1150,7 @@ function bigBlobbert(t) {
   if (t >= 4.6 && t < 5.0) { h = 24; w = 37; }
   if (t >= 5.0) { h = 22; w = 36; }
   if (t >= 5.0 && t < 5.5) shake = Math.floor(t * 20) % 2 ? 1 : -1;
+  if (t >= 6.4) h = Math.round(lerp(22, 25, ez(pr(t, 6.4, 6.9))));   // back up to his full height, eyes open: home picks up from there
   const top = 28 - h;
   // the food
   if (t >= 0.3 && t < 1.0) fy = dropY(t, 0.3, 0.6, 21 - 4) ;
@@ -1054,7 +1159,7 @@ function bigBlobbert(t) {
   if (t >= 1.6 && t < 3.8) { const k = pr(t, 1.7, 3.8); fy = Math.round(lerp(top - 4, 18, k)); mid = fy > top - 1; st = t < 2.7 ? 0 : t < 3.3 ? 1 : 2; }
   if (fy != null) { ey = Math.max(-2, Math.min(2, Math.round((fy - 9) / 4))); }
   if (t < 0.3) ey = -2;
-  if (t >= 5.6) shut = true;
+  if (t >= 5.6 && t < 6.9) shut = true;
   const bx = Math.round(cx + 0.5 - w / 2);
   warp('BB_BLOBBERT', bx, top, w, h, { shut: true });
   const eyy = top + Math.round(10 * (h - 1) / 24);
@@ -1090,6 +1195,7 @@ function bigShell(cx, cy, ang, hatch) {
   for (const [a, rr] of [[-2.45, 11], [-2.3, 11], [-2.15, 11], [-2.4, 10]]) set(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 2);
 }
 function bigBallboi(t) {
+  if (t >= 7.1) { put('BB_BALLBOI', 0, 0); if (Math.floor(t * 5) % 2 === 0) spark(27, 3); return; }   // settled: his own picture, as home draws him
   // one clear story: roll right onto the food (squash, it sticks to the bottom of the shell), roll back left
   // exactly half a turn so the pancake rides up the back of the ball to the very top, sits there a beat,
   // the hatch opens under it and it drops straight down onto his head, then into his mouth.
@@ -1119,7 +1225,7 @@ function bigBallboi(t) {
     for (let i = -2; i <= 2; i++) { const a = pan + i / 14; set(Math.round(cx + Math.cos(a) * 14), Math.round(cy + Math.sin(a) * 14), 3); }
   }
   // the hamster
-  const hx = Math.round(cx) - 8 + lean, hy = 9 + bob;
+  const hx = Math.round(cx) - 8 + lean, hy = 9 + bob - Math.round(2 * ez(pr(t, 6.8, 7.1)));   // (at the end he hops back up to the middle of the ball, where he sits at home)
   if (t >= 1.6 && t < 2.0) { set(hx + 5, hy + 8, 3); set(hx + 11, hy + 8, 3); }   // looks down at it
   put('BB_BALL_HAM', hx, hy, { shut: t >= 5.8 && t < 6.8 });
   // in through the hatch, bonk, and down into his mouth
@@ -1203,9 +1309,9 @@ const ANIMS = [
     blurb: 'Inhales the food across the floor with suction lines while puffing up like a balloon. A squeaky hiccup, then he leaks air, whizzing puffs, drifting down.' },
   { id: 'loaf', name: 'Loaf', stage: 'Lil Fella', spr: 'AD_LOAF', dur: 7, fn: loaf, tag: 'Sploot & rise',
     blurb: 'Butt wiggle, pounce, sploot over the food. A lump travels down his body from head to tail, he rises like proving bread, then slumps back.' },
-  { id: 'nimbus', name: 'Nimbus', stage: 'Lil Fella', spr: 'AD_NIMBUS', dur: 7.4, fn: nimbus, tag: 'Thunderstorm',
+  { id: 'nimbus', name: 'Nimbus', stage: 'Lil Fella', spr: 'AD_NIMBUS', dur: 7.6, fn: nimbus, tag: 'Thunderstorm',
     blurb: 'Drifts over the food and vortexes it up into his belly. He goes dark and grumbly, lightning cracks, it pours, then he clears and a rainbow appears.' },
-  { id: 'ballboi', name: 'Ballboi', stage: 'Lil Fella', spr: 'AD_BALLBOI', dur: 8.4, fn: ballboi, tag: 'Roll & stuff', fresh: true,
+  { id: 'ballboi', name: 'Ballboi', stage: 'Lil Fella', spr: 'AD_BALLBOI', dur: 8.4, fn: ballboi, tag: 'Roll & stuff',
     blurb: 'Zoomed out, he runs in from off-screen inside his hamster ball: the shell spins twice round him while he stays at the bottom, upright, bobbing as he runs and leaning into the front. Skids to a stop, then zooms back in and stuffs his cheeks one gulp at a time. Chews, eyes shut, then ptooey: a fish skeleton flies out.' },
   { id: 'sprout', name: 'Sprout', stage: 'Lil Blunkus', spr: 'TN_SPROUT', dur: 7.2, fn: sprout, tag: 'Photosynthesis',
     blurb: 'Hops onto the food, which fizzles into glowing dots that travel up his stem. The fronds shoot up, a flower blooms, sways, then pops into drifting petals.' },
@@ -1218,8 +1324,8 @@ const ANIMS = [
     blurb: 'Swallows the meal whole. Uh-oh: it rattles around inside him and he can\'t stop hopping. Three wild, tilting hops with the lump bouncing about, then a little "pop" and calm.' },
   { id: 'bun', name: 'Bun', stage: 'Lil Blunkus', spr: 'TN_BUN', dur: 6.2, fn: bun, tag: 'Hot-dog bun', group: 2,
     blurb: 'Splits wide open down the middle (an eye on each half). The food does a flip into the gap, he claps shut with a SQUISH and puffs steam while he chews.' },
-  { id: 'slosh', name: 'Slosh', stage: 'Lil Blunkus', spr: 'TN_SLOSH', dur: 6.8, fn: slosh, tag: 'Slurp & spill', group: 2,
-    blurb: 'Slurps the food up as a stream of dots and his liquid level rises. Sloshes side to side, a drop splashes over the rim... he hops over and slurps that up too.' },
+  { id: 'slosh', name: 'Slosh', stage: 'Lil Blunkus', spr: 'TN_SLOSH', dur: 6.8, fn: slosh, tag: 'Slurp & lump', group: 2, fresh: true, random: 'slosh',
+    blurb: 'Rolls over to the food from wherever he sits (it lands on the side he has more room on) and slurps it up as a stream of dots. His liquid doesn\'t rise: the food gathers into a lump floating in it, a size bigger every meal, up to three. The lump stays in him at home, and at the box it is what turns into the poop. Then a happy slosh, a drop is flung over his rim... he rolls over and slurps that up too. He never hops, and the three dashes on his liquid are gone.' },
   { id: 'mallow', name: 'Mallow', stage: 'Lil Blunkus', spr: 'TN_MALLOW', dur: 6.6, fn: mallow, tag: 'Campfire s\'more', group: 2,
     blurb: 'Hops on top of the food. A tiny campfire lights and toasts him: he goes melty and wide, chocolate drips over the food and they melt together. Fire out, he plops into a happy puddle and slowly puffs back up.' },
   { id: 'spiky', name: 'SpikyBoi', stage: 'Lil Fella', spr: 'AD_DANGO', dur: 6.4, fn: spiky, tag: 'Spring neck', group: 2,
@@ -1230,12 +1336,16 @@ const ANIMS = [
     blurb: 'Turns himself into a daifuku: melts flat into a sheet, slides under the food and scoots it to the middle, folds his edges up and over it and pinches shut with a twist on top. Wobbles while the filling sinks in, then the twist pops undone and he\'s himself again.' },
   { id: 'cheeks', name: 'Cheeks', stage: 'Lil Blub', spr: 'S0C_IDLE', dur: 6.2, fn: cheeks, tag: 'Balloon cheeks', group: 2,
     blurb: 'Nibbles at chipmunk speed, crumbs flying, stuffing it all in his cheeks... which swell so big he floats off the ground, feet dangling. GULP: the cheeks go and he drops back down. Bonk.' },
-  { id: 'bigblobbert', name: 'Big Blobbert', stage: 'Big Blorbus', spr: 'BB_BLOBBERT', dur: 6.8, fn: bigBlobbert, tag: 'Trampoline', group: 2,
+  { id: 'bigblobbert', name: 'Big Blobbert', stage: 'Big Blorbus', spr: 'BB_BLOBBERT', dur: 7.2, fn: bigBlobbert, tag: 'Trampoline', group: 2,
     blurb: 'Fills the screen. Crouches like a trampoline, the food lands on his head, he BOINGS it up and catches it. It sinks slowly down through him while his eyes follow it. Ripples, then a burp that shakes the screen.' },
-  { id: 'bigballboi', name: 'Big Ballboi', stage: 'Big Blorbus', spr: 'BB_BALLBOI', dur: 7.0, fresh: true, fn: bigBallboi, tag: 'Pancake express', group: 2,
+  { id: 'bigballboi', name: 'Big Ballboi', stage: 'Big Blorbus', spr: 'BB_BALLBOI', dur: 7.4, fn: bigBallboi, tag: 'Pancake express', group: 2,
     blurb: 'Rolls over the food and squashes it flat: it sticks to his ball. He rolls back exactly half a turn, so you can watch the pancake ride up the back of the ball to the very top. A hatch opens under it and it drops straight in, bonks him on the head and slides into his mouth.' },
   { id: 'alien', name: 'Alien Cat', stage: 'Big Blorbus', spr: 'BB_ALIEN', dur: 6.9, fn: alien, tag: 'Tractor beam', group: 2,
     blurb: 'His eyes glow and a tractor beam lifts the food to his mouth. Three bites, a hiccup spins his bow tie, a paw straightens it (ding), and he burps out a tiny spiral galaxy.' },
 ];
 function render(a, t) { clr(); a.fn(t); }
-function restart(a) { if (a.random === 'marshy') MARSHY.v = Math.random() < 0.5 ? 0 : 1; if (a.random === 'toasty') TOASTY.v = 1 - TOASTY.v; }
+function restart(a) {
+  if (a.random === 'marshy') MARSHY.v = Math.random() < 0.5 ? 0 : 1;
+  if (a.random === 'toasty') TOASTY.v = 1 - TOASTY.v;
+  if (a.random === 'slosh') { SLOSH.n = (SLOSH.n + 1) % SLOSH_TURNS.length; SLOSH.x = SLOSH_TURNS[SLOSH.n].x; SLOSH.fill = SLOSH_TURNS[SLOSH.n].fill; }   // (from the left with nothing in him, then from the right with one meal in him...)
+}

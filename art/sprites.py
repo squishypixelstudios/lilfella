@@ -340,13 +340,31 @@ spr('S1C_IDLE', '''
 .XX....M.M....XX
 ..XX.........XX.
 ...XG.X...X.GX..
-...XG.XXXXX.GX..
+...XG..XXX..GX..
 ...XGGX...XGGX..
 .X.XGGG...GGGX..
-..XXGGGGXGGGGX..
+..XXGGGGGGGGGX..
 ...XGGX...XGGX..
 ...XXXX...XXXX..
-''', 'Dapper: round with big cheeks, in a tuxedo (grey jacket, white shirt front, bow tie, one button, dark trousers); drawn facing right, his tail out behind on the left (an adult look)')
+''', 'Dapper: round with big cheeks, in a tuxedo (grey jacket, white shirt front, bow tie, dark trousers); drawn facing right, his tail out behind on the left (an adult look)')
+spr('S1C_MONO', '''
+.....X.....X....
+....X.X...X.X...
+...X...XXX...X..
+...X.........X..
+..X..E.....EX.X.
+.X.........XX..X
+.X......M...G..X
+.XX....M.M..G.XX
+..XX........GXX.
+...XG.X...X.GX..
+...XG..XXX..GX..
+...XGGX...XGGX..
+.X.XGGG...GGGX..
+..XXGGGGGGGGGX..
+...XGGX...XGGX..
+...XXXX...XXXX..
+''', 'Dapper with his monocle in (now and then, on the home screen): a lens over his front eye, its chain down to his lapel')
 spr('AD_LOAF', '''
 ...X.......X........
 ..X.X.....X.X.......
@@ -444,13 +462,13 @@ spr('TN_SLOSH', '''
 X...E.....E...X
 X......M......X
 X...G.......G.X
-X.XX..XX..XX..X
+X.............X
 XGGGGG.GGGGG.GX
 XGG.GGGGGGGGGGX
 .XGGGGGGG.GGGX.
 ..XXGGGGGGGXX..
 ....XXXXXXX....
-''', 'new: Slosh: half-full liquid blob (Lil Blunkus, from Blobbert or Cheeks)')
+''', 'new: Slosh: half-full liquid blob (Lil Blunkus, from Blobbert or Cheeks). No wave marks on the liquid: its top is where the grey stops')
 spr('TN_WOBBLES', '''
 ...XXXXXXX...
 ..X.......X..
@@ -706,10 +724,10 @@ spr('S1C_EAT', '''
 .XX....M.M....XX
 ..XX...MMM...XX.
 ...XG.X...X.GX..
-...XG.XXXXX.GX..
+...XG..XXX..GX..
 ...XGGX...XGGX..
 .X.XGGG...GGGX..
-..XXGGGGXGGGGX..
+..XXGGGGGGGGGX..
 ...XGGX...XGGX..
 ...XXXX...XXXX..
 ''', 'Dapper eating: mouth open')
@@ -726,6 +744,23 @@ X..................X
 X..................X
 .XXXXXXXXXXXXXXXXXX.
 ''', 'eating: mouth open (a little diamond: a filled bar under the nose read as a toothbrush moustache once stretched)')
+# Loaf's rare idle (all his hearts full): he turns into a big round loaf of bread for a few seconds. 21 wide, so the
+# face sits dead centre.
+spr('BREAD', '''
+....X...........X....
+...X.X.XXXXXXX.X.X...
+..X...X.......X...X..
+..X.....G..G..G...X..
+.X.....G..G..G.....X.
+.X....G..G..G......X.
+X...................X
+X...................X
+X...................X
+X....E.........E....X
+X.........M.........X
+.X.......M.M.......X.
+..XXXXXXXXXXXXXXXXX..
+''', 'Loaf as bread: a round loaf with three slashes in its top, his ears still on')
 spr('AD_PUDDLE_EAT', '''
 .....XXXXXXXX.......
 ...XX........XX.....
@@ -969,6 +1004,36 @@ X
 X
 X
 ''', 'YEET: a distance marker')
+# Cheeks in YEET (his game size is MINI_CHEEKS, 7x6): cramming his cheeks in the sling, blown up into two balloons in
+# the air, and letting it all out when he's down (PFFT)
+spr('Y_CHEEKS_STUFF', '''
+..X...X..
+.X.XXX.X.
+.X.....X.
+X.EE.EE.X
+X.......X
+XG..M..GX
+.X.....X.
+..XXXXX..
+''', 'YEET: Cheeks cramming his cheeks in the sling (eyes squeezed to lines)')
+spr('Y_CHEEKS_BALLOON', '''
+...X.....X...
+..X.XXXXX.X..
+.XX.......XX.
+X....E.E....X
+XG.........GX
+X.....M.....X
+.X.........X.
+..XXXXXXXXX..
+''', 'YEET: Cheeks with his cheeks blown up like balloons')
+spr('Y_CHEEKS_BLOW', '''
+.X...X.
+X.XXX.X
+X.G.G.X
+X..X..X
+.XX.XX.
+..XXX..
+''', 'YEET: Cheeks letting the air out (PFFT): eyes shut, mouth an o')
 # What made them sick (shown beside the head, blinking; a number beside it when they've got more than one)
 spr('SICK_BUG', '''
 X.X.X.X

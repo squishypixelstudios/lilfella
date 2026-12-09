@@ -164,10 +164,10 @@ bool Pet::petOnce() {
   return true;
 }
 
-void Pet::exercise(float funGain, float chonkLoss) {
+void Pet::exercise(float funGain, float chonkLoss, float trust) {
   d.fun += funGain;
   d.chonk -= chonkLoss;
-  if (!upLate) d.resent -= funGain * 0.2f;   // (woken in the night to play: fun, but it wins no trust back)
+  if (!upLate) d.resent -= trust;   // (woken in the night to play: fun, but it wins no trust back)
   clampAll();
 }
 

@@ -47,7 +47,7 @@ h3 { font-size: 20px; margin: 34px 0 6px; letter-spacing: -0.01em; }
     <label>Speed <span class="seg" id="spdSeg"><button data-v="0.5" aria-pressed="false">½×</button><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button></span></label>
     <label>Palette <span class="seg" id="palSeg"><button data-v="lcd" aria-pressed="true">LCD</button><button data-v="night" aria-pressed="false">Night</button></span></label>
   </div>
-  <div class="log" id="log"><b>Version 6</b> · <span>Mochi</span> has a new idea: the daifuku wrap · <span>Big Ballboi</span>: the pancake now sticks on at the bottom and you can watch it make one half-turn up the back of the ball to the top, where a hatch opens and it drops straight in. Cards that changed have a <em>NEW</em> badge.</div>
+  <div class="log" id="log"><b>Version 7</b> · <span>Slosh</span>, redone: no wave marks on his liquid; he rolls to the food from wherever he sits instead of hopping from a fixed spot; his liquid no longer rises, the food gathers into a grey lump floating in it (a size bigger each meal, up to three), and that lump is what turns into the poop at the box. Each replay starts him somewhere else with one more meal in him. His card has a <em>NEW</em> badge.</div>
   <div class="grid" id="grid"></div>
   <h3>Round 2: the rest of the cast</h3>
   <p class="lede" style="margin-bottom:0">First takes for everyone else. Tell me which to keep, change or swap. Lil Blob keeps the absorb animation he has now.</p>
@@ -88,7 +88,7 @@ for (const a of ANIMS) {
   restart(a); setTag(st);
   (a.group === 2 ? grid2 : grid).appendChild(el); cards.push(st);
 }
-function setTag(s) { if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; if (s.a.random === 'toasty') s.tagEl.textContent = s.a.tag + ' · this feed: ' + (TOASTY.v ? 'SEASONED' : 'plain'); }
+function setTag(s) { if (s.a.random === 'slosh') s.tagEl.textContent = s.a.tag + ' · this feed: he sits at the ' + (SLOSH.x > 13 ? 'right' : 'left') + ', ' + (SLOSH.fill ? SLOSH.fill + (SLOSH.fill > 1 ? ' meals' : ' meal') + ' in him already' : 'nothing in him yet'); if (s.a.random === 'marshy') s.tagEl.textContent = s.a.tag + ' · this feed: bounces off the ' + (MARSHY.v ? 'RIGHT' : 'LEFT') + ' wall'; if (s.a.random === 'toasty') s.tagEl.textContent = s.a.tag + ' · this feed: ' + (TOASTY.v ? 'SEASONED' : 'plain'); }
 function loop(now) {
   for (const s of cards) {
     const T = s.a.dur + 1.2, t = ((now - s.t0) / 1000 * speed) % T;
@@ -103,5 +103,5 @@ function seg(id, fn) { const el = document.getElementById(id); el.addEventListen
 seg('foodSeg', v => { FOODK.kind = v; cards.forEach(s => s.t0 = performance.now()); });
 seg('spdSeg', v => { speed = parseFloat(v); });
 seg('palSeg', v => { pal = v; });
-window.LAB = { ANIMS, render, MARSHY, TOASTY, buf, W, H, FOODK, get invert() { return invert; } };
+window.LAB = { ANIMS, render, MARSHY, TOASTY, SLOSH, buf, W, H, FOODK, get invert() { return invert; } };
 </script>

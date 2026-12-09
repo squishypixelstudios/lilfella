@@ -62,7 +62,7 @@ A "GIFT!" message and a sound tell you a gift has come back. It arrives wrapped:
 
 ## Opening it
 
-The gift appears on the floor at the bottom left of the screen, as a little wrapped box with a bow. **Tap it** to open it. The box shakes, the lid pops off, and the treasure rises out and sparkles (a gem sparkles a little more). Then the screen says "THANKS!", you get a little happiness, and the GIFTS count goes up by one.
+The gift appears on the floor at the bottom left of the screen, as a little wrapped box with a bow. **Tap it** to open it. The box shakes, the lid pops off, and the treasure rises out and sparkles (a gem sparkles a little more). Then the screen says what it was ("A SHELL", "A GEM"...), you get a little happiness, and the GIFTS count goes up by one.
 
 A gift waits until you open it. It does not disappear, with the device on or off. While one is waiting, your fella does not go out for another, so open it to send them exploring again.
 
