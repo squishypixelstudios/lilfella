@@ -16,6 +16,8 @@ looping tune; tap to start.
 Out exploring (new in v1.1.1): a Lil Fella (Loaf) on a walk through the forest. The LCD goes with them, past trees,
 mushrooms and flowers, and they come back with a treasure.
 
+**Play in your browser:** https://squishypixelstudios.github.io/lilfella/ (the same game, no board needed).
+
 **Wiki:** [docs/wiki](docs/wiki/Home.md) is the player's guide: getting started, caring, growing up, the mini-games,
 settings, endings and flashing, plus [every status effect](docs/wiki/Status-Effects.md) with pictures and
 [POP](docs/wiki/POP.md), the bubble shooter.
@@ -220,7 +222,7 @@ advertises or connects. `hal::begin()` makes sure of it at every boot and the bo
 | `src/game/sprites_data.cpp` | generated from `art/sprites.py` (one character per dot) |
 | `src/hal/` | board support for both boards: display, touch, IMU, RTC, NVS, audio (`board.h`: the two pin maps) |
 | `sim/` | PC simulator: `make`, then `./sim shots <dir>`, `flows`, `endings`, `lessons`, `life`, `fuzz [seeds]`, `touch`, `touchmap`, `pop`, `v010` (the v0.10 fixes), `blub` (how soon a Lil Blob grows up), `wikishots <dir>` and `popshots <dir>` (the wiki's pictures), `growth`, `eat`, `tree`, `blorbus`, `journal`, `new` (sickness, medicine, scrub, YEET), `sessions <dir>` and `games <dir>` (balance playthroughs; `make simfast` builds a quicker binary for these) |
-| `web/` | browser build (needs wasi-sdk): `./build.sh` makes `lil-fella.html` |
+| `web/` | browser build (needs wasi-sdk): `./build.sh` makes `lil-fella.html`. Pushing to GitHub builds it and publishes it as the website (https://squishypixelstudios.github.io/lilfella/); the page isn't kept in the repository |
 | `docs/wiki/` | the player's guide (17 pages), with pictures made by the simulator |
 
 Rendering: a 184x224 frame of shades (1 byte each), expanded 2x to RGB565 through a small DMA strip; the palette

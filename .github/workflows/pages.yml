@@ -1,0 +1,42 @@
+# The project's website, where the web version is played: https://squishypixelstudios.github.io/lilfella/
+# Built here from the game's source (src/game, web/) with wasi-sdk 24, as web/build.sh expects, and published with
+# GitHub Pages. The page itself is not kept in the repository.
+name: website
+on:
+  push:
+    branches: [main]
+    paths: ["src/game/**", "web/**", "sim/sources.txt", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch wasi-sdk 24
+        run: |
+          mkdir -p ~/wasi
+          curl -sSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-24.0-x86_64-linux.tar.gz | tar -xz -C ~/wasi
+      - run: sh web/build.sh
+      - name: Lay out the site
+        run: |
+          mkdir _site
+          cp web/lil-fella.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -12,3 +12,6 @@ sim/*.pdb
 __pycache__/
 # kept out of the repository
 dev_private*.inc
+# the web page is built and published by .github/workflows/pages.yml (the website); a local build stays local
+web/lil-fella.html
+web/game.wasm
