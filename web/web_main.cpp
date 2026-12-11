@@ -10,6 +10,8 @@ struct WebPlat : Platform {
   int64_t epochOffset = 0;
   bool idleAutoOff() override { return false; }   // the page stays lit while you watch (off after 3 untouched minutes)
   bool clockFromHost() override { return true; }   // the computer's clock, read on every load: not the player's to set
+  bool amoled = false;                             // which device the page is showing (set_board): the LCD-1.83 or the AMOLED-1.8
+  bool nightByDefault() override { return amoled; }   // as on the devices: an AMOLED starts on NIGHT
   uint8_t store[2048]; uint32_t storeLen = 0; bool storeDirty = false;
   int16_t sndq[32]; int sh = 0, st = 0;
   uint32_t seed = 1;
@@ -25,6 +27,7 @@ WebPlat P;
 Game* G = nullptr;
 Frame FB;
 uint8_t OUT[368 * 448 * 4];
+bool REPAINT = false;   // the palette changed from outside (set_night): the picture is converted again on the next tick
 }  // namespace
 
 #define EXP(n) __attribute__((export_name(n)))
@@ -50,6 +53,16 @@ EXP("brightness") int brightness() { return G ? G->brightness() : 200; }
 EXP("display_on") int display_on() { return G ? G->displayOn() : 1; }
 EXP("screen") int screen() { return G ? (int)G->scr : 0; }
 EXP("set_clock") void set_clock(int y, int mo, int d, int h, int mi, int s) { P.rtcSet({(uint16_t)y, (uint8_t)mo, (uint8_t)d, (uint8_t)h, (uint8_t)mi, (uint8_t)s}); }
+// Which device the page shows: 0 the LCD-1.83, 1 the AMOLED-1.8. Call it before init: it decides a fresh save's
+// screen (NIGHT on the AMOLED), as nightByDefault does on the devices.
+EXP("set_board") void set_board(int amoled) { P.amoled = amoled != 0; }
+// The Screen setting, from the page (its LCD / AMOLED switch): 0 LCD, 1 NIGHT. Kept with the fella when there is one.
+EXP("night") int night() { return G && G->sv.eq[0] == 1; }
+EXP("set_night") void set_night(int on) {
+  if (!G || (G->sv.eq[0] == 1) == (on != 0)) return;
+  G->sv.eq[0] = on ? 1 : 0; REPAINT = true;
+  if (G->sv.hasBlob) G->saveNow();
+}
 EXP("init") void init(uint32_t seed, int y, int mo, int d, int h, int mi, int s) {
   P.seed = seed; P.ms = 1000;
   P.rtcSet({(uint16_t)y, (uint8_t)mo, (uint8_t)d, (uint8_t)h, (uint8_t)mi, (uint8_t)s});
@@ -59,6 +72,7 @@ EXP("init") void init(uint32_t seed, int y, int mo, int d, int h, int mi, int s)
 EXP("tick") int tick(uint32_t ms, int down, int x, int y) {   // x,y in 368x448 physical px
   P.ms = ms + 1000;
   bool r = G->frame(FB, down != 0, x, y);
+  if (REPAINT) { r = true; REPAINT = false; }
   if (r) {
     const Palette& pal = G->palette();
     uint8_t rgb[4][3];
