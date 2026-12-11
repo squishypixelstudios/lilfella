@@ -512,7 +512,8 @@ struct TouchMap {
     }
     // clock page: a 2-D sweep; a touch may change at most one field, and every field must be reachable both ways
     g->clockNext_ = S_SETTINGS;
-    int both = 0, reach[5][2] = {{0}}; 
+    g->clockSel_[0] = 2050;   // (mid-range: at the first or last year a step wraps round, and would count as the other way)
+    int both = 0, reach[5][2] = {{0}};
     for (int y = 30; y < 180; y += 2) for (int x = 0; x < W; x += 2) {
       g->setScreen(S_SETUP_CLOCK); g->clockNext_ = S_SETTINGS; int c0[5]; memcpy(c0, g->clockSel_, sizeof c0); R.fr();
       R.tapXY(x, y);

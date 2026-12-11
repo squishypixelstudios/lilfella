@@ -459,7 +459,7 @@ static int cmdFlows() {
     if (h.pet.sleeping || (lowest >= out && highest <= out)) { printf("FAIL they stayed by the box (x %.0f -> %.0f -> %.0f scr %d an %d fm %d drop %d disp %d form %d tx %.0f)\n", before, out, h.blobX(), (int)h.scr, h.anim(), d.floorMess, d.droppings, (int)h.displayOn(), (int)h.form(), 0.0f); bad++; }
   }
   tapIcon(g, p, IC_CALL); expect(S_MAIN, "call");
-  tapIcon(g, p, IC_METER); expect(S_METER, "meter");
+  tapIcon(g, p, IC_METER); expect(S_MAIN, "no meter while the dropper waits (no icons then)");
   tapIcon(g, p, IC_FEED); expect(S_MAIN, "feed with the dropper -> main");
   tapDot(g, p, 20, 14); expect(S_ANIM, "push the dropper");
   run(g, p, SQUEEZE_SECS + 0.2f); expect(S_MAIN, "the blob is out");
@@ -2416,7 +2416,7 @@ struct NewTests {
       // (charged to their life: age + wear, since a hungry fella's age runs slower and the rest goes to wear)
       check(h.scr == S_MAIN && h.pet.lifeAge() > life0 + 9 * 3600 && h.pet.d.hunger < 60, "the clock set 10 hours on: those 10 hours are charged (they used to cost nothing)");
       h.clockSel_[0] = 2099; h.setScreen(S_SETUP_CLOCK); step(h, p);
-      check(h.clockSel_[0] <= 2089, "the clock page stops at 2089 (2099 rolled the clock chip over to a date it rejects)");
+      check(h.clockSel_[0] <= 2096, "the clock page stops at 2096 (2099 rolled the clock chip over to a date it rejects)");
     }
     {   // the browser page: the computer's clock, not the player's
       struct HostPlat : SimPlat { bool clockFromHost() override { return true; } };

@@ -914,10 +914,14 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
   if (screenOn_ || scr != S_ENDING) scrT_ += dt;   // (an ending stands still while the screen is off: none of it is missed)
   if (pet.d.exploring) walkT_ += dt; else walkT_ = 0;   // out exploring: how far along the walk they are
   idleSec += dt;
-  if (msgT_ > 0) msgT_ -= dt;
-  if (longMsg_) longT_ += dt;
-  chatTick();
+  // The time covers the words at the top (drawMain): they wait while it shows, and carry on from where they were
+  // when it goes, so a look at the clock doesn't cost you a HUNGRY or half of a scrolling line.
   if (clockShowT_ > 0) clockShowT_ -= dt;
+  else {
+    if (msgT_ > 0) msgT_ -= dt;
+    if (longMsg_) longT_ += dt;
+  }
+  chatTick();
   if (petCd_ > 0) petCd_ -= dt;
 
   // PWR / BOOT button: screen off / on

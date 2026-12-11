@@ -17,7 +17,7 @@ Four icons run along the top, and four along the bottom.
 | **Play** (yarn) | Opens the four mini-games: MOVE, JUMP, YEET and POP (see [Mini-Games](Mini-Games.md)). |
 | **Clean** (scoop) | Opens the clean-up game for the litter box and the mess on the floor (see [Mini-Games](Mini-Games.md)). |
 | **Medicine** (hollow plus) | Gives one dose of medicine, which cures one sickness. Refused when your fella is not sick. |
-| **Meter** (scales) | Shows the stats page (see below). |
+| **Meter** (half-filled heart) | Shows the stats page (see below). |
 | **Lock** (padlock) | Asks LOCK? (see [LOCK](LOCK.md)). |
 | **Attention** (blob with an exclamation mark) | Lights up when your fella needs something. Tap it to see what. Nothing shows when they are happy. |
 
