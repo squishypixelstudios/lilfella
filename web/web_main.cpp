@@ -9,6 +9,7 @@ struct WebPlat : Platform {
   uint32_t ms = 0;
   int64_t epochOffset = 0;
   bool idleAutoOff() override { return false; }   // the page stays lit while you watch (off after 3 untouched minutes)
+  bool stayOnByDefault() override { return true; }   // ...and a new save's Auto off is Never: it doesn't dim or go off at all
   bool clockFromHost() override { return true; }   // the computer's clock, read on every load: not the player's to set
   bool amoled = false;                             // which device the page is showing (set_board): the LCD-1.83 or the AMOLED-1.8
   bool nightByDefault() override { return amoled; }   // as on the devices: an AMOLED starts on NIGHT
@@ -61,6 +62,13 @@ EXP("night") int night() { return G && G->sv.eq[0] == 1; }
 EXP("set_night") void set_night(int on) {
   if (!G || (G->sv.eq[0] == 1) == (on != 0)) return;
   G->sv.eq[0] = on ? 1 : 0; REPAINT = true;
+  if (G->sv.hasBlob) G->saveNow();
+}
+// Auto off to Never, for a save made before the page's default was Never (the page calls this once per browser;
+// after that whatever the player picks in Settings is kept).
+EXP("auto_off_never") void auto_off_never() {
+  if (!G || G->sv.eq[2] == 1) return;
+  G->sv.eq[2] = 1;
   if (G->sv.hasBlob) G->saveNow();
 }
 EXP("init") void init(uint32_t seed, int y, int mo, int d, int h, int mi, int s) {

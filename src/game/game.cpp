@@ -309,6 +309,7 @@ void Game::endLife(int ending) {
 // saveDefaults: an AMOLED used to start at 3 and 3, the LCD at 3 and 2.)
 void Game::platformDefaults() {
   if (plat->nightByDefault()) sv.eq[0] = 1;
+  if (plat->stayOnByDefault()) sv.eq[2] = 1;   // Auto off: Never (the browser page)
   sv.fixes |= FIX_NIGHT;
 }
 

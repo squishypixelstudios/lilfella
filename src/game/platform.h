@@ -69,6 +69,9 @@ class Platform {
   // yes. The browser page and the simulator's scripted tests say no: they leave the screen alone for long
   // stretches (the screen still goes off after 3 untouched minutes).
   virtual bool idleAutoOff() { return true; }
+  // A fresh save's Auto off starts on Never (the browser page: nothing there runs on a battery, and a screen that
+  // dims and goes dark while it is being watched looks broken). The devices say no: theirs starts at 30 Sec.
+  virtual bool stayOnByDefault() { return false; }
   // Persistent storage of one blob.
   virtual bool loadSave(void* buf, uint32_t len) = 0;   // true only if exactly len bytes were read
   virtual bool storeSave(const void* buf, uint32_t len) = 0;
