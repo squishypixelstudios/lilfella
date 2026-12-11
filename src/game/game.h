@@ -19,7 +19,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.5";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.6";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip

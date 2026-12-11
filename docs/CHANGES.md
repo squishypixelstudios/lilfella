@@ -1,5 +1,11 @@
 # Lil Fella: changes
 
+## v1.1.6 Trust lost by the hour for each kind of neglect, the clock's year runs 2026 to 2096 (2026-12-11)
+
+- **Trust is lost by the hour, a set amount for each kind of neglect.** Hunger at 0 costs 3 an hour, hunger below 20 costs 1, fun below 10 costs 2, a floor mess left more than 20 minutes costs 0.45 for one pile up to 1 for four, a litter box holding 4 or more costs 1, health below 10 costs 1.5. They add up, asleep or awake. Before, each was a weight times one shared factor (0.06), which came to much less: 0.72 an hour at hunger 0, for instance. The wiki's Status Effects page lists the new amounts.
+- **SET CLOCK: the year runs 2026 to 2096.** It was 2025 to 2089. The year still wraps: down from 2026 gives 2096, up from 2096 gives 2026. The clock chip holds a year up to 2099, so a device set to 2096 has three years before the clock has to be set again.
+- **Checked:** the lcd183 and amoled18 firmware builds, and the web page starts and runs (300 frames, headless in Node). The simulator suites were not run (no compiler for them on this machine), so the new trust amounts are not checked against `sim/balance`. Not played on a device. The images in `firmware/` and `web/lil-fella.html` are this version.
+
 ## v1.1.5 An ending waits for you, three squeezes alike, a plain About page (2026-12-09)
 
 - **An ending waits for you.** A life that ends while the screen is off no longer plays its ending to a dark screen: it waits, and plays from the start (OH NO, the melt, the dropper coming down) when the screen is next on. Before, you came back to the dropper already down with PUSH showing. The fella is saved as they were at that moment, so a restart before you look ends the same way. An ending under way stands still while the screen is off (PWR pressed part-way).
