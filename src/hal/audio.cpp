@@ -102,8 +102,11 @@ static void audioTask(void*) {
       if (!paOn) {   // the amp needs a moment to wake: feed it silence first so short sounds (taps) are not swallowed
         digitalWrite(PA_PIN, HIGH); paOn = true;
         static int16_t z[256 * 2];
-        const bool longOff = millis() - offAt > 60000;   // after a long quiet spell it gets longer (~100 ms, not 48)
-        for (int k = 0; k < (longOff ? 6 : 3); k++) i2s.write((uint8_t*)z, sizeof(z));
+        // ~100 ms; after a long quiet spell (or the codec powered down) ~130 ms. (It was 48 and ~100: with the amp's
+        // tail cut to 128 ms the amp is off again between two taps, and 48 ms swallowed the clock page's click, which
+        // was heard only on the first tap after a wait, the one that got ~100.)
+        const bool longOff = millis() - offAt > 60000;
+        for (int k = 0; k < (longOff ? 8 : 6); k++) i2s.write((uint8_t*)z, sizeof(z));
       }
       if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d\n", m.snd, m.vol);
       quietBlocks = 0;

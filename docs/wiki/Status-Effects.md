@@ -254,7 +254,7 @@ Trust is out of 100, and each heart on the TRUST page is 25 of it, shown to the 
 starts at half (two hearts): they don't know you yet, and petting and play build it up. It comes back
 at about 1 point an hour while they're well kept. Each pet gives back 1 point, up to 23 pets an hour (see
 [Caring for Your Fella](Caring-for-Your-Fella.md#fun-and-happiness)). Playing and medicine (5 points a dose) give some back
-straight away too. Lost trust also shortens their life (it is used up to 80% faster at the worst).
+straight away too. Feeding gives none back, whatever the food. Lost trust also shortens their life (it is used up to 80% faster at the worst).
 
 ---
 

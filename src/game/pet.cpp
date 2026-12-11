@@ -120,8 +120,7 @@ float Pet::feed(Food f, bool& overfed) {
       d.hunger += 10;
       d.fun += 20;
       gained = 3.5f + (before > 85 ? 1.5f : 0.0f);
-      overfed = before >= 90;
-      d.resent -= 3;
+      overfed = before >= 90;   // (no trust back for it: food wins none; petting, games, the vet and good care do)
       break;
     case FOOD_DIET:
       d.hunger += 24;
