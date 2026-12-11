@@ -490,6 +490,7 @@ private:
   void dropPotty();                             // a trip that will never be shown
   void mainInput();
   bool iconTapped(int& which) const;
+  bool iconsOff() const;   // the dropper is waiting for its push, or what the push set off is still playing
   bool inMatrix(int x, int y, int& dx, int& dy) const;
   void doIcon(int ic);
   void startAnim(AnimId a, float len, int arg = 0);

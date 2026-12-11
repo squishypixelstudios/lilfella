@@ -7,7 +7,9 @@
 - **About, in big letters.** The About page (Settings 2/3) shows its title, Squishy Pixel Studios, Lil Fella and the version at twice the size. The version is still under the rows of Settings 3/3 as well.
 - **The developer options are off the About page.** Speed, Stage select, Battery and LEVEL UP are on a page of their own that no row leads to. Stage select and Battery go back to that page.
 - **Speed steps.** Speed is now x1, x5, x100, x1000 (was x1, x1000, x3000).
-- **Checked:** all 22 simulator suites pass, and the lcd183 and amoled18 firmware builds. Not played on a device.
+- **Screen: AMOLED.** The dark screen is called AMOLED in Settings (it was NIGHT). Only the name changed: the picture, the defaults and saves are as they were.
+- **No icons while the dropper waits, or while the blob falls.** While PUSH shows under the dropper the icons stay unlit and do nothing, a finger on one included, and they stay that way through the fall and the landing: they are back when the Lil Blob is home. The same in an ending, until the name page opens. A long press on the LCD still opens Settings.
+- **Checked:** all 22 simulator suites pass, and the lcd183 and amoled18 firmware builds. Not played on a device. The two changes above were added after that and checked in the web build only (run in headless Edge): the simulator suites and the firmware builds were not run again, and the images in `firmware/` do not have them.
 
 ## v1.1.4 Slosh rolls, Loaf inches along, sound back on the AMOLED-1.8 (2026-12-06)
 

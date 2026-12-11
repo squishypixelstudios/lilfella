@@ -461,8 +461,9 @@ void Game::drawIcons(Frame& f) {
   static const uint8_t ids[IC_COUNT] = {SPR_IC_FEED, SPR_IC_LIGHT, SPR_IC_PLAY, SPR_IC_MEDS, SPR_IC_LITTER, SPR_IC_METER, SPR_IC_UNLOCK, SPR_IC_CALL};
   const bool call = callReason() != CR_NONE || chatReady_;   // (all well: they may just have something to say)
   const uint16_t needs = scr == S_MAIN || scr == S_ANIM ? needIcons() : 0;   // home: the icons that would fix what's wrong light up too
+  const bool off = iconsOff();   // the dropper's push and what it sets off: every icon stays unlit, the one under a finger too
   int pressed = -1;   // the slot under the finger
-  if (in.down) {   // (the same spot a tap will be judged by, so the icon that lights is the one that fires)
+  if (in.down && !off) {   // (the same spot a tap will be judged by, so the icon that lights is the one that fires)
     const int col = iconColumn(in.ax);
     if (in.py < MY - 4) pressed = col;
     else if (in.py > MY1 + 4) pressed = 4 + col;
@@ -472,13 +473,21 @@ void Game::drawIcons(Frame& f) {
     if (s < 4 && (scr == S_DODGE || scr == S_JUMP || scr == S_ORBIT || scr == S_EVOLVE)) continue;   // Dodge, Jump, Orbit and the look picker: no icons above the LCD
     const int i = ICON_AT[s];
     const int x = ICON_X[s % 4], y = s < 4 ? ICON_TOP_Y : ICON_BOT_Y;
-    bool on = i == selIcon_ || s == pressed || (i == IC_CALL && call) || (i == IC_LOCK && locked()) || (needs >> i & 1);   // the padlock stays lit (and shut) while they're locked
+    bool on = !off && (i == selIcon_ || s == pressed || (i == IC_CALL && call) || (i == IC_LOCK && locked()) || (needs >> i & 1));// the padlock stays lit (and shut) while they're locked
     f.sprite(x, y, i == IC_LOCK && locked() ? SPR_IC_LOCK : ids[i], on ? SH_INK : (sv.eq[0] == 1 ? SH_MID : SH_FAINT));   // Night: the off icons are a clear mid grey (the faint one is nearly black there)
   }
 }
 
+// The icons do nothing while the dropper waits for its push (the opening scene's PUSH, and an ending's), and stay
+// that way until what the push sets off has played out: the blob's fall and landing, the goo going up the glass.
+bool Game::iconsOff() const {
+  if (scr == S_ENDING) return true;
+  if (scr == S_ANIM) return an_ == AN_SQUEEZE && anT_ < anLen_;
+  return scr == S_MAIN && sv.hasBlob && form() == F_DROPPER;
+}
+
 bool Game::iconTapped(int& which) const {
-  if (!in.tap) return false;
+  if (!in.tap || iconsOff()) return false;
   // Which icon: by where the finger rested over the whole press (in.ax), not the very first spot it touched. A
   // fingertip lands on its edge and rolls flat, so the first reading can be a few mm to one side: enough to turn
   // Meter into Medicine, its neighbour. (Top or bottom row is still decided by where it went down.)

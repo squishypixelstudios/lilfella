@@ -293,7 +293,7 @@ void Game::pageSettings(Frame& f) {
     switch (a) {
       case A_SOUND: lab = "Sound"; snprintf(val, sizeof val, "%s", vol[sv.volume > 5 ? 2 : sv.volume]); break;
       case A_BRIGHT: lab = "Brightness"; snprintf(val, sizeof val, "%d", sv.brightness); break;
-      case A_SCREEN: lab = "Screen"; snprintf(val, sizeof val, "%s", sv.eq[0] == 1 ? "NIGHT" : "LCD"); break;
+      case A_SCREEN: lab = "Screen"; snprintf(val, sizeof val, "%s", sv.eq[0] == 1 ? "AMOLED" : "LCD"); break;
       case A_AUTOOFF: lab = "Auto off"; snprintf(val, sizeof val, "%s", sv.eq[2] == 1 ? "Never" : sv.eq[2] == 2 ? "15 Sec" : sv.eq[2] == 3 ? "30 Sec" : sv.eq[2] == 4 ? "1 Min" : "5 Sec"); break;
       case A_FRIENDS: lab = "Old friends"; snprintf(val, sizeof val, "%d >", sv.hallCount); break;
       case A_JOURNAL: { int tot = 0; const int got = journalCount(-1, &tot); lab = "Journal"; snprintf(val, sizeof val, "%d/%d >", got, tot); break; }
