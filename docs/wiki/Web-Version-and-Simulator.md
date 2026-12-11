@@ -4,11 +4,11 @@ Lil Fella can also run without a board.
 
 ## Web version
 
-Play it in your browser at **https://squishypixelstudios.github.io/lilfella/**. Nothing to install and no board needed: your fella is saved in that browser.
+Play it in your browser on the home page of **https://squishypixelstudios.com**. Nothing to install and no board needed: your fella is saved in that browser.
 
 The web version starts with Auto off set to Never, so the screen stays on while you watch. Its clock is your computer's clock, so there is no clock to set.
 
-The page is built from the project's source each time the game changes (the web build script in the `web` folder, which needs the WASI SDK).
+The game there is built from this project's source with the web build script in the `web` folder (it needs the WASI SDK).
 
 The web version runs the same game logic as the device, so the mechanics on this wiki apply to it too.
 
