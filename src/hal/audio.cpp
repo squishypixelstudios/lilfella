@@ -41,6 +41,16 @@ static constexpr int SR = 16000;
 // amp is on, so the tail is kept short. It only has to outlast what is still queued in the I2S DMA: ESP_I2S's
 // 6 x 240 frames is 90 ms, so 8 blocks (128 ms) cover it with a block to spare. (It was 20 blocks, 320 ms.)
 static constexpr uint32_t TAIL_BLOCKS = 8;
+// The amp passes nothing for a while after it is switched on: a sound sent sooner is lost. It gets this long, timed
+// from the moment it is switched on to the first sample of the sound reaching the codec. The channel plays silence
+// by itself meanwhile (ESP_I2S clears each DMA buffer once played).
+// A wait, not a count of silent blocks: what a count comes to depends on what the DMA still holds. Woken with the
+// channel already running, its 5 free buffers are the next to play, so N silent blocks are N blocks. Woken from the
+// 3 s power-down, the channel has just restarted with no free buffers, so each block written plays ~80 ms later and
+// N blocks are N + ~80 ms. Counted in blocks, that gave 48 ms (3) and then 96 ms (6) to a tap within 3 s of the
+// last sound: both silent on the devices. The first tap after a longer pause got ~170 ms and then ~200 ms: both
+// heard. So the amp needs more than ~110 ms and no more than ~170 ms; every tap now gets what the first one got.
+static constexpr uint32_t AMP_WAKE_MS = 200;
 #ifndef LF_AUDIO_LOG
 #define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
 #endif
@@ -57,7 +67,7 @@ static void audioTask(void*) {
   static int16_t buf[256 * 2];
   uint32_t quietBlocks = 0, serial = 0;
   bool paOn = false;
-  uint32_t offAt = 0, badSamples = 0;
+  uint32_t badSamples = 0;
   for (;;) {
     Msg m;
     bool any = false;
@@ -65,7 +75,7 @@ static void audioTask(void*) {
     // Nothing playing and the tail has run out: amp off, then sleep until the next sound is queued (no polling,
     // so a silent game costs the audio task nothing).
     const bool idle = !any && quietBlocks >= TAIL_BLOCKS;
-    if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; offAt = millis(); }
+    if (idle && paOn) { digitalWrite(PA_PIN, LOW); paOn = false; }
     // Nothing to play: wait for a sound. After 3 quiet seconds the task is "parked": the codec is powered down
     // (LF_CODEC_SUSPEND: it was left running all day for a few seconds of sound) and the processor may sleep (audioIdle).
     bool have = false;
@@ -84,7 +94,6 @@ static void audioTask(void*) {
           if (i2s_channel_enable(i2s.txChan()) != ESP_OK) Serial.println("[audio] i2s did not restart");
           if (!codecUp()) Serial.println("[audio] codec did not come back");   // (set up from scratch, whatever state the power-down left it in)
         }
-        offAt = millis() - 60001;   // (treated as a long quiet spell: the amp gets the longer run-in below)
       }
     }
     while (have || xQueueReceive(q, &m, 0) == pdTRUE) {
@@ -99,14 +108,11 @@ static void audioTask(void*) {
         voice[pick].v.start((lf::Sound)m.snd, SR, esp_random());
         any = true;
       }
-      if (!paOn) {   // the amp needs a moment to wake: feed it silence first so short sounds (taps) are not swallowed
+      if (!paOn) {   // the amp needs a moment to wake (AMP_WAKE_MS) or short sounds (taps) are swallowed
         digitalWrite(PA_PIN, HIGH); paOn = true;
-        static int16_t z[256 * 2];
-        // ~100 ms; after a long quiet spell (or the codec powered down) ~130 ms. (It was 48 and ~100: with the amp's
-        // tail cut to 128 ms the amp is off again between two taps, and 48 ms swallowed the clock page's click, which
-        // was heard only on the first tap after a wait, the one that got ~100.)
-        const bool longOff = millis() - offAt > 60000;
-        for (int k = 0; k < (longOff ? 8 : 6); k++) i2s.write((uint8_t*)z, sizeof(z));
+        // Sounds queued meanwhile are picked up by this loop and start with this one. Once this wait is over, the
+        // DMA's free buffers are the next to play, so the sound starts within one buffer (15 ms).
+        vTaskDelay(pdMS_TO_TICKS(AMP_WAKE_MS));
       }
       if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d\n", m.snd, m.vol);
       quietBlocks = 0;
