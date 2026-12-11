@@ -4,7 +4,14 @@
 
 namespace lf {
 
-static constexpr float NEGLECT_K = 0.06f;   // tuned with sim/balance (total neglect -> ~3 days)
+// Trust lost per hour of each kind of neglect (they add up).
+static constexpr float TRUST_STARVING = 3.0f;    // hunger at 0
+static constexpr float TRUST_HUNGRY = 1.0f;      // hunger below 20 (but above 0)
+static constexpr float TRUST_BORED = 2.0f;       // fun below 10
+static constexpr float TRUST_MESS_1 = 0.45f;     // a floor mess left more than 20 minutes: 1 pile...
+static constexpr float TRUST_MESS_4 = 1.0f;      // ...up to 4 piles (in even steps between)
+static constexpr float TRUST_FULL_BOX = 1.0f;    // the litter box holding 4 or more
+static constexpr float TRUST_FRAIL = 1.5f;       // health below 10
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 
@@ -323,23 +330,23 @@ void Pet::tick(float dt, const SimCtx& cx) {
   // (a gift on the floor waits, wrapped, until it is opened: it used to go after 15 minutes. No new trip starts while one waits)
 
   // ---- resentment & health ----
-  // Neglect builds resentment slowly: a totally ignored fella lasts about 3 days before leaving.
+  // Neglect costs trust by the hour (TRUST_* above), asleep or awake, and the causes add up: with everything wrong
+  // at once a full heart of trust is gone in about 12 hours.
   // Health only suffers while they're awake (a night's sleep is safe); at 0 they dissolve (END_SICK).
-  const float NK = NEGLECT_K;
   const float hurt = sleeping ? 0.0f : hr;
   float loss = 0;   // health lost this tick
-  if (d.hunger <= 0) { if (!d.sick[SICK_HUNGER]) loss += 2 * hurt; d.resent += 12 * hr * NK; }   // (once it's made them sick, the sickness is the damage)
-  else if (d.hunger < 20) d.resent += 3 * hr * NK;
-  if (d.fun < 10) d.resent += 6 * hr * NK;
+  if (d.hunger <= 0) { if (!d.sick[SICK_HUNGER]) loss += 2 * hurt; d.resent += TRUST_STARVING * hr; }   // (once it's made them sick, the sickness is the damage)
+  else if (d.hunger < 20) d.resent += TRUST_HUNGRY * hr;
+  if (d.fun < 10) d.resent += TRUST_BORED * hr;
   if (d.floorMess && d.messAge > 1200.0f) {
     loss += 1 * hurt * (d.floorMess > 2 ? 2 : d.floorMess);
-    d.resent += 4 * hr * (1 + 0.5f * d.floorMess) * NK;
+    d.resent += (TRUST_MESS_1 + (TRUST_MESS_4 - TRUST_MESS_1) * (d.floorMess - 1) / 3.0f) * hr;
   }
-  if (d.droppings >= 4) { loss += 1 * hurt; d.resent += 3 * hr * NK; }
+  if (d.droppings >= 4) { loss += 1 * hurt; d.resent += TRUST_FULL_BOX * hr; }
   const float ideal = idealWeight();
   if (d.chonk > ideal + 45) loss += 3 * hurt;
   else if (d.chonk > ideal + 30) loss += 1 * hurt;
-  if (d.health < 10) d.resent += 10 * hr * NK;
+  if (d.health < 10) d.resent += TRUST_FRAIL * hr;
   const int stack = sickStack();
   const bool sick = stack > 0;
   if (sick) {   // a sickness gets worse until it's treated (one dose each): ~30 awake hours for one alone, faster when they stack

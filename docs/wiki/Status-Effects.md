@@ -232,8 +232,17 @@ hour.
 
 <img src="img/meter_trust-lcd.png" width="168" alt="TRUST: two hearts">
 
-Trust is the Meter's TRUST page. It's lost slowly through neglect: going hungry, being bored, mess left lying, very
-low health. It's lost quickly by [waking them up in the night](#waking-them-up).
+Trust is the Meter's TRUST page. It's lost through neglect, by the hour, asleep or awake, and the causes add up.
+It's lost all at once by [waking them up in the night](#waking-them-up).
+
+| Neglect | Trust lost an hour |
+| --- | --- |
+| Hunger at 0 | 3 |
+| Hunger below 20 | 1 |
+| Fun below 10 | 2 |
+| A floor mess left more than 20 minutes | 0.45 for 1 pile, up to 1 for 4 |
+| 4 or more poops in the litter box | 1 |
+| Health below 10 | 1.5 |
 
 | Trust lost | What happens |
 | --- | --- |

@@ -37,18 +37,18 @@ bool Game::pageButton(Frame& f, int x, int y, int w, int h, const char* label, b
 // ---------------------------------------------------------------------------------------------
 void Game::pageClock(Frame& f) {
   f.textCenter(W / 2, 16, "SET CLOCK", SH_INK, 2);
-  // (The clock chip keeps two digits of the year: set to the last minutes of 2099 it rolled over to a date the game
-  // rejects, and with no clock, time off cost nothing. The page stops well short of that.)
-  constexpr int CLOCK_YEAR_MAX = 2089;
+  // (The clock chip keeps two digits of the year, so 2099 is the last it can hold: past the end of that year it rolls
+  // over to a date the game rejects, and the clock has to be set again. The page stops a few years short of that.)
+  constexpr int CLOCK_YEAR_MIN = 2026, CLOCK_YEAR_MAX = 2096;
   int* c = clockSel_;
   if (c[0] > CLOCK_YEAR_MAX) c[0] = CLOCK_YEAR_MAX;
-  if (c[0] < 2025) c[0] = 2025;
+  if (c[0] < CLOCK_YEAR_MIN) c[0] = CLOCK_YEAR_MIN;
   char b[24];
   // field boxes: {x, y, w, h, index, min, max}
   struct Fld { int x, y, w, h, i, lo, hi; };
   const int dy = 62, ty = 126;
   const Fld flds[5] = {
-    {32, dy, 47, 14, 0, 2025, CLOCK_YEAR_MAX}, {92, dy, 23, 14, 1, 1, 12}, {128, dy, 23, 14, 2, 1, 31},
+    {32, dy, 47, 14, 0, CLOCK_YEAR_MIN, CLOCK_YEAR_MAX}, {92, dy, 23, 14, 1, 1, 12}, {128, dy, 23, 14, 2, 1, 31},
     {48, ty, 35, 21, 3, 0, 23}, {102, ty, 35, 21, 4, 0, 59}};
   snprintf(b, sizeof b, "%04d-%02d-%02d", c[0], c[1], c[2]);
   f.text(32, dy, b, SH_INK, 2);
