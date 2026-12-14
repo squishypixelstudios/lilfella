@@ -10,8 +10,6 @@ sim/sim.exe
 sim/*.pdb
 .codegraph/
 __pycache__/
-# kept out of the repository
-dev_private*.inc
 # the web test page (web/build.sh): built locally, not published from here (the game is played on squishypixelstudios.com)
 web/lil-fella.html
 web/game.wasm

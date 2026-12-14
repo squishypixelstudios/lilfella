@@ -360,9 +360,8 @@ void Game::pageAbout(Frame& f) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The developer options, four buttons in a square, on a page of their own. Nothing in this repository opens it:
-// the way in (Game::devHook, run before every page is drawn) is in dev_private.inc, a file kept out of the
-// repository. A build without that file has the page and no way to reach it.
+// The developer options, four buttons in a square, on a page of their own. The way in: Game::devHook, run before
+// every page is drawn (a 5 s hold on the version number).
 // Speed: timeScale. Stage select: stageSelect_ and Game::debugSetLook. Battery: the power page, pagePower.
 // LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and devLevelUp_.
 // ---------------------------------------------------------------------------------------------
@@ -389,11 +388,32 @@ void Game::pageDev(Frame& f) {
   if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(devFrom_ == S_SETTINGS ? S_SETTINGS : S_ABOUT);
 }
 
-#if __has_include("dev_private.inc")
-#include "dev_private.inc"
-#else
-void Game::devHook() {}
-#endif
+// The way in to the developer page: hold a finger on the version number for DEV_HOLD_MS (on the About page, or on a
+// Settings page that shows it). The finger that is still down then counts for nothing there: it is swallowed until it
+// lifts (swallow_), so its release is not a tap on whatever button is under it.
+constexpr int DEV_HOLD_MS = 5000;
+
+void Game::devHook() {
+  if (!in.down) return;
+  int y0, y1;   // the version's touch band on this page (a little taller than the text)
+  if (scr == S_ABOUT) { y0 = 128; y1 = 156; }   // (pageAbout: v1.x.y at y 136, scale 2)
+  else if (scr == S_SETTINGS) {
+    // (pageSettings: shown only where the page has room under its rows, at the same place it is drawn)
+    static const int rows[3] = {4, 4, 2};   // rows on each Settings page (pageSettings' table)
+    const int pg = setPage_ < 0 || setPage_ > 2 ? 0 : setPage_;
+    const int n = rows[pg];
+    if (n >= SETTINGS_ROWS) return;
+    const int vy = (SETTINGS_Y0 + n * SETTINGS_STEP + SETTINGS_NAV_Y - 7) / 2;
+    y0 = vy - 5; y1 = vy + 12;
+  } else return;
+  auto hit = [&](int x, int y) { return x >= W / 2 - 50 && x < W / 2 + 50 && y >= y0 && y < y1; };
+  if (!hit(in.px, in.py) || !hit(in.x, in.y) || in.heldMs < DEV_HOLD_MS) return;
+  devFrom_ = scr;
+  sound(SND_TAP);
+  setScreen(S_DEV);
+  in.longDone = true;   // (the press can't end as a tap) ...
+  swallow_ = true;      // ... and is not seen at all until it lifts
+}
 
 // The Battery page (a developer option: pageDev): is the processor really sleeping with the screen off, and how fast is the battery going? (For
 // tracking down battery drain on the device: leave it a few hours, then look.) Numbers since the device started.

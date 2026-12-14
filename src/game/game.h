@@ -554,7 +554,7 @@ private:
   void pageJournal(Frame& f);
   void pageAbout(Frame& f);
   void pageDev(Frame& f);     // the developer options
-  void devHook();             // the way in to that page: only in a build that has dev_private.inc (pages.cpp); otherwise does nothing
+  void devHook();             // the way in to that page (pages.cpp): a 5 s hold on the version number
   void pagePower(Frame& f);   // the developer page > Battery: how the battery is being looked after
   void eraseAll();            // Settings → Erase everything
   bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true, int reach = 0);   // reach: extra px around it that still count (a lone button; one near the bottom edge also takes everything under it)

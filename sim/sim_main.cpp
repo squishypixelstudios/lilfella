@@ -371,11 +371,43 @@ static int cmdFlows() {
     tap(g, p, bx0, by0); tap(g, p, bx1, by0);
     if (g.timeScale != ts0) { printf("FAIL About: Speed is still there\n"); bad++; }
     expect(S_ABOUT, "About has no developer buttons");
-    // (the way in to the developer page is not in the repository: its own checks are in dev_private_tests.inc, when
-    // that file is there)
-#if __has_include("dev_private_tests.inc")
-#include "dev_private_tests.inc"
-#endif
+    { // the way in to the developer page: a 5 s hold on the version (Game::devHook)
+      auto hold = [&](int x, int y, float sec) { const int n = (int)(sec * 30); for (int i = 0; i < n; i++) step(g, p, true, x, y); };
+      // taps on the version do nothing
+      for (int i = 0; i < 8; i++) tap(g, p, W / 2, 142);
+      expect(S_ABOUT, "dev: taps on the version don't open the developer page");
+      // a hold short of 5 s does nothing; let go, and start again
+      hold(W / 2, 142, 4.5f); step(g, p); step(g, p);
+      expect(S_ABOUT, "dev: a 4.5 s hold on the version doesn't open it");
+      // a hold somewhere else does nothing
+      hold(W / 2, 60, 6.0f); step(g, p); step(g, p);
+      expect(S_ABOUT, "dev: a 6 s hold away from the version doesn't open it");
+      // 5 s on the version opens it, with the finger still down
+      hold(W / 2, 142, 5.2f);
+      expect(S_DEV, "dev: a 5 s hold on the version opens the developer page");
+      if (g.devFrom_ != S_ABOUT) { printf("FAIL dev: opened from About, devFrom_ %d\n", (int)g.devFrom_); bad++; }
+      // the finger still down slides onto Battery and lets go: that is not a tap on Battery
+      hold(ABOUT_X0 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17, 1.0f); step(g, p); step(g, p);
+      expect(S_DEV, "dev: the held finger's release doesn't press Battery");
+      // ... and staying put and letting go presses nothing either (Speed unchanged)
+      const int ts1 = g.timeScale;
+      g.setScreen(S_ABOUT); run(g, p, 0.1f);
+      hold(ABOUT_X0 + 40, 142, 0.1f); hold(W / 2, 142, 5.3f); step(g, p); step(g, p);
+      expect(S_DEV, "dev: opened again");
+      if (g.timeScale != ts1) { printf("FAIL dev: the held finger changed Speed\n"); bad++; }
+      // once it has lifted, a fresh tap works
+      tap(g, p, ABOUT_X0 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17); expect(S_POWER, "dev: a fresh tap after the release presses Battery");
+      tap(g, p, 92, 209); expect(S_DEV, "dev: battery back");
+      tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_ABOUT, "dev: back to About");
+      // Settings page 3 shows the version too: a hold there opens it, and BACK goes to Settings
+      g.setPage_ = 2; g.setScreen(S_SETTINGS); run(g, p, 0.1f);
+      const int vy = (SETTINGS_Y0 + 2 * SETTINGS_STEP + SETTINGS_NAV_Y - 7) / 2 + 3;
+      hold(W / 2, vy, 5.2f); expect(S_DEV, "dev: a 5 s hold on Settings' version opens it");
+      step(g, p); step(g, p); expect(S_DEV, "dev: (Settings) the release presses nothing");
+      if (g.devFrom_ != S_SETTINGS) { printf("FAIL dev: opened from Settings, devFrom_ %d\n", (int)g.devFrom_); bad++; }
+      tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_SETTINGS, "dev: back to Settings");
+      g.setPage_ = 1; g.setScreen(S_ABOUT); run(g, p, 0.1f);
+    }
     g.devFrom_ = S_ABOUT; g.setScreen(S_DEV); run(g, p, 0.1f);
     // the developer page: Speed goes 1, 5, 100, 1000 and round; Stage select and Battery open their pages and come back
     // here; LEVEL UP is off in the dropper
