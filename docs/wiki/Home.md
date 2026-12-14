@@ -7,7 +7,9 @@ them clean and healthy, watch them grow up, and see which of the many looks they
 
 ## Start here
 
-- New to the game? Read [Getting Started](Getting-Started.md), then [The Screen and Icons](The-Screen-and-Icons.md).
+- **[How to play](https://squishypixelstudios.com/instructions/)**, **[play in your browser](https://squishypixelstudios.com)** and
+  **[update your device](https://squishypixelstudios.com/#update)** are all on squishypixelstudios.com.
+- The pages here go into more detail. Start with [The Screen and Icons](The-Screen-and-Icons.md).
 - Want to keep your fella alive? [Caring for Your Fella](Caring-for-Your-Fella.md) explains every need, and
   [Endings](Endings.md) shows what goes wrong.
 - Want the whole story of growing up? [Growing Up and the Evolution Tree](Growing-Up-and-the-Evolution-Tree.md)
@@ -33,7 +35,7 @@ them clean and healthy, watch them grow up, and see which of the many looks they
 | [Settings](Settings.md) | Every row on the three settings pages |
 | [Old Friends and Journal](Old-Friends-and-Journal.md) | The record of the fellas and looks you have raised |
 | **Hardware and software** | |
-| [Supported Hardware and Flashing](Supported-Hardware-and-Flashing.md) | The three boards and how to flash them |
+| [Supported Hardware and Flashing](Supported-Hardware-and-Flashing.md) | The two boards and how to update them |
 | [Web Version and Simulator](Web-Version-and-Simulator.md) | Playing without a board |
 | **Help** | |
 | [FAQ](FAQ.md) | Quick answers |
