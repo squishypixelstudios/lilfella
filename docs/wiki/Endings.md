@@ -10,7 +10,7 @@ A well-kept Lil Fella, after about a month. Poor care ages a fella faster, so th
 
 ### Overfed
 
-Fed far too much for far too long. There is a hidden limit. Feed only when the HUNGRY call comes, and the meal is refused when they are completely full.
+Fed far too much for far too long. There is a hidden limit. Feed only when the HUNGRY call comes: a full fella still eats, and that is what overfeeds them.
 
 ### Too sick
 
@@ -26,7 +26,7 @@ Twelve awake hours in a row at zero happiness. At six hours you get a warning so
 
 ### Lost trust
 
-Trust runs out. (This ending used to be called "ran away".) Ignoring your fella builds up resentment slowly. A totally ignored fella lasts about three days before leaving. Petting them reduces resentment.
+Trust runs out. (This ending used to be called "ran away".) Neglect costs trust by the hour, and each new sickness takes a whole heart. Petting and good care win it back (see [Status Effects](Status-Effects.md#upset-trust)).
 
 **How to avoid it:** do not leave your fella alone for days. Keep them fed, clean and played with.
 

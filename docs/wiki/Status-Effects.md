@@ -1,7 +1,7 @@
 # Status effects
 
 Everything that can be "up" with a Lil Fella: what it looks like, what causes it, what it does to them, and how to
-clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v0.10. Every picture is the real
+clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.7. Every picture is the real
 game, set up in that state and photographed by the simulator (`./sim wikishots`).
 
 **Quick finder**
@@ -25,7 +25,8 @@ For comparison, a fella with nothing wrong: clear body, eyes open, no icons lit.
 ## Sick
 
 There are three sicknesses. They **stack**: a fella can have several at once (up to 9), and each one needs its own
-dose of medicine. There is no random sickness: only these three causes.
+dose of medicine. There are the causes below, and one more: each time they use a **full** litter box (12 poops) there
+is a 1 in 10 chance they catch a bug. That one counts on the SICK total and costs trust like the others.
 
 | | Starter bug | Hunger sickness | Light sickness |
 | --- | --- | --- | --- |
@@ -43,7 +44,8 @@ tapping it says `SICK`, or `SICK X3`.
 
 **What it does**
 
-- The moment a sickness starts: **-25 health** (it never finishes them off on the spot: health stops at 1).
+- The moment a sickness starts: **-25 health** (it never finishes them off on the spot: health stops at 1) and **a
+  heart of trust** (25). The starter bug costs no trust.
 - Each untreated sickness: **-2.5 health per awake hour**. One alone takes about 30 awake hours to end a life; stacked
   ones are faster, and a dirty floor or box adds to it (up to 3.5 an hour per sickness in all).
 - While sick, good care **doesn't** restore health. Only medicine does.
@@ -193,7 +195,7 @@ hour.
 
 - **At zero:** [hunger sickness](#sick), trust drains fast, and they lose weight.
 - **Under 20%:** trust drains, and they age 35% faster.
-- A completely full fella (over 98%) refuses a meal. Feeding one that's already 85% full or more is overfeeding: a
+- A full fella still eats. Food given when all four hunger hearts are already full is overfeeding, meal or treat: a
   little health and happiness lost each time, and weight gained (see [Overfed](#overfed-hidden)).
 
 ### Bored, and sad
@@ -212,7 +214,8 @@ hour.
   3 minutes (it's only a Lil Blob for about an hour). After that: Lil Blub every 2 hours (about 9 poops a day),
   Lil Blunkus every 3 hours (about 6), Lil Fella every 4 hours (about 5) and Big Blorbus every 5 hours (about 4).
   Asleep, they hold it until morning.
-- **Three poops in the box** is tolerated, though they call you (MESSY). **Four or more:** health and trust drain.
+- **Three poops in the box:** they call you (MESSY) and trust starts to drain. **Four or more:** health drains too.
+  A **full box** (12) drains trust fastest, and can give them a bug.
 - **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddle pours itself over the wall and back...). A protest on the floor is a grumpy squat where they stand.
 - **Floor mess older than 20 minutes:** health and trust drain, faster with more of it.
 - A content fella always uses the box. One that's upset (trust lost past 60 with two or more already in the box, or
@@ -231,12 +234,14 @@ It's lost all at once by [waking them up in the night](#waking-them-up).
 
 | Neglect | Trust lost an hour |
 | --- | --- |
-| Hunger at 0 | 3 |
-| Hunger below 20 | 1 |
-| Fun below 10 | 2 |
-| A floor mess left more than 20 minutes | 0.45 for 1 pile, up to 1 for 4 |
-| 4 or more poops in the litter box | 1 |
-| Health below 10 | 1.5 |
+| Hunger at 0 | 6.25 (a quarter heart) |
+| Hunger below 20 | 2.5 |
+| Fun below 10 | 6.25 |
+| A floor mess left more than 20 minutes | 2.5 for 1 pile, up to 10 for 4 |
+| Poops in the litter box | 2.5 for 3, 5 for 4 or more, 12.5 when full (12) |
+| Health below 10 | 12.5 (half a heart) |
+
+Each new sickness also takes a whole heart at once (not the starter bug).
 
 | Trust lost | What happens |
 | --- | --- |
@@ -246,7 +251,7 @@ It's lost all at once by [waking them up in the night](#waking-them-up).
 
 Trust is out of 100, and each heart on the TRUST page is 25 of it, shown to the nearest quarter heart. A new Lil Blob
 starts at half (two hearts): they don't know you yet, and petting and play build it up. It comes back
-at about 1 point an hour while they're well kept. Each pet gives back 1 point, up to 23 pets an hour (see
+at about 5 points an hour while they're well kept. Each pet gives back half a point, up to 25 pets in half an hour (see
 [Caring for Your Fella](Caring-for-Your-Fella.md#fun-and-happiness)). Playing and medicine (5 points a dose) give some back
 straight away too. Feeding gives none back, whatever the food. Lost trust also shortens their life (it is used up to 80% faster at the worst).
 
@@ -282,7 +287,7 @@ still going at bedtime ends there (they come home and go to sleep).
 
 ## Overfed (hidden)
 
-There's nothing to see. Weight is tracked out of sight; meals given to a fella that's already 85% full or more add to
+There's nothing to see. Weight is tracked out of sight; food given to a fella whose hunger hearts are all full adds to
 it quickly. Far too much for far too long drains health, shortens their life, and in the end is one of the endings:
 **Overfed**. Games work a little of it off.
 

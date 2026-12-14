@@ -1,5 +1,19 @@
 # Lil Fella: changes
 
+## v1.1.7 Full fellas eat, sickness costs trust, new eating and litter box animations (2026-12-14)
+
+- **A full fella still eats.** Food given when all four hunger hearts are full is overfeeding, meal or treat: a little health and happiness lost, and weight gained. It was refused before, and overfeeding started lower.
+- **Each sickness costs a heart of trust,** all at once. The starter bug costs none.
+- **A full litter box can make them sick.** Each use of a box holding 12 has a 1 in 10 chance of a bug, which counts like any sickness.
+- **Trust moves much faster.** Lost an hour (of 100): hunger at 0, 6.25; hunger below 20, 2.5; fun below 10, 6.25; a floor mess, 2.5 to 10; a box with 3 poops, 2.5; 4 or more, 5; full, 12.5; health below 10, 12.5. Good care wins back 5 an hour (was 1).
+- **Petting:** 25 pets count in half an hour, each worth half a point (was 23 an hour, 1 point each).
+- **Toasty takes the syringe** like everyone else. The knife is gone.
+- **New eating animations:** Wobbles is an accordion, and Slosh, Boop and Blobbert are reworked.
+- **New litter box animations,** among them Blobbert hopping in, Bean bouncing wall to wall, Wobbles' accordion, Fubz digging and Dapper reading a magazine. The Lil Blob keeps both ears in the box.
+- **Sounds keep their spacing** when several are asked for while the speaker amp wakes, instead of starting together.
+- **The art tools and wiki picture script run in Node;** Python is no longer needed.
+- **Checked:** the lcd183 and amoled18 firmware builds, and the web game starts and runs (300 frames, headless in Node). The simulator suites (built without sanitizers) pass except one `seams` check: Big Blobbert's medicine with a sickness left to cure. He shivers against the wall there, and whether the scene's last frame matches home's first depends on the frame it starts on. None of this version has been played on a device.
+
 ## v1.1.6 Trust lost by the hour for each kind of neglect, the clock's year runs 2026 to 2096 (2026-12-11)
 
 - **Trust is lost by the hour, a set amount for each kind of neglect.** Hunger at 0 costs 3 an hour, hunger below 20 costs 1, fun below 10 costs 2, a floor mess left more than 20 minutes costs 0.45 for one pile up to 1 for four, a litter box holding 4 or more costs 1, health below 10 costs 1.5. They add up, asleep or awake. Before, each was a weight times one shared factor (0.06), which came to much less: 0.72 an hour at hunger 0, for instance. The wiki's Status Effects page lists the new amounts.

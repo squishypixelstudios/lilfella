@@ -12,7 +12,7 @@ Four icons run along the top, and four along the bottom.
 
 | Icon | What it does |
 | --- | --- |
-| **Feed** (fish and bowl) | Serves a meal. Refused when your fella is completely full. Big Blorbus does not eat: this icon becomes a star game (see [Mini-Games](Mini-Games.md)). |
+| **Feed** (fish and bowl) | Serves a meal. A full fella still eats it, which is overfeeding. |
 | **Light** (bulb) | Switches the light off or on. Your fella sleeps at bedtime and wants the light off. |
 | **Play** (yarn) | Opens the four mini-games: MOVE, JUMP, YEET and POP (see [Mini-Games](Mini-Games.md)). |
 | **Clean** (scoop) | Opens the clean-up game for the litter box and the mess on the floor (see [Mini-Games](Mini-Games.md)). |

@@ -2,6 +2,8 @@
 
 A player's guide to **Lil Fella**, the 2-bit goo-blob virtual pet that lives on a touch screen.
 
+These pages are for **version 1.1.7**.
+
 You start with an empty screen and a drop of goo. From there you raise a Lil Fella: feed them, play with them, keep
 them clean and healthy, watch them grow up, and see which of the many looks they turn into.
 

@@ -4,7 +4,7 @@ Your fella has a few needs. When one needs something, the **Attention** icon lig
 
 ## Hunger
 
-Your fella gets hungry over time. Tap **Feed** to serve a meal. A completely full fella refuses food. A hungry fella wakes up for food even if asleep.
+Your fella gets hungry over time. Tap **Feed** to serve a meal. A full fella still eats, but food given when all four hunger hearts are full is overfeeding. A hungry fella wakes up for food even if asleep.
 
 If the belly runs completely empty, your fella gets sick (see below).
 
@@ -13,9 +13,9 @@ If the belly runs completely empty, your fella gets sick (see below).
 Your fella gets bored over time. Two things cheer them up:
 
 - **Play**: the mini-games raise happiness by how well you did (up to 4 hearts). See [Mini-Games](Mini-Games.md).
-- **Petting**: tap your fella. Each pet sends a heart floating up and wins back 1 point of trust (out of 100), with
-  a little happiness. A pet counts once its heart has floated up, and about 30 seconds of petting (23 pets) counts
-  in an hour. After that they've had enough: they shake their head. An hour after the first pet, petting counts
+- **Petting**: tap your fella. Each pet sends a heart floating up and wins back half a point of trust (out of 100), with
+  a little happiness. A pet counts once its heart has floated up, and 25 pets count
+  in half an hour. After that they've had enough: they shake their head. Half an hour after the first pet, petting counts
   again.
 
 A fella who stays at zero happiness for a long time becomes too sad to live. See [Endings](Endings.md).
@@ -26,10 +26,13 @@ Your fella makes poop. Poops need something in the tummy first, and at night the
 
 ## Sickness and medicine
 
-There are no random sicknesses. Your fella gets sick when:
+Your fella gets sick when:
 
 - the belly runs completely empty, or
-- the light stays on through their night's sleep (see below).
+- the light stays on through their night's sleep (see below), or
+- they use a full litter box (a 1 in 10 chance each time).
+
+Apart from the starter bug, each new sickness costs a heart of trust.
 
 A sick fella looks speckled and droopy, with an icon by the head for each kind of sickness (germ, crossed-out bowl, lit bulb). A number appears when there is more than one.
 
