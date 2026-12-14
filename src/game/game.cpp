@@ -182,7 +182,7 @@ void Game::begin() {
     PetData& d = pet.d;
     memset(d.sick, 0, sizeof d.sick); d.nightSleep = 0; d.nightLight = 0; d.petsUsed = 0;
     if (d.age >= SICK_BUG_BY) d.sick[3] |= SF_BUG_DONE;
-    if (sv.hasBlob && d.health < 35) d.sick[SICK_BUG] = 1;   // sick under the old rules: one dose sorts it
+    if (sv.hasBlob && d.health < 35) { d.sick[SICK_BUG] = 1; d.sick[3] |= SF_LESSON_BUG; }   // sick under the old rules: one dose sorts it (and it isn't counted)
     sv.fixes |= FIX_SICK;
   }
   if (!(sv.fixes & FIX_LOCK)) { pet.d.pad0[1] = 0; sv.fixes |= FIX_LOCK; }
@@ -228,7 +228,7 @@ void Game::applyOfflineCatchUp() {
     pet.tick(60.0f, c);
     Event e;
     while (pet.pop(e)) {
-      if (e.type == EV_SICK && e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
+      if (e.type == EV_SICK && !e.arg2 && sv.sickCount < 255) sv.sickCount++;   // (the lesson bug isn't counted)
       if (e.type == EV_ENDING) offlineEnding_ = e.arg;
       if (e.type == EV_WAKE) woke = true;
     }
@@ -622,10 +622,10 @@ void Game::scheduledTick() {
     if (d.nextSick <= 0) d.nextSick = pet.rndRange(150, SICK_BUG_BY);
     if ((a >= d.nextSick && awake) || (!needMeds && a >= SICK_BUG_BY + 60)) {   // (not learning, and asleep or out at the time: it's skipped)
       d.sick[3] |= SF_BUG_DONE;
-      if (awake && (needMeds || a < SICK_BUG_BY + 60)) pet.getSick(SICK_BUG);
+      if (awake && (needMeds || a < SICK_BUG_BY + 60)) pet.getSick(SICK_BUG, true);
     }
   } else if (needMeds && awake && !pet.sick()) {
-    pet.getSick(SICK_BUG);   // the bug went by without a dose of medicine (an older save, or it was skipped): here's another
+    pet.getSick(SICK_BUG, true);   // the bug went by without a dose of medicine (an older save, or it was skipped): here's another
   }
   // the sleepy nap, a few minutes after the bug (6-9 minutes old): they want the light off (the light lesson).
   // A nap slept through with the light left on doesn't teach it: another comes 3 minutes after they wake.
@@ -650,7 +650,7 @@ void Game::careTick(float s) {
   scheduledTick();
   // a call left alone for 15 minutes counts as a care mistake (once per call)
   const CallReason r = callReason();
-  const bool bugOnly = r == CR_SICK && pet.sickStack() == pet.d.sick[SICK_BUG];   // the starter bug is a lesson, never a mistake
+  const bool bugOnly = r == CR_SICK && pet.sickStack() <= pet.lessonBugs();   // the starter bug is a lesson, never a mistake (a bug from a full box is)
   const bool neglect = (r == CR_HUNGRY || r == CR_BORED || r == CR_MESS || r == CR_LIGHT || r == CR_SICK) && !bugOnly;
   if (neglect && r != lastCall_) neglectT_ = 0;   // a new kind of call starts its own clock
   if (neglect) {
@@ -868,7 +868,7 @@ void Game::handleEvents() {
         pottyPending_ = e.arg; pottyN_ = e.arg2 < 1 ? 1 : e.arg2; pottyAge_ = 0;   // shown as soon as you're on the home screen
         break;
       case EV_SICK:
-        if (e.arg != SICK_BUG && sv.sickCount < 255) sv.sickCount++;
+        if (!e.arg2 && sv.sickCount < 255) sv.sickCount++;   // (the lesson bug isn't counted)
         sound(SND_SICK); stayAwake();   // the sick icon shows: they need medicine
         break;
       case EV_GIFT_BACK: if (e.arg2) { sound(SND_BOING); say("GIFT!"); } break;
@@ -969,6 +969,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       // Slosh: the trip carries on from the picture home is showing, and the lump in him is what he leaves there
       anPottyFrom_ = pottyfx::From();
       if (form() == F_TN_SLOSH) { const slosh::Look L = sloshLook(); anPottyFrom_.fill = fill(); anPottyFrom_.turn = L.turn; anPottyFrom_.q = L.q; anPottyFrom_.v = sloshV_; }
+      if (form() == F_AD_BOOP) anPottyFrom_.seed = pet.rnd();
       setFill(0);
       const float len = pottyPending_ == 1 ? pottyfx::duration((int)form(), anPottyN_, anPottyX0_) : 2.8f;
       startAnim(AN_POTTY, len, pottyPending_); pottyPending_ = 0; pottyN_ = 1;

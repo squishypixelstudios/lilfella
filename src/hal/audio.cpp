@@ -55,12 +55,12 @@ static constexpr uint32_t AMP_WAKE_MS = 200;
 #define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
 #endif
 
-struct Msg { uint8_t snd; uint8_t vol; };
+struct Msg { uint8_t snd; uint8_t vol; uint32_t ms; };   // ms: when the game asked for it
 
 // The sounds themselves (wet bloops, squelches, bubbles) live in the game core: src/game/synth.cpp.
 // A few can play at once (a tap over a coo, the scrub over a pop); the oldest gives way.
 static constexpr int VOICES = 4;
-struct Playing { lf::SynthVoice v; float gain = 0; uint32_t born = 0; };
+struct Playing { lf::SynthVoice v; float gain = 0; uint32_t born = 0; uint32_t wait = 0; };   // wait: silent samples before it starts
 
 static void audioTask(void*) {
   static Playing voice[VOICES];
@@ -96,8 +96,16 @@ static void audioTask(void*) {
         }
       }
     }
+    // Sounds taken in one go keep the spacing they were asked with. Those queued during the amp's wake (below) used to
+    // all start on the same sample: the JUMP card's dismissing tap and a quick first jump came out as one TAP+BOING
+    // (peak 1.01, against 0.58 for BOING alone, both attacks at once). The suspect for a crackle on that first jump.
+    bool first = true;
+    uint32_t t0 = 0;
     while (have || xQueueReceive(q, &m, 0) == pdTRUE) {
       have = false;
+      if (first) { t0 = m.ms; first = false; }
+      uint32_t lag = m.ms - t0;
+      if (lag > 1000) lag = 1000;   // (never hold a sound back for long)
       if (m.snd < lf::SND_COUNT) {
         int pick = 0;
         for (int i = 0; i < VOICES; i++) { if (voice[i].v.done()) { pick = i; break; } if (voice[i].born < voice[pick].born) pick = i; }
@@ -106,15 +114,18 @@ static void audioTask(void*) {
         voice[pick].gain = g[m.vol > 5 ? 5 : m.vol];
         voice[pick].born = ++serial;
         voice[pick].v.start((lf::Sound)m.snd, SR, esp_random());
+        voice[pick].wait = lag * (SR / 1000);
         any = true;
       }
       if (!paOn) {   // the amp needs a moment to wake (AMP_WAKE_MS) or short sounds (taps) are swallowed
         digitalWrite(PA_PIN, HIGH); paOn = true;
-        // Sounds queued meanwhile are picked up by this loop and start with this one. Once this wait is over, the
+        // Sounds queued meanwhile are picked up by this loop, each held back by how much later it was asked for
+        // (lag, above), so they keep their spacing instead of starting together. Once this wait is over, the
         // DMA's free buffers are the next to play, so the sound starts within one buffer (15 ms).
         vTaskDelay(pdMS_TO_TICKS(AMP_WAKE_MS));
       }
-      if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d\n", m.snd, m.vol);
+      // (at %u: when the game asked for it; lag: how far behind the first sound of its batch it was held)
+      if (LF_AUDIO_LOG) Serial.printf("[audio] play %d vol %d at %u lag %u\n", m.snd, m.vol, (unsigned)m.ms, (unsigned)lag);
       quietBlocks = 0;
     }
     if (!any && quietBlocks >= TAIL_BLOCKS) continue;      // idle: block on the queue (above)
@@ -122,6 +133,7 @@ static void audioTask(void*) {
       float s = 0;
       for (auto& p : voice) {
         if (p.v.done()) continue;
+        if (p.wait) { p.wait--; continue; }
         const float x = p.v.next() * p.gain;
         if (isfinite(x)) s += x;   // a voice gone bad (NaN/inf) is left out instead of silencing the whole mix
         else badSamples++;
@@ -163,7 +175,7 @@ bool audioIdle() { return !ready || (parked && uxQueueMessagesWaiting(q) == 0); 
 
 void audioPlay(lf::Sound s, uint8_t volume) {
   if (!ready || volume == 0) { if (LF_AUDIO_LOG) Serial.printf("[audio] skip %d (%s)\n", (int)s, ready ? "vol 0" : "not ready"); return; }
-  Msg m = {(uint8_t)s, volume};
+  Msg m = {(uint8_t)s, volume, millis()};
   if (xQueueSend(q, &m, 0) != pdTRUE) {   // never block the game; if full, drop the oldest so the newest still plays
     Msg old; xQueueReceive(q, &old, 0); xQueueSend(q, &m, 0);
   }

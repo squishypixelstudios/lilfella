@@ -55,11 +55,11 @@ More in the repo: [boards and building](../../README.md), [what changed in each 
 ## Keeping these pages up to date
 
 The pictures are made by `sim/v010.inc` (`./sim wikishots <dir>` and `./sim popshots <dir>`) and turned into PNGs by
-`docs/wiki/make-pictures.py`. After a change to how anything looks, run both again:
+`docs/wiki/make-pictures.js`. After a change to how anything looks, run both again:
 
 ```
 cd sim && make && mkdir shots && ./sim wikishots shots && ./sim popshots shots
-python3 ../docs/wiki/make-pictures.py shots ../docs/wiki/img
+node ../docs/wiki/make-pictures.js shots ../docs/wiki/img
 ```
 
 These pages live in the repo (`docs/wiki/`) and read fine on GitHub as they are.

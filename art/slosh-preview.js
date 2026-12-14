@@ -1,65 +1,66 @@
-# Slosh's scenes as the game draws them, in one page: art/slosh-preview.html.
-#   python slosh-preview.py <path to the simulator>
-# Every frame on the page comes out of the simulator (./sim sloshframes <scene> ...), so it is what the device shows:
-# nothing here is drawn a second time by hand. Each card is a few home frames, the scene, and home again after, so the
-# hand-over at both ends can be watched. Needs nothing but Python.
-import base64, json, os, re, subprocess, sys, zlib
+// Slosh's scenes as the game draws them, in one page: art/slosh-preview.html.
+//   node art/slosh-preview.js <path to the simulator> [out.html]
+// Every frame on the page comes out of the simulator (./sim sloshframes <scene> ...), so it is what the device shows:
+// nothing here is drawn a second time by hand. Each card is a few home frames, the scene, and home again after, so the
+// hand-over at both ends can be watched. Needs nothing but Node.
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), { execFileSync } = require('child_process');
 
-SCENES = [
-    # title, sloshframes arguments, note
-    ('At home, one meal in him', ['home', '12', '1', '14'], 'He rolls over and back; the lump rides his liquid.'),
-    ('At home, three meals in him', ['home', '12', '3', '14'], 'As much as he holds.'),
-    ('A meal, from the left', ['meal', '4', '0'], 'Nothing in him yet. He rolls to the food; three gulps make a lump.'),
-    ('A meal, from the right', ['meal', '21', '1'], 'One meal in him already. The food lands on the side he has more room on.'),
-    ('A snack, his third helping', ['snack', '9', '2'], 'The lump reaches its biggest.'),
-    ('A meal that comes mid-roll', ['meal', 'roll', '1'], 'It carries on from how far over he was and where his liquid was.'),
-    ('The box: one poop', ['box', '6', '2', '1'], 'The lump draws in, darkens where it floats, and sinks through him and out.'),
-    ('The box: three poops', ['box', '6', '3', '3'], 'A full lump gives a piece to each.'),
-    ('The box: nothing eaten', ['box', '20', '0', '1'], 'A lump gathers out of his liquid first. He starts where the box turns up, and ends beside it.'),
-    ('A protest on the floor', ['floor', '8', '3'], 'His lump shrinks away as he strains.'),
-    ('A pet, mid-roll', ['pet', 'roll', '1'], 'He rights himself where he is; the liquid settles as at home.'),
-    ('No!', ['no', 'roll', '2'], 'His liquid goes from side to side.'),
-    ('A gift', ['gift', '12', '1'], 'His way of hopping: his liquid thrown to one side. He never leaves the floor.'),
-    ('Medicine, from the far right', ['meds', '22', '1'], 'He slides over as the needle comes, then takes it there.'),
-    ('The lock', ['lock', '20', '3'], 'Over him where he sits.'),
-    ('YEET, three meals in him', ['yeet', '12', '3'], 'The lump goes with the liquid.'),
-    ('Level up', ['levelup', '3', '2'], 'He slides to the middle over the first two beats.'),
-]
+// title, sloshframes arguments, note
+const SCENES = [
+  ['At home, one meal in him', ['home', '12', '1', '14'], 'He rolls over and back; the lump rides his liquid.'],
+  ['At home, three meals in him', ['home', '12', '3', '14'], 'As much as he holds.'],
+  ['A meal, from the left', ['meal', '4', '0'], 'Nothing in him yet. He rolls to the food; three gulps make a lump.'],
+  ['A meal, from the right', ['meal', '21', '1'], 'One meal in him already. The food lands on the side he has more room on.'],
+  ['A snack, his third helping', ['snack', '9', '2'], 'The lump reaches its biggest.'],
+  ['A meal that comes mid-roll', ['meal', 'roll', '1'], 'It carries on from how far over he was and where his liquid was.'],
+  ['The box: one poop', ['box', '6', '2', '1'], 'The lump draws in, darkens where it floats, and sinks through him and out.'],
+  ['The box: three poops', ['box', '6', '3', '3'], 'A full lump gives a piece to each.'],
+  ['The box: nothing eaten', ['box', '20', '0', '1'], 'A lump gathers out of his liquid first. He starts where the box turns up, and ends beside it.'],
+  ['A protest on the floor', ['floor', '8', '3'], 'His lump shrinks away as he strains.'],
+  ['A pet, mid-roll', ['pet', 'roll', '1'], 'He rights himself where he is; the liquid settles as at home.'],
+  ['No!', ['no', 'roll', '2'], 'His liquid goes from side to side.'],
+  ['A gift', ['gift', '12', '1'], 'His way of hopping: his liquid thrown to one side. He never leaves the floor.'],
+  ['Medicine, from the far right', ['meds', '22', '1'], 'He slides over as the needle comes, then takes it there.'],
+  ['The lock', ['lock', '20', '3'], 'Over him where he sits.'],
+  ['YEET, three meals in him', ['yeet', '12', '3'], 'The lump goes with the liquid.'],
+  ['Level up', ['levelup', '3', '2'], 'He slides to the middle over the first two beats.'],
+];
 
-def frames(sim, args):
-    out = subprocess.run([sim, 'sloshframes'] + args, stdout=subprocess.PIPE, check=True).stdout.decode('ascii')
-    fr, cur = [], None
-    for line in out.split('\n'):
-        line = line.rstrip('\r')
-        m = re.match(r'@ \w+ \d+ t=[\d.]+ x=[\d.-]+ screen=(\d+)', line)
-        if m:
-            cur = [int(m.group(1)), []]
-            fr.append(cur)
-        elif cur is not None and line != '':
-            cur[1].append(line.ljust(40)[:40])
-    return fr
+function frames(sim, args) {
+  const out = execFileSync(sim, ['sloshframes', ...args], { encoding: 'ascii', maxBuffer: 64 * 1024 * 1024 });
+  const fr = [];
+  let cur = null;
+  for (const line of out.split(/\r?\n/)) {
+    const m = line.match(/^@ \w+ \d+ t=[\d.]+ x=[\d.-]+ screen=(\d+)/);
+    if (m) fr.push(cur = { screen: +m[1], rows: [] });
+    else if (cur && line !== '') cur.rows.push(line.padEnd(40).slice(0, 40));
+  }
+  return fr;
+}
 
-def pack(fr):
-    rows = max(len(f[1]) for f in fr)
-    raw = bytearray()
-    for _, rs in fr:
-        rs = rs + [' ' * 40] * (rows - len(rs))
-        for r in rs:
-            raw += bytes(' .o#'.index(c) for c in r)
-    # which frames are the scene (not home before or after it): runs of [first, count]
-    scene, i = [], 0
-    while i < len(fr):
-        if fr[i][0] != 3:
-            j = i
-            while j < len(fr) and fr[j][0] != 3:
-                j += 1
-            scene.append([i, j - i])
-            i = j
-        else:
-            i += 1
-    return {'rows': rows, 'n': len(fr), 'scene': scene, 'z': base64.b64encode(zlib.compress(bytes(raw), 9)).decode('ascii')}
+function pack(fr) {
+  const rows = Math.max(...fr.map(f => f.rows.length));
+  const raw = Buffer.alloc(fr.length * rows * 40);   // zero is an unlit dot
+  fr.forEach((f, i) => f.rows.forEach((r, y) => {
+    for (let x = 0; x < 40; x++) {
+      const v = ' .o#'.indexOf(r[x]);
+      if (v < 0) throw new Error('unexpected dot: ' + JSON.stringify(r[x]));
+      raw[(i * rows + y) * 40 + x] = v;
+    }
+  }));
+  // which frames are the scene (not home before or after it): runs of [first, count]
+  const scene = [];
+  for (let i = 0; i < fr.length; i++) {
+    if (fr[i].screen === 3) continue;
+    let j = i;
+    while (j < fr.length && fr[j].screen !== 3) j++;
+    scene.push([i, j - i]);
+    i = j - 1;
+  }
+  return { rows, n: fr.length, scene, z: zlib.deflateSync(raw, { level: 9 }).toString('base64') };
+}
 
-PAGE = r'''<!doctype html>
+const PAGE = String.raw`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lil Fella: Slosh preview</title>
@@ -88,7 +89,7 @@ canvas { width: 100%; height: auto; image-rendering: pixelated; border-radius: 8
 </style>
 <div class="wrap">
   <h1>Slosh preview</h1>
-  <p class="lede">Slosh's scenes, frame for frame as the game draws them (they come out of the simulator: <code>art/slosh-preview.py</code>). No wave marks on his liquid. What he eats is a grey lump floating in it, which stays in him at home and turns into the poop at the box. Each card plays a little of the home screen, the scene, and home again, so you can watch the hand-over at both ends: he should never jump. Click a screen to replay it.</p>
+  <p class="lede">Slosh's scenes, frame for frame as the game draws them (they come out of the simulator: <code>art/slosh-preview.js</code>). No wave marks on his liquid. What he eats is a grey lump floating in it, which stays in him at home and turns into the poop at the box. Each card plays a little of the home screen, the scene, and home again, so you can watch the hand-over at both ends: he should never jump. Click a screen to replay it.</p>
   <div class="bar">
     <label>Speed <span class="seg" id="spd"><button data-v="0.25" aria-pressed="false">&frac14;&times;</button><button data-v="0.5" aria-pressed="false">&frac12;&times;</button><button data-v="1" aria-pressed="true">1&times;</button></span></label>
     <label>Palette <span class="seg" id="pal"><button data-v="lcd" aria-pressed="true">LCD</button><button data-v="night" aria-pressed="false">Night</button></span></label>
@@ -142,29 +143,18 @@ function seg(id, fn) { const el = document.getElementById(id); el.addEventListen
 seg('spd', v => { speed = parseFloat(v); });
 seg('pal', v => { pal = v; });
 </script>
-'''
+`;
 
-def main():
-    if len(sys.argv) < 2:
-        print('usage: python slosh-preview.py <path to the simulator>')
-        return 1
-    scenes = []
-    for title, args, note in SCENES:
-        fr = frames(sys.argv[1], args)
-        if not fr:
-            print('no frames for', args)
-            return 1
-        s = pack(fr)
-        s['title'] = title
-        s['note'] = note
-        scenes.append(s)
-        print('%-32s %4d frames, %2d rows, %5d bytes' % (title, s['n'], s['rows'], len(s['z'])))
-    here = os.path.dirname(os.path.abspath(__file__))
-    html = PAGE.replace('__SCENES__', json.dumps(scenes))
-    with open(os.path.join(here, 'slosh-preview.html'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(html)
-    print('slosh-preview.html: %d bytes' % len(html))
-    return 0
-
-if __name__ == '__main__':
-    sys.exit(main())
+const sim = process.argv[2];
+if (!sim) { console.log('usage: node art/slosh-preview.js <path to the simulator> [out.html]'); process.exit(1); }
+const out = process.argv[3] || path.join(__dirname, 'slosh-preview.html');
+const scenes = SCENES.map(([title, args, note]) => {
+  const fr = frames(path.resolve(sim), args);
+  if (!fr.length) { console.log('no frames for', args.join(' ')); process.exit(1); }
+  const s = { ...pack(fr), title, note };
+  console.log(title.padEnd(32), String(s.n).padStart(4), 'frames,', s.rows, 'rows,', s.z.length, 'bytes');
+  return s;
+});
+const html = PAGE.split('__SCENES__').join(JSON.stringify(scenes));
+fs.writeFileSync(out, html);
+console.log(path.basename(out) + ': ' + html.length + ' bytes');

@@ -19,7 +19,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.6";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.7";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -109,11 +109,9 @@ constexpr float LEVELUP_SECS = 2.5f;
 constexpr float WOKEN_SECS = 1.6f;   // woken in the night: the broken heart floats up off them (AN_WOKEN)
 // The medicine (nothing can cut it short): the syringe comes in and sticks them at MEDS_JAB; a dose that cures them is
 // followed by MEDS_HEAL seconds of getting better and a moment as their own self again (MEDS_SECS in all). A dose
-// that leaves another sickness to cure is shorter (MEDS_MORE_SECS): they stay sick. Toasty gets a knife, not a syringe:
-// it saws through him and his sick face falls off and dissolves, which takes longer (view.cpp drawToastyMeds; medsSecs).
+// that leaves another sickness to cure is shorter (MEDS_MORE_SECS): they stay sick.
 constexpr float MEDS_JAB = 1.1f, MEDS_HEAL = 3.0f;
 constexpr float MEDS_SECS = MEDS_JAB + MEDS_HEAL + 0.7f, MEDS_MORE_SECS = 2.6f;
-constexpr float TOASTY_MEDS_SECS = 8.1f, TOASTY_MEDS_MORE_SECS = 7.0f;
 enum ConfirmId : uint8_t { CF_NONE, CF_NEWBLOB, CF_ERASE };
 
 // what the fella looks like right now
@@ -523,7 +521,6 @@ private:
   void drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sick = 0);   // a sprite stretched to w x h dots (the body engulfing food)
   void drawBelly(int x, int y, int id, int ew, int eh, bool flip);   // a sprite with columns let into its side and rows into its belly
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
-  void drawToastyMeds(float t);                     // Toasty's medicine: a knife slices the sickness off him
   float medsSecs(bool more) const;                  // how long the medicine plays (more: a sickness is left to cure)
   int gameSprite() const;     // the fella's size in the games (a smaller one for the young; a Big Blorbus plays at its Lil Fella's size)
   int gameArtSprite() const;  // what is drawn in that space: gameSprite(), or a Big Blorbus's own look shrunk to fit (gameFit)

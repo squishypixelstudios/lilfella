@@ -172,7 +172,7 @@ void mkPath(D x0, D y0, D A1, D R, D al, D A2) {
 }
 Pt pAt(D a) { D i = jr(a / 0.25); if (i > NP - 1) i = NP - 1; if (i < 0) i = 0; return pts()[(int)i]; }
 
-// WOBBLES: a slinky. Stretches up, arches over into an upside-down U, clamps the food with the top of his
+// WOBBLES: an accordion. Stretches up, arches over into an upside-down U, clamps the food with the top of his
 // head; it travels the whole U and dissolves in his feet. Then he boings back.
 void wobbles(D t) {
   const D R = 8.5, Bv = 27, X0 = 11, fcx = X0 + 2 * R;
@@ -184,11 +184,13 @@ void wobbles(D t) {
   else if (t < 5.6) { Ls = 25; lam = 1; }
   else if (t < 6.2) { Ls = 25; lam = 1 - ez(pr(t, 5.6, 6.2)); }
   else { const D u = t - 6.2; Ls = 10 + 15 * exp(-4.5 * u) * cos(9 * u); }
-  const bool open = (t > 2.7 && t < 3.5) || (t > 3.4 && t < 5.0 && fl(t * 6) % 2 == 0);
+  const bool open = (t > 2.7 && t < 3.5) || (t > 4.0 && t < 4.5);   // the bite, then one more chew
   const bool shut = t > 3.0 && t < 6.4;
-  if (t < 3.4) food(jr(fcx), dropY(t, 0, 0.45, 23), 0);
+  if (t < 3.0) food(jr(fcx), dropY(t, 0, 0.45, 23), 0);
   const D A1 = lam > 0 ? lerp(25, 11, ez(cl(lam * 1.6))) : Ls, al = lam * PI, A2 = lam * 11;
-  if (lam == 0 && Ls < 10.5) { const D h = mx(6, jr(Ls)); warp(open ? SPR_TN_WOBBLES_EAT : SPR_TN_WOBBLES, 5, 28 - h, 13, h, PO().S(shut)); }
+  if (lam == 0 && Ls < 10.5) { const D h = mx(6, jr(Ls)); warp(open ? SPR_TN_WOBBLES_EAT : SPR_TN_WOBBLES, 5, 28 - h, 13, h, PO().S(shut));
+    if (shut) for (int e : {4, 5, 7, 8}) set(5 + e, 28 - h + jr(3 * (h - 1) / 9), 3);   // squinting
+  }
   else {
     mkPath(X0, Bv, A1, R, al, A2);
     const D n = jr(PLT);
@@ -198,21 +200,36 @@ void wobbles(D t) {
     row(idle, 9); row(idle, 8);
     const D m = n - 8;
     if (m <= 2) { if (m >= 2) row(idle, 7); if (m >= 1) row(idle, 6); }
-    else for (D i = 0; i < m && L < 88; i++) { memcpy(lines[L], fmod(i, 2) != 0 ? "............." : ".XXXXXXXXXXX.", 14); L++; }
+    else for (D i = 0; i < m && L < 88; i++) { memcpy(lines[L], ".............", 14); L++; }   // (the bellows: drawn after)
+    const int b0 = 2, b1 = m > 2 ? L : 2;
     for (int r = 5; r >= 0; r--) row(hd, r);
     const bool curved = al > 0.05;
     for (int k = 0; k < L; k++) {
       const Pt p = pAt((k + 0.5) * PLT / L); const D nx = -p.hy, ny = p.hx;
       for (int c = 0; c < 13; c++) {
         const char ch = lines[k][c]; if (ch == '.') continue;
-        if (ch == 'E' && shut) continue;
+        if (ch == 'E' && shut) continue;   // (squinting: drawn after)
         const int v = ch == 'G' ? 2 : 3;
         set(p.x + nx * (c - 6), p.y + ny * (c - 6), v);
         if (curved && c < 12 && lines[k][c + 1] != '.') set(p.x + nx * (c - 5.5), p.y + ny * (c - 5.5), v);
       }
     }
-    if (t >= 3.4 && t < 5.0) {
-      const D f = ez(pr(t, 3.4, 5.0)); const Pt p = pAt(lerp(PLT - 3.5, 2.5, f));
+    // the bellows: sides zigzagging out and in from his feet to his chin, a grey fold across at every other crease
+    D lx = 0, ly = 0, rx = 0, ry = 0;
+    for (int k = b0 - 1; k <= b1 && b1 > b0; k++) {
+      const Pt p = pAt((k + 0.5) * PLT / L); const D nx = -p.hy, ny = p.hx;
+      const D s = (k < b0 || k >= b1) ? 5 : (k % 2) ? 4 : 6;
+      const D ax = p.x - nx * s, ay = p.y - ny * s, bx = p.x + nx * s, by = p.y + ny * s;
+      if (k >= b0 && k < b1 && k % 4 == 0) line(p.x - nx * (s - 1), p.y - ny * (s - 1), p.x + nx * (s - 1), p.y + ny * (s - 1), 2);
+      if (k >= b0) { line(lx, ly, ax, ay, 3); line(rx, ry, bx, by, 3); }
+      lx = ax; ly = ay; rx = bx; ry = by;
+    }
+    // his face, over the top of it all: eyes squinted to a dash each, and a mouth that chews
+    auto face = [&](int r, int c) { const Pt p = pAt((L - 1 - r + 0.5) * PLT / L); set(p.x - p.hy * (c - 6), p.y + p.hx * (c - 6), 3); };
+    if (shut) for (int e : {4, 5, 7, 8}) face(3, e);
+    if (t > 2.7 && t < 5.4) for (int e : {5, 6, 7}) { face(5, e); if (open) face(6, e); }
+    if (t >= 3.0 && t < 5.0) {
+      const D f = ez(pr(t, 3.0, 5.0)); const Pt p = pAt(lerp(PLT - 9, 2.5, f));
       static const int o[5][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
       for (const auto& d : o) set(p.x + d[0], p.y + d[1], d[0] || d[1] ? 2 : 3);
     }
@@ -364,8 +381,8 @@ void boop(D t) {
   const D level = t < 2.5 ? 0 : t < 3.4 ? ez(pr(t, 2.5, 3.4)) * 0.6 : t < 5.2 ? 0.6 : mx(0, 0.6 * (1 - pr(t, 5.2, 6.8)));
   const D rows = jr(level * 6);
   const Spr bs = sp(SPR_AD_BOOP);
-  for (D k = 0; k < rows; k++) { const int r = (int)(12 - k); const D y = y0 + r; for (int c = 1; c < 12; c++) if (at(bs, r, c) == '.') set(x + c, y, 2); }
-  const D bounce = t > 4.3 && t < 4.9 ? jr(sin((t - 4.3) * 25)) : 0;
+  const D bounce = t > 4.3 && t < 4.9 ? jr(sin((t - 4.3) * 25)) : 0;   // the liquid and fizz bounce with him
+  for (D k = 0; k < rows; k++) { const int r = (int)(12 - k); const D y = y0 + r; for (int c = 1; c < 12; c++) if (at(bs, r, c) == '.') set(x + bounce + c, y, 2); }
   const bool shut = t > 1.8 && t < 5.2, open = t > 0.9 && t < 2.0;
   put(open ? SPR_AD_BOOP_EAT : SPR_AD_BOOP, x + bounce, y0, PO().R(4, 13).S(shut));
   put(SPR_AD_BOOP, x + bounce, y0 - cork, PO().R(0, 3));
@@ -375,9 +392,9 @@ void boop(D t) {
     const D ww = k < 0.55 ? F.w : mx(3, jr(lerp(F.w, 3, (k - 0.55) / 0.45)));
     warp(F.n[0], jr(fx - ww / 2), jr(fy), ww, k < 0.55 ? 5 : 3);
   }
-  if (t >= 2.0 && t < 3.6) { const D k = pr(t, 2.0, 3.6); const D fy = jr(lerp(y0 + 5, 25, mn(1, k * 1.6))); if (k < 0.9) warp(F.n[k < 0.5 ? 0 : 1], neckX - 2, fy, 5, 3, PO().Mi(k > 0.5)); }
-  if (t > 2.4 && t < 5.4) for (int i = 0; i < 3; i++) { const D k = md(t * 1.2 + i * 0.33, 1); if (rows > 0) set(x + 4 + i * 3 + jr(sin(t * 9 + i)), 25 - k * (rows + 2), 3); }
-  if (t > 4.4 && t < 5.4) { const D k = pr(t, 4.4, 5.4); bubble(neckX - 1 + jr(sin(k * 8) * 2), jr(10 - k * 10)); }
+  if (t >= 2.0 && t < 3.6) { const D k = pr(t, 2.0, 3.6); const D fy = jr(lerp(y0 + 7, 25, mn(1, k * 1.6))); if (k < 0.9) warp(F.n[k < 0.5 ? 0 : 1], neckX - 2, fy, 5, 3, PO().Mi(k > 0.5)); }
+  if (t > 2.4 && t < 5.4) for (int i = 0; i < 3; i++) { const D k = md(t * 1.2 + i * 0.33, 1); const int c = (int)(4 + i * 3 + jr(sin(t * 9 + i))), r = (int)(jr(25 - k * rows) - y0); if (rows > 0 && at(bs, r, c) == '.') set(x + bounce + c, y0 + r, 3); }
+  if (t > 4.4 && t < 5.4) { const D k = pr(t, 4.4, 5.4); bubble(neckX + 5 + jr(sin(k * 8)), jr(10 - k * 10)); }
   if (t > 6.7 && fl(t * 5) % 2 == 0) spark(x + 13, 13);
 }
 
@@ -622,7 +639,7 @@ void dapper(D t) {
   // facing the table, his tail out behind him on the left (his body is cols 1..15 of his picture, so drawn a dot left)
   const D yb = y0 - (t > 0.4 && t < 0.6 ? 1 : 0);
   put(openm ? SPR_S1C_EAT : SPR_S1C_IDLE, x - 1, yb, PO().S(shut));
-  // his hands: lil nubs out from his sides at the bow tie's knot while he dines. The near one comes up to meet
+  // his hands: lil nubs out from his sides at his tie while he dines. The near one comes up to meet
   // the fork as it brings each bite, and to hold the napkin.
   if (t >= 0.4 && t < 6.4) {
     const bool lift = (t >= 2.9 && t < 3.5) || (t >= 4.0 && t < 4.7) || (t >= 5.2 && t < 6.4);
@@ -766,15 +783,15 @@ void slosh(D t) {
     x += o; turn += o * 0.11; q += -1.3 * sin(k * 7) * exp(-k * 0.7) * (1 - ez(pr(t, 4.0, 4.4)));
   }
   if (t >= 4.4) {                                             // over to the drop, and back
-    const D k1 = pr(t, 4.4, 4.75), k2 = pr(t, 5.0, 5.5);
-    x += 6 * ez(k1) - 6 * ez(k2);
-    if (t < 4.75) { turn += rollTurn(6, k1); q += rollSlop(6, k1); } else q += rollAfter(6, t - 4.75);
-    if (t >= 5.0) { if (t < 5.5) { turn += rollTurn(-6, k2); q += rollSlop(-6, k2); } else q += rollAfter(-6, t - 5.5); }
+    const D k1 = pr(t, 4.4, 4.75), k2 = pr(t, 5.35, 5.85);
+    x += 4 * ez(k1) - 4 * ez(k2);
+    if (t < 4.75) { turn += rollTurn(4, k1); q += rollSlop(4, k1); } else q += rollAfter(4, t - 4.75);
+    if (t >= 5.35) { if (t < 5.85) { turn += rollTurn(-4, k2); q += rollSlop(-4, k2); } else q += rollAfter(-4, t - 5.85); }
   }
-  q *= 1 - ez(pr(t, 6.1, 6.5));                               // level by the end: home picks up from there
+  q *= 1 - ez(pr(t, 6.4, 6.8));                               // level by the end: home picks up from there
   // (as home left him: still rolled over a little, his liquid still swinging)
   turn += way * FROM.turn * (1 - ez(pr(t, 0, 0.35)));
-  q += way * slosh::carryOn(FROM.q, FROM.v, t) * (1 - ez(pr(t, 6.1, 6.5)));
+  q += way * slosh::carryOn(FROM.q, FROM.v, t) * (1 - ez(pr(t, 6.4, 6.8)));
   // ---- the lump: a size bigger by the end of the meal, a gulp at a time
   const int g0 = slosh::lumpOf(FROM.fill), g1 = slosh::lumpOf(FROM.fill + 1);
   int lump = g0;
@@ -783,14 +800,20 @@ void slosh(D t) {
   const D bx = jr(x);
   if (t >= 1.0 && t < 2.6)                                    // slurping: a stream of dots from the food to his mouth
     for (int i = 0; i < 4; i++) { const D k = md((t - 1.0) * 2.2 + i / 4.0, 1); set(mirX(jr(lerp(fcx - 3, bx + 8, k)), 1), jr(lerp(25, y0 + 5, k) - sin(k * PI) * 3), 2); }
-  const D dropT0 = 2.6 + (PI / 2) / 7, dropX = SL_EAT + 21;   // the drop: off his rim on the first big slosh, down onto the floor
-  if (t >= dropT0 && t < dropT0 + 0.55) { const D k = pr(t, dropT0, dropT0 + 0.55); put(SPR_DROP, mirX(jr(lerp(SL_EAT + 14, dropX, k)) - 1, 3), jr(lerp(y0 + 3, 25, k) - sin(k * PI) * 5) - 2); }
-  else if (t >= dropT0 + 0.55 && t < 4.75) { for (int i = -1; i <= 1; i++) set(mirX(dropX + i, 1), 27, 2); set(mirX(dropX, 1), 26, 2); }
-  const bool open = (t >= 1.0 && t < 2.6) || (t >= 4.7 && t < 4.95);
-  sloshPut(mir ? 25 - bx : bx, y0, way * turn, way * q, lump, open, t > 5.6 && t < 6.6);
+  const D dropT0 = 2.6 + (PI / 2) / 7, dropX = SL_EAT + 26;   // the drop: off his rim on the first big slosh, down onto the floor
+  if (t >= dropT0 && t < dropT0 + 0.55) { const D k = pr(t, dropT0, dropT0 + 0.55); put(SPR_DROP, mirX(jr(lerp(SL_EAT + 14, dropX, k)) - 1, 3), jr(lerp(y0 + 3, 25, k) - sin(k * PI) * 5) - 2, PO().Mi(true)); }
+  else if (t >= dropT0 + 0.55 && t < 5.35) {                  // it lies there, then goes up into him: less of it left as it goes
+    const D k = pr(t, 4.75, 5.35);
+    if (k < 0.75) for (int i = -1; i <= 1; i++) set(mirX(dropX + i, 1), 27, 2);
+    set(mirX(dropX, 1), k < 0.4 ? 26 : 27, 2);
+  }
+  if (t >= 4.75 && t < 5.35)                                  // the same stream of dots as the food's
+    for (int i = 0; i < 4; i++) { const D k = md((t - 4.75) * 2.2 + i / 4.0, 1); set(mirX(jr(lerp(dropX - 3, bx + 8, k)), 1), jr(lerp(25, y0 + 5, k) - sin(k * PI) * 3), 2); }
+  const bool open = (t >= 1.0 && t < 2.6) || (t >= 4.7 && t < 5.35);
+  sloshPut(mir ? 25 - bx : bx, y0, way * turn, way * q, lump, open, t > 5.9 && t < 6.9);
   for (D g : sts) if (t >= g && t < g + 0.12) set(mirX(bx + 7, 1), y0 + 6, 2);   // a gulp, on its way down to the lump
-  if (t >= 4.75 && t < 4.95) spark(mirX(bx + 16, 3), y0 - 2);
-  if (t > 6.0 && fl(t * 5) % 2 == 0) spark(mirX(bx + 16, 3), y0);
+  if (t >= 5.35 && t < 5.55) spark(mirX(bx + 16, 3), y0 - 2);
+  if (t > 6.3 && fl(t * 5) % 2 == 0) spark(mirX(bx + 16, 3), y0);
 }
 
 void campfire(D x, D t, bool out) {
@@ -925,7 +948,7 @@ void blobbert(D t) {
     if (t >= 5.3) { const D k = t - 5.3, a = exp(-k * 1.6); w = 17 + sin(k * 13) * 2.4 * a; h = 13 - sin(k * 13) * 1.6 * a; shut = k > 0.3 && k < 1.1; }
     if (t >= 6.2) { const D k = ez(pr(t, 6.2, 6.7)); w = lerp(w, 15, k); h = lerp(h, 12, k); }   // back to his own size: home picks up from there
   }
-  floorWarp(SPR_S0_IDLE, cx, jr(w), jr(h), 0, PO().S(shut));
+  warpShape(SPR_S0_IDLE, mx(0, mn(EW - jr(w), jr(cx - jr(w) / 2))), 28 - jr(h), jr(w), jr(h), PO().S(shut));   // (warpShape: a plain warp skips rows when he squashes; kept on screen, so no side of him is cut off)
   if (t >= 2.6 && t < 2.85) spark(jr(cx - w / 2) - 5, 14);
   if (t > 6.2 && fl(t * 5) % 2 == 0) spark(jr(cx + 10), 13);
 }
@@ -1230,7 +1253,7 @@ constexpr Entry TABLE[] = {   // in Routine enum order
   {dapper, 7.2f, {3.4f, 4.6f}, 2},
   {bean, 6.4f, {1.85f, 2.3f, 3.05f, 3.9f, 4.85f}, 5},
   {bun, 6.4f, {1.9f, 3.4f, 4.0f, 4.6f}, 4},
-  {slosh, 6.8f, {1.5f, 2.0f, 2.5f, 4.75f}, 4},
+  {slosh, 7.1f, {1.5f, 2.0f, 2.5f, 5.3f}, 4},
   {mallow, 6.6f, {2.4f, 3.1f, 3.8f}, 3},
   {spiky, 6.4f, {1.3f, 3.5f, 3.9f, 4.3f}, 4},
   {blobbert, 6.8f, {1.2f, 2.6f, 4.6f, 5.0f}, 4},

@@ -8,11 +8,11 @@ SRC=$(for f in $(cat ../sim/sources.txt); do printf '%s ' "$G/$f"; done)
 LF_VER=$(sed -n 's/.*LF_VERSION = "\(.*\)";.*/\1/p' $G/game.h); export LF_VER
 $SDK/bin/clang++ --sysroot=$SDK/share/wasi-sysroot --target=wasm32-wasi -std=c++17 -Os -fno-exceptions -fno-rtti \
   -mexec-model=reactor -Wl,--no-entry -Wl,--gc-sections -Wl,--strip-all -w -o game.wasm web_main.cpp $SRC || exit 1
-python3 - <<'PY'
-import base64, os
-t=open('template.html').read().replace('__VERSION__', os.environ['LF_VER'])
-w=base64.b64encode(open('game.wasm','rb').read()).decode()
-open('lil-fella.html','w').write(t.replace('__WASM__',w))
-PY
+node - <<'JS' || exit 1
+const fs = require('fs');
+const w = fs.readFileSync('game.wasm').toString('base64');
+const t = fs.readFileSync('template.html', 'utf8').split('__VERSION__').join(process.env.LF_VER);
+fs.writeFileSync('lil-fella.html', t.split('__WASM__').join(w));
+JS
 ls -la game.wasm lil-fella.html
 rm -f game.wasm

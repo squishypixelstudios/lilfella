@@ -57,12 +57,6 @@ trust. It works the moment you give it, and the animation can't be cut short: th
 then get better over a few seconds (if that was their last sickness). Then `1 MORE` (or however many are
 left), or `BETTER` after the last one.
 
-Toasty gets no syringe: a knife comes down from the top of the screen, knocks against him and saws its way down
-through him, stroke by stroke, behind his face (only its point and handle show). The sick face it cut off his front
-teeters, falls forward and lands flat with a thud and a puff of dust, then slowly dissolves away. Behind it is his own
-healthy face. If he has another sickness left to cure, the face behind it is still a sick one. It takes longer than the
-syringe: about 8 seconds for a cure, 7 when there's another sickness to go.
-
 <img src="img/medicine_1-lcd.png" width="168" alt="The syringe"> <img src="img/medicine_2-lcd.png" width="168" alt="It's working"> <img src="img/medicine_better-lcd.png" width="168" alt="BETTER">
 
 Medicine for a fella that isn't sick is refused: a shake of the head and a ×.

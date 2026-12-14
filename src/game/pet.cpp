@@ -4,14 +4,19 @@
 
 namespace lf {
 
-// Trust lost per hour of each kind of neglect (they add up).
-static constexpr float TRUST_STARVING = 3.0f;    // hunger at 0
-static constexpr float TRUST_HUNGRY = 1.0f;      // hunger below 20 (but above 0)
-static constexpr float TRUST_BORED = 2.0f;       // fun below 10
-static constexpr float TRUST_MESS_1 = 0.45f;     // a floor mess left more than 20 minutes: 1 pile...
-static constexpr float TRUST_MESS_4 = 1.0f;      // ...up to 4 piles (in even steps between)
-static constexpr float TRUST_FULL_BOX = 1.0f;    // the litter box holding 4 or more
-static constexpr float TRUST_FRAIL = 1.5f;       // health below 10
+// Trust lost per hour of each kind of neglect (they add up). Trust is 0-100, shown as four hearts of 25 (HEART).
+static constexpr float HEART = 25.0f;
+static constexpr float TRUST_STARVING = 0.25f * HEART;   // hunger at 0
+static constexpr float TRUST_HUNGRY = 0.10f * HEART;     // hunger below 20 (but above 0)
+static constexpr float TRUST_BORED = 0.25f * HEART;      // fun below 10
+static constexpr float TRUST_MESS_1 = 0.10f * HEART;     // a floor mess left more than 20 minutes: 1 pile...
+static constexpr float TRUST_MESS_4 = 0.40f * HEART;     // ...up to 4 piles (in even steps between)
+static constexpr float TRUST_BOX_3 = 0.10f * HEART;      // the litter box holding 3 (not cleaned since it had 2)
+static constexpr float TRUST_BOX_4 = 0.20f * HEART;      // ...4 or more
+static constexpr float TRUST_BOX_FULL = 0.50f * HEART;   // ...full (BOX_MAX)
+static constexpr float BOX_FULL_SICK = 0.10f;            // the chance of a bug each time they use a full box
+static constexpr float TRUST_FRAIL = 0.50f * HEART;      // health below 10
+static constexpr float TRUST_GOOD = 0.20f * HEART;       // won back per hour of good care
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 
@@ -104,30 +109,28 @@ void Pet::clampAll() {
 }
 
 float Pet::feed(Food f, bool& overfed) {
-  overfed = false;
-  const float before = d.hunger;
+  // Overfeeding is food given while all four hunger hearts are already full (METER_FULL), whatever the food.
+  // (No trust back for food: petting, games, the vet and good care win it.)
+  overfed = d.hunger >= METER_FULL;
   float gained = 0;
   switch (f) {
-    case FOOD_KIBBLE:
+    case FOOD_FISH:
       d.hunger += 30;
       // a proper meal offsets the daily burn and gently pulls toward the ideal weight (so the young grow up)
       gained = 1.0f + clampf((idealWeight() - d.chonk) * 0.1f, -0.9f, 2.0f);
-      overfed = before >= 85;
       if (overfed) gained += 4.0f;   // overfeeding: about 5 of these and they're visibly chonky
       d.fun += 1;
       break;
     case FOOD_TREAT:
       d.hunger += 10;
       d.fun += 20;
-      gained = 3.5f + (before > 85 ? 1.5f : 0.0f);
-      overfed = before >= 90;   // (no trust back for it: food wins none; petting, games, the vet and good care do)
+      gained = 3.5f + (overfed ? 1.5f : 0.0f);
       break;
     case FOOD_DIET:
       d.hunger += 24;
       gained = -0.8f;
       d.fun -= 2;
       d.health += 1;
-      overfed = before >= 95;
       break;
   }
   if (overfed) { d.health -= 1.5f; d.fun -= 2; }
@@ -136,17 +139,22 @@ float Pet::feed(Food f, bool& overfed) {
   return gained;
 }
 
-void Pet::getSick(int kind) {
+void Pet::getSick(int kind, bool lesson) {
   if (kind < 0 || kind >= SICK_KINDS || sickStack() >= SICK_MAX) return;
+  lesson = lesson && kind == SICK_BUG && !lessonBugs();
   d.sick[kind]++;
   d.health -= SICK_HIT;
   if (d.health < 1) d.health = 1;   // (the sickness itself never finishes them off on the spot)
-  push(EV_SICK, kind);
+  if (lesson) d.sick[3] |= SF_LESSON_BUG;   // the starter bug is a lesson: it costs no trust
+  else d.resent += SICK_TRUST;               // any other: a heart of trust gone with it
+  clampAll();
+  push(EV_SICK, kind, lesson ? 1 : 0);
 }
 
 bool Pet::vetVisit() {
   int k = d.sick[SICK_BUG] ? SICK_BUG : d.sick[SICK_HUNGER] ? SICK_HUNGER : d.sick[SICK_LIGHT] ? SICK_LIGHT : -1;
   if (k < 0) return false;
+  if (k == SICK_BUG) d.sick[3] &= (uint8_t)~SF_LESSON_BUG;   // (the lesson bug is the one cured first)
   d.sick[k]--;
   d.health = d.health + SICK_CURE > 100 ? 100 : d.health + SICK_CURE;
   d.resent = d.resent - 5 < 0 ? 0 : d.resent - 5;
@@ -162,7 +170,7 @@ void Pet::petIt(float amt) {
 bool Pet::petOnce() {
   if (upLate) { d.fun += PET_FUN; clampAll(); return true; }   // up in the night: a cuddle, but no trust back for it (nor the hour's petting used)
   if (petHadEnough()) return false;
-  if (!d.petLeftS) { d.petLeftS = (uint16_t)PET_WINDOW; d.petsUsed = 0; petAcc = 0; }   // the first pet starts the hour
+  if (!d.petLeftS) { d.petLeftS = (uint16_t)PET_WINDOW; d.petsUsed = 0; petAcc = 0; }   // the first pet starts the window (PET_WINDOW)
   d.petsUsed++;
   d.fun += PET_FUN;
   d.resent -= PET_TRUST;
@@ -212,6 +220,7 @@ void Pet::poop() {
   // A trip leaves 1-3 poops in the box; a protest is one pile on the floor.
   const bool protest = (d.resent >= 60.0f && d.droppings >= 2) || d.resent >= 85.0f;
   const int n = poopsPerTrip(d.age, rndf());
+  if (!protest && d.droppings >= BOX_MAX && rndf() < BOX_FULL_SICK) getSick(SICK_BUG);   // a full box: it can make them sick
   if (!protest) { d.droppings += n; if (d.droppings > BOX_MAX) d.droppings = BOX_MAX; push(EV_POOP, 1, n); }
   else { if (d.floorMess < 4) d.floorMess++; push(EV_POOP, 2, 1); }
   d.digestTimer = poopInterval(d.age) * rndRange(0.9f, 1.1f);
@@ -238,7 +247,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   if (!sleeping && want && grump <= 0 && upT <= 0) { sleeping = true; upLate = false; push(EV_SLEEP); }
   else if (sleeping && !want) { sleeping = false; push(EV_WAKE); }
 
-  // ---- petting: the hour since the first pet runs out, and petting wins trust back again ----
+  // ---- petting: the window since the first pet runs out, and petting wins trust back again ----
   if (d.petLeftS) {
     petAcc += dt;
     const float whole = floorf(petAcc);
@@ -330,7 +339,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
 
   // ---- resentment & health ----
   // Neglect costs trust by the hour (TRUST_* above), asleep or awake, and the causes add up: with everything wrong
-  // at once a full heart of trust is gone in about 12 hours.
+  // at once (starving, bored, 4 piles on the floor, a full box, frail) a heart of trust is gone in about 40 minutes.
   // Health only suffers while they're awake (a night's sleep is safe); at 0 they dissolve (END_SICK).
   const float hurt = sleeping ? 0.0f : hr;
   float loss = 0;   // health lost this tick
@@ -341,7 +350,10 @@ void Pet::tick(float dt, const SimCtx& cx) {
     loss += 1 * hurt * (d.floorMess > 2 ? 2 : d.floorMess);
     d.resent += (TRUST_MESS_1 + (TRUST_MESS_4 - TRUST_MESS_1) * (d.floorMess - 1) / 3.0f) * hr;
   }
-  if (d.droppings >= 4) { loss += 1 * hurt; d.resent += TRUST_FULL_BOX * hr; }
+  if (d.droppings >= 4) loss += 1 * hurt;
+  if (d.droppings >= BOX_MAX) d.resent += TRUST_BOX_FULL * hr;
+  else if (d.droppings >= 4) d.resent += TRUST_BOX_4 * hr;
+  else if (d.droppings == 3) d.resent += TRUST_BOX_3 * hr;
   const float ideal = idealWeight();
   if (d.chonk > ideal + 45) loss += 3 * hurt;
   else if (d.chonk > ideal + 30) loss += 1 * hurt;
@@ -355,7 +367,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   d.health -= loss;
   const bool good = d.hunger >= 35 && d.fun >= 30 && d.floorMess == 0 && d.droppings < 3;
   if (good) {
-    d.resent -= 1.0f * hr;   // (slow: a few sloppy hours leave a mark that takes a while to fade)
+    d.resent -= TRUST_GOOD * hr;   // (slow: a few sloppy hours leave a mark that takes a while to fade)
     if (d.chonk < ideal + 30 && !sick) d.health += 5 * hr;   // good care keeps them well, but only medicine cures
   }
 

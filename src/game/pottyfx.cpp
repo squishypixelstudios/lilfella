@@ -20,6 +20,7 @@ constexpr D PI = 3.141592653589793;
 constexpr int FL = 27;   // the floor row
 constexpr int BX_HOME = 29, BWD_HOME = 11;   // the box where the home screen has it: left wall column, width
 int BX = BX_HOME, BWD = BWD_HOME;            // the box in this frame (a few looks get a bigger one: see render)
+constexpr int BX_WIDE = 23;   // the left wall of the big box (see bigBox)
 constexpr D G = 0.45;                       // seconds between one poop and the next in a trip
 
 uint8_t* B = nullptr;      // the frame being drawn (or the fella's layer)
@@ -238,7 +239,11 @@ void blob(D t) {
   // (stretched, the eyes would double up into a block: they're placed by hand, two dots, one apart)
   warp(SPR_BABY_IDLE, x, y, w, h, PO().S(true));
   if (!(in && t > 1.4)) { const D ecx = x + jr((w - 1) / 2), ey = y + jr(3 * (h - 1) / 6.0); set(ecx - 1, ey, 3); set(ecx + 1, ey, 3); }
-  { const D ecx = x + jr((w - 1) / 2); set(ecx - 2, y, 3); set(ecx + 2, y, 3); }   // both ear tips (squeezed narrow, one used to drop out)
+  // the ears, by hand: squeezed narrow, the stretch dropped a dot from one and slid the other's over
+  { const D ecx = x + jr((w - 1) / 2);
+    for (D i = 0; i < w; i++) { set(x + i, y, 0); set(x + i, y + 1, 0); }
+    set(ecx - 2, y, 3); set(ecx + 2, y, 3);                                                         // the tips
+    set(ecx - 3, y + 1, 3); set(ecx + 3, y + 1, 3); for (D i = -1; i <= 1; i++) set(ecx + i, y + 1, 3); }   // their sides, the head between
   close();
   if (in) { tray(); strain(x + w, y + 2, t); }
   if (t > tOut + 0.5 && t < tOut + 0.9) spark(x + 12, FL - 9);
@@ -249,93 +254,39 @@ void blob(D t) {
 // ---------------------------------------------------------------------------------------------------------
 D wobA = 0, wobT = 0;
 D wobRow(D k) { return jr(sin(wobT * 16 + k * 5) * wobA); }
-// Blobbert's body as one outlined shape: a ball on the floor left of the box (shrinking as he goes over), a dome over
-// the box (growing), and while he's spilling across, a thick tongue of him over the top of its left wall.
-//   k: how much of him has spilled over (0 = all ball, 1 = all draped over the box)
-void blobShape(D k, D t, D wob, bool shut) {
-  const int L = BX - 2, R = EW - 1;
-  const D cxd = (L + R) / 2.0, hw = (R - L) / 2.0 + 0.5;
-  maskClear();
-  // the ball (what's left of it): sat on the floor, its right side pressed flat against the box
-  const D sl = sqrt(mx(0, 1 - k));
-  const D rxb = 7.5 * sl, ryb = 6.0 * sl, cxb = BX - 0.5 - rxb, cyb = FL + 0.5 - ryb;
-  if (sl > 0.15)
-    for (int y = 0; y <= FL; y++) for (int x = 0; x < BX; x++) {
-      const D u = (x + 0.5 - cxb) / rxb, v = (y + 0.5 - cyb) / ryb;
-      if (u * u + v * v <= 1.0 || (x >= cxb && fabs(v) <= 0.75)) MASK[y * EW + x] = 1;   // (flattened against the wall, up to it, not into it)
-    }
-  // the dome over the box: grows up from the box as he pours in
-  const D kd = ez(cl(k * 1.15 - 0.15));
-  if (kd > 0)
-    for (int c = L; c <= R; c++) {
-      const D u = (c - cxd) / hw, cap = (4.0 + 9.0 * sqrt(mx(0, 1 - u * u))) * kd;
-      const int top = (int)jr(FL + 1 - cap - (wob ? sin(t * 16 + c * 0.6) * wob * 0.6 : 0));
-      const int bot = c == BX ? FL - 4 : FL;   // (the wall: he lies over its top)
-      for (int r = top; r <= bot; r++) if (r >= 0) MASK[r * EW + c] = 1;
-    }
-  // the spill: a hump of him up over the top of the wall, pouring down into the box on the other side (one body: it
-  // reaches the floor on both sides, so no part of him floats)
-  if (k > 0.02 && k < 0.98) {
-    const D hump = 4.0 + 3.5 * sin(k * PI);   // how far above the wall's top he rises as he goes over
-    const int c0 = BX - 4, c1 = (int)jr(BX + 2 + 5 * k);
-    for (int c = c0; c <= c1; c++) {
-      const D u = (c - BX) / (c < BX ? 4.5 : (c1 - BX + 1.0));
-      const int top = (int)jr(FL - 3 - hump * sqrt(mx(0, 1 - u * u)));
-      // Left of the wall he reaches the floor; over the wall itself only down to just above its top (he goes OVER it,
-      // never through); inside the box he pours down, deeper the more of him has gone over.
-      const int bot = c < BX ? FL : c == BX ? FL - 4 : (int)jr(FL - 4 + 4 * mn(1, k * 2.5));
-      for (int r = top; r <= bot; r++) if (r >= 0) MASK[r * EW + c] = 1;
-    }
-  }
-  // The wall is never part of him: its cells are a notch in him (2), not drawn and not filled, so the wall shows, and
-  // with no edge drawn either side of it he reads as lying over it and down both sides.
-  for (int r = FL - 3; r <= FL; r++) if (MASK[r * EW + BX - 1] || MASK[r * EW + BX + 1]) MASK[r * EW + BX] = 2;
-  maskOutline();
-  for (int r = FL - 3; r <= FL; r++) if (MASK[r * EW + BX] == 2) set(BX, r, 3);   // (the wall, drawn into him: it seals him, so what's inside stays hidden)
-  // eyes: on whichever part of him is bigger
-  int ex, ey;
-  int gap;
-  if (k < 0.5) { ex = (int)jr(cxb); ey = (int)jr(cyb - ryb * 0.25); gap = (int)jr(mx(1, 3 * sl)); }
-  else { ex = (int)jr(cxd); ey = (int)jr(FL + 1 - 13.0 * kd + 4); gap = (int)jr(mx(1, 3 * kd)); if (ey > FL - 4) ey = FL - 4; }   // (high on him, never down by the floor)
-  if (ey > FL - 2) ey = FL - 2;
-  if (!shut) { set(ex - gap, ey, 3); set(ex - gap, ey + 1, 3); set(ex + gap, ey, 3); set(ex + gap, ey + 1, 3); }
-  else { set(ex - gap - 1, ey + 1, 3); set(ex - gap, ey + 1, 3); set(ex + gap, ey + 1, 3); set(ex + gap + 1, ey + 1, 3); }   // (squeezed shut)
-}
-// BLOBBERT: rolls up to the box and bumps into it. Then, as if something unseen were pushing him from behind, he slowly
-// spills up and over its wall and drapes right over it like a tea cozy (the whole box inside him). Goes, wobbling,
-// then pours himself back out the same way and rolls home.
+// BLOBBERT: rolls up to the box, hops over its wall and plops down inside, filling it from wall to wall. Goes, wobbling,
+// then hops back out and rolls home. (The box is the big one for him, see bigBox: he's exactly as wide as its inside.)
 void blobbert(D t) {
-  const D tBump = 0.8, tPush = 1.4, tOver = 3.0, tGo = 3.4, tOff = 3.9 + EX(), tBack = tOff + 1.4, tHome = tBack + 1.0;
-  cue(tBump, SND_BOUNCE); cue(tPush, SND_STRETCH); cue(tPush + 1.0, SND_STRETCH); cue(tGo - 0.3, SND_SCRATCH);
+  const D tHop = 0.8, tIn = 1.5, tGo = 2.1, tOut = 3.9 + EX(), tBack = tOut + 0.7, tHome = tBack + 1.0;
+  cue(tHop, SND_BOING); cue(tIn, SND_STRETCH); cue(tGo - 0.3, SND_SCRATCH);
   for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  cue(tOff, SND_STRETCH); cue(tHome, SND_SPARKLE);
+  cue(tOut, SND_BOING); cue(tHome, SND_SPARKLE);
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
   box(BEFORE + landed);
   open();
   wobA = 0; wobT = t;
-  const D xTouch = BX - 15;   // the ball's left edge when its right side touches the box
-  if (t < tBump) {   // rolls up to the box
-    const D x = jr(lerp(X0, xTouch, pr(t, 0, tBump)));
+  const D xBy = BX - 16, xIn = BX + 1;   // his left column beside the box, and between its walls
+  if (t < tHop) {   // rolls right up to the box
+    const D x = jr(lerp(X0, xBy, pr(t, 0, tHop)));
     warp(SPR_S0_IDLE, x, FL - 12 + stepBob(t), 15, 12 - stepBob(t));
-  } else if (t < tPush) {   // BUMP: squashed against it, then a wobble as he settles, pressed up to it
-    const D k = pr(t, tBump, tPush), sq = k < 0.25 ? sin(k / 0.25 * PI) : 0;
-    wobA = (1 - k) * 1.0;
-    const D w = jr(15 - 2 * sq), h = jr(12 + 1 * sq);
-    warp(SPR_S0_IDLE, BX - w, FL - h, w, h, PO(), nullptr, wobA ? wobRow : nullptr);
-  } else if (t < tOver) {   // the push: slowly up and over the wall
-    blobShape(ez(pr(t, tPush, tOver)), t, 0.4, false);
-  } else if (t < tOff) {   // draped over the box, going
+  } else if (t < tIn) {   // up and over the wall
+    const D k = pr(t, tHop, tIn), feet = lerp(FL, FL - 1, k) - jr(sin(k * PI) * 10);
+    warp(SPR_S0_IDLE, jr(lerp(xBy, xIn, k)), feet - 11, 15, 12);
+  } else if (t < tOut) {   // in: a squash as he lands, then going, bouncing on the spot (never wider than the box)
     const bool shut = t > tGo - 0.3 && t < tGo + EX() + 0.3;
-    blobShape(1, t, t < tOver + 0.4 ? 1.0 - (t - tOver) / 0.4 : (shut ? 0.6 : 0), shut);
-  } else if (t < tBack) {   // pours himself back out over the wall
-    blobShape(1 - ez(pr(t, tOff, tBack)), t, 0.4, false);
-  } else {   // a ball again: rolls home, wobbling
+    const D k = pr(t, tIn, tIn + 0.3), h = k < 1 ? 12 - jr(sin(k * PI) * 3) : shut ? 12 - fl(t * 8) % 2 : 12;
+    warp(SPR_S0_IDLE, xIn, FL - h, 15, h, PO().S(shut));
+  } else if (t < tBack) {   // and back out
+    const D k = pr(t, tOut, tBack), feet = lerp(FL - 1, FL, k) - jr(sin(k * PI) * 10);
+    warp(SPR_S0_IDLE, jr(lerp(xIn, xBy, k)), feet - 11, 15, 12);
+  } else {   // rolls home, wobbling
     const D k = pr(t, tBack, tHome);
     wobA = (1 - k) * 1.2;
-    warp(SPR_S0_IDLE, jr(lerp(xTouch, X0, k)), FL - 12, 15, 12, PO(), nullptr, wobRow);
+    warp(SPR_S0_IDLE, jr(lerp(xBy, X0, k)), FL - 12, 15, 12, PO(), nullptr, wobRow);
   }
   close();
-  if (t > tGo - 0.3 && t < tGo + EX()) strain(BX - 4, FL - 12, t);
+  if (t >= tIn && t < tOut) tray();   // (the walls are in front of him)
+  if (t > tGo - 0.3 && t < tGo + EX()) strain(BX - 2, FL - 12, t);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -378,8 +329,27 @@ void mochi(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// CHEEKS: puffs his cheeks till he floats, drifts over the box and goes from up there; GULP, and he floats down.
+// CHEEKS: puffs his cheeks till he floats, drifts over the box and goes from up there, then floats back down.
 // ---------------------------------------------------------------------------------------------------------
+// his two cheeks, a disc each, inflating over the sides of his face. Inked as one shape with him: only the outline
+// round the outside, so they never read as two circles laid on top. (The screen's edge just cuts them off.)
+void cheeksPuffed(D x, D top, D R, bool shut) {
+  maskClear();
+  silBegin(); put(SPR_S0C_IDLE, x, top); silEnd();
+  const D o = jr(R * 0.6);
+  for (int side = 0; side < 2; side++) {
+    const D cx = side ? x + 9 + o : x + 1 - o, cy = top + 6;
+    for (D dy = -R; dy <= R; dy++) for (D dx = -R; dx <= R; dx++) {
+      const D px = cx + dx, py = cy + dy;
+      if (dx * dx + dy * dy < (R + 0.5) * (R + 0.5) && px >= 0 && px < EW && py >= 0 && py < EH) MASK[(int)py * EW + (int)px] = 1;
+    }
+  }
+  auto in = [](int xx, int yy) { return xx < 0 || xx >= EW || (yy >= 0 && yy < EH && MASK[yy * EW + xx]); };
+  for (int y = 0; y < EH; y++) for (int xx = 0; xx < EW; xx++)
+    if (MASK[y * EW + xx]) set(xx, y, in(xx - 1, y) && in(xx + 1, y) && in(xx, y - 1) && in(xx, y + 1) ? 0 : 3);
+  put(SPR_S0C_IDLE, x, top, PO().Face().S(shut));      // eyes and mouth, where they were
+  set(x + 5, top + 5, 3);                              // nose
+}
 void cheeks(D t) {
   const D tPuff = 0.9, tUp = 1.6, tGo = 2.8, tDown = 3.2 + EX();
   cue(tPuff, SND_BLOW); cue(tUp, SND_WHOOSH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tDown, SND_GULP); cue(tDown + 0.7, SND_BOUNCE); cue(tDown + 1.5, SND_SPARKLE);
@@ -395,9 +365,9 @@ void cheeks(D t) {
   for (int k = 0; k < NP; k++) landed += fall(k, t, tGo + k * G, x + 4, top + 10);
   box(BEFORE + landed);
   open();
-  put(SPR_S0C_IDLE, x, top, PO().S(t > tGo - 0.2 && t < tDown));
-  const D R = jr(r);
-  if (R > 0) { const D o = jr(R * 0.6); ring(x + 1 - o, top + 6, R, 3); ring(x + 9 + o, top + 6, R, 3); }
+  const bool shut = t > tGo - 0.2 && t < tDown;
+  if (jr(r) <= 0) put(SPR_S0C_IDLE, x, top, PO().S(shut));
+  else cheeksPuffed(x, top, jr(r), shut);
   close();
   if (stepFoot >= 0) { const D fx = x + (stepFoot ? 6 : 3); set(fx, FL, 3); set(fx + 1, FL, 3); }
   for (int k = 0; k < NP; k++) fall(k, t, tGo + k * G, x + 4, top + 10);
@@ -405,28 +375,63 @@ void cheeks(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// BEAN: a jumping bean. One wild leap over the box per poop: it shakes out of him at the top of the leap.
+// BEAN: a jumping bean. One wild leap over the box per poop: it shakes out of him at the top of the leap, he hits the
+// right wall and bounces back. After the last one he carries right on across the floor, bonks off the left wall too, and
+// boings back to where he was, squashing at every bump.
 // ---------------------------------------------------------------------------------------------------------
-void bean(D t) {
-  const D tRun = 0.8, L = 0.8;   // each leap
-  cue(0.1, SND_BOUNCE); for (int k = 0; k < NP; k++) { cue(tRun + k * L, SND_BOING); cue(tRun + k * L + 0.35, SND_PLOP); }
-  const D tEnd = tRun + NP * L; cue(tEnd + 0.6, SND_SPARKLE);
-  D x = X0, lift = 0, tilt = 0;
-  if (t < tRun) { const D k = pr(t, 0, tRun); x = jr(lerp(X0, 15, k)); lift = hop(k, 2, 3); tilt = sin(k * 2 * PI); }
-  else if (t < tEnd) {
-    const D k = fmod(t - tRun, L) / L;   // out over the box and back
-    x = jr(15 + sin(k * PI) * 13); lift = jr(sin(k * PI) * 13); tilt = k < 0.5 ? 1 : -1;
+// his picture squashed (shape -1: two dots wider, one shorter), as drawn (0) or stretched (1: one taller). Whole rows
+// and columns away from his face are doubled or dropped, so his eyes stay as they are.
+void beanShape(D x, D feet, int shape, bool shut) {
+  const Spr s = sp(SPR_TN_BEAN);
+  int cs[16], rs[16], w = 0, h = 0;
+  for (int c = 0; c < s.w; c++) { cs[w++] = c; if (shape < 0 && (c == 2 || c == 10)) cs[w++] = c; }
+  for (int r = 0; r < s.h; r++) { if (shape < 0 && r == 5) continue; rs[h++] = r; if (shape > 0 && r == 5) rs[h++] = r; }
+  const D left = x - (w - s.w) / 2;
+  for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+    const int v = shadeOf(s, rs[j], cs[i], shut);
+    if (v) set(left + i, feet - h + 1 + j, v);
   }
-  else { const D k = pr(t, tEnd, tEnd + 0.7); x = jr(lerp(15, X0, k)); lift = hop(k, 2, 2); }
-  const D top = FL - 10 - lift;
+}
+void bean(D t) {
+  constexpr D tRun = 0.8, L = 0.8;                 // each leap
+  constexpr D xBox = 15, xRight = 28, xLeft = 0;   // where a leap starts and lands; hard against each wall
+  constexpr D BACK = 0.55, HOME = 0.6, SETTLE = 0.3;
+  const D tLeft = tRun + NP * L;                   // off across to the left wall
+  const D tOff = tLeft + BACK, tHome = tOff + HOME;
+  cue(0.1, SND_BOUNCE);
+  for (int k = 0; k < NP; k++) { cue(tRun + k * L, SND_BOING); cue(tRun + k * L + 0.35, SND_PLOP); cue(tRun + k * L + L / 2, SND_BOUNCE); }
+  cue(tOff, SND_BOING); cue(tHome, SND_BOUNCE); cue(tHome + SETTLE + 0.1, SND_SPARKLE);
+  D x = X0, lift = 0, tilt = 0; int shape = 0, bonk = 0;   // bonk: -1 against the left wall, 1 the right
+  if (t < tRun) { const D k = pr(t, 0, tRun); x = jr(lerp(X0, xBox, k)); lift = hop(k, 2, 5); shape = lift >= 3 ? 1 : (k > 0.4 && lift < 1) ? -1 : 0; tilt = jr(sin(k * 2 * PI)); }
+  else if (t < tLeft) {
+    const D k = fmod(t - tRun, L) / L;             // out over the box, BONK, and back
+    x = jr(xBox + sin(k * PI) * (xRight - xBox)); lift = jr(sin(k * PI) * 13);
+    if (k < 0.1 || k > 0.9) shape = -1; else if (k > 0.43 && k < 0.57) { shape = 1; bonk = 1; } else { shape = 1; tilt = k < 0.5 ? 1 : -1; }
+  }
+  else if (t < tOff) {                             // the long bounce back, over to the left wall
+    const D k = pr(t, tLeft, tOff); x = jr(lerp(xBox, xLeft, k)); lift = jr(sin(k * PI) * 10);
+    shape = k < 0.15 ? -1 : k < 0.85 ? 1 : 0; tilt = k > 0.2 && k < 0.8 ? -1 : 0;
+  }
+  else if (t < tHome) {                            // BONK: flat against it, then off again, home
+    const D k = pr(t, tOff, tHome);
+    if (k < 0.2) { x = xLeft; shape = -1; bonk = -1; }
+    else { const D m = pr(k, 0.2, 1); x = jr(lerp(xLeft, X0, m)); lift = jr(sin(m * PI) * 8); shape = m < 0.85 ? 1 : 0; }
+  }
+  else { const D k = pr(t, tHome, tHome + SETTLE + 0.1); x = X0; lift = jr(fabs(sin(k * 2 * PI)) * 3 * (1 - k)); shape = k < 0.2 || (k > 0.45 && k < 0.65) ? -1 : 0; }
+  const D feet = FL - lift, top = feet - 10;
+  const D bx = shape < 0 ? (x < 1 ? 1 : x > xRight - 1 ? xRight - 1 : x) : x;   // (squashed he's wider: keep it all on screen)
   int landed = 0;
   for (int k = 0; k < NP; k++) landed += fall(k, t, tRun + k * L + 0.35, x + 5, top + 10, 0.3);
   box(BEFORE + landed);
   open();
-  put(SPR_TN_BEAN, x + jr(tilt), top);
+  beanShape(bx + tilt, feet, shape, bonk != 0);
   close();
   for (int k = 0; k < NP; k++) fall(k, t, tRun + k * L + 0.35, x + 5, top + 10, 0.3);
-  if (t > tRun && t < tEnd && fl(t * 12) % 2) { set(x - 2, top + 3, 3); set(x + 15, top + 5, 3); }   // rattle
+  if (t > tRun && t < tLeft && fl(t * 12) % 2) { set(x - 2, top + 3, 3); set(x + 15, top + 5, 3); }   // rattle
+  if (bonk) {   // stars off the wall he's hit
+    const D wx = bonk < 0 ? 0 : EW - 1, in = -bonk;
+    for (int i = -1; i <= 1; i++) { set(wx, top - 3 + i * 2, 3); set(wx + in * 2, top - 3 + i * 3, 3); }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -471,7 +476,13 @@ void curly(D t) {
   for (int k = 0; k < NP; k++) landed += fall(k, t, tGo + k * G, sx, sy, 0.3);
   box(BEFORE + landed);
   open();
-  rot(SPR_TN_CURL, jr(cx), jr(cy), ang, PO().S(t > tTip && t < tUp));
+  rot(SPR_TN_CURL, jr(cx), jr(cy), ang, PO().S(ang != 0 || (t > tTip && t < tUp)));
+  if (ang != 0 && !(t > tTip && t < tUp))   // tipped, his eyes by hand, two dots each: turned with the sprite, one came out three
+    for (int col : {3, 8}) {    // (their columns in his picture; rows 6 and 7, about its middle)
+      const D ex = col - 7.5, ey = 0.5;
+      const D px2 = jr(jr(cx) + ex * cos(ang) - ey * sin(ang)), py2 = jr(jr(cy) + ex * sin(ang) + ey * cos(ang) - 0.5);
+      set(px2, py2, 3); set(px2, py2 + 1, 3);
+    }
   close();
   for (int k = 0; k < NP; k++) fall(k, t, tGo + k * G, sx, sy, 0.3);
   if (t > tGo - 0.3 && t < tUp && fl(t * 14) % 2) set(jr(cx - 2), jr(cy - 8), 3);   // the lid rattles
@@ -484,7 +495,7 @@ void curly(D t) {
 void sink(D x, D t, bool on) {
   // basin on a pedestal, with a tap
   for (int i = 0; i < 9; i++) set(x + i, FL - 9, 3);
-  set(x, FL - 10, 3); set(x + 8, FL - 10, 3);
+  set(x, FL - 10, 3);   // (no lip on his side: it read as stray dots by his cheek)
   for (int i = 1; i < 8; i++) set(x + i, FL - 8, i == 1 || i == 7 ? 3 : 0);
   for (int i = 2; i < 7; i++) set(x + i, FL - 7, 3);
   for (int y = FL - 6; y <= FL; y++) { set(x + 3, y, 3); set(x + 5, y, 3); }
@@ -496,16 +507,27 @@ void sink(D x, D t, bool on) {
 constexpr D DP_READ = 2.2, DP_FLIP0 = 2.8, DP_EACH = 1.0, DP_FLIP = 0.35;
 inline D dpFlip(int k) { return DP_FLIP0 + k * DP_EACH; }                  // a page starts to turn
 inline D dpPoop(int k) { return dpFlip(k) + DP_FLIP + 0.25; }              // then one goes
-void paper(D x, D y, D t) {   // a newspaper held open: two pages side by side, the spine up the middle
-  rect(x, y, 9, 6, 0);
-  line(x, y, x + 8, y, 3); line(x, y + 5, x + 8, y + 5, 3); line(x, y, x, y + 5, 3); line(x + 8, y, x + 8, y + 5, 3);
-  line(x + 4, y, x + 4, y + 5, 3);                                        // the spine, up and down
-  for (int r = 0; r < 2; r++) { line(x + 1, y + 2 + r * 2, x + 3, y + 2 + r * 2, 2); line(x + 5, y + 2 + r * 2, x + 7, y + 2 + r * 2, 2); }   // the print
+void magazine(D x, D y, D t) {   // held open: curved pages dipping to the spine, a picture on one, columns of print on the other
+  static const char* const M[7] = {
+    ".###...###.",
+    "#   # #   #",
+    "# oo # oo #",
+    "# oo #    #",
+    "# oo # oo #",
+    "#    #    #",
+    ".#### ####.",
+  };
+  for (int r = 0; r < 7; r++) for (int c = 0; c < 11; c++) {
+    const char p = M[r][c];
+    if (p != '.') set(x + c, y + r, p == '#' ? 3 : p == 'o' ? 2 : 0);
+  }
+  set(x + 5, y + 6, 3);                                                   // the foot of the spine
   for (int k = 0; k < NP; k++) {                                          // a page turning: right to left over the spine
     const D a = pr(t, dpFlip(k), dpFlip(k) + DP_FLIP);
     if (a <= 0 || a >= 1) continue;
-    const D edge = jr(x + 4 + cos(a * PI) * 4), lift = jr(sin(a * PI) * 2);
-    line(x + 4, y - lift, edge, y - lift, 3); line(edge, y - lift, edge, y + 5 - lift, 3); line(x + 4, y + 5 - lift, edge, y + 5 - lift, 3);
+    const D edge = jr(x + 5 + cos(a * PI) * 5), lift = jr(sin(a * PI) * 3), top = y + 1 - lift;
+    for (D i = mn(edge, x + 5); i <= mx(edge, x + 5); i++) for (D j = 1; j < 4; j++) set(i, top + j, 0);
+    line(x + 5, y + 1, edge, top, 3); line(edge, top, edge, top + 4, 3); line(x + 5, y + 5, edge, top + 4, 3);
   }
 }
 void dapper(D t) {
@@ -546,14 +568,14 @@ void dapper(D t) {
   }
   // the lever on the box's left wall: up, then down while he pulls it
   const bool pulled = t >= tPull && t < tSwirl + 0.3;
-  if (t >= tOff) { set(BX - 1, FL - 4, 3); if (pulled) { set(BX - 2, FL - 3, 3); } else { set(BX - 2, FL - 5, 3); } }
+  if (t >= tOff && t < tGone) { set(BX - 1, FL - 4, 3); if (pulled) { set(BX - 2, FL - 3, 3); } else { set(BX - 2, FL - 5, 3); } }
   if (sinkOn) sink(xSink - 10, t, t >= tWash && t < tDone);
   open();
   // He faces the way he goes, his tail out behind him: right on the way to the box and while he's at it (sat, and at
   // the lever), left when walking in from the right, hopping over to the sink and washing at it. His picture faces
   // right with his body in its cols 1..15: drawn a dot left that way, his body stands where the routine puts it.
   const bool left = PREWALK || t >= tGone;
-  bool shut = t > tWash && t < tDone;
+  bool shut = t >= tWash && t < tDone && fmod(t - tWash, 0.6) >= 0.42;   // happy blinks while he washes
   for (int k = 0; k < NP; k++) shut = shut || (t > dpPoop(k) - 0.15 && t < dpPoop(k) + 0.3);   // a little strain as each goes
   // From climbing on until the flush is done his tail is tucked away: hanging off the seat over the box (or by the
   // lever) it looked like he was weeing. Its dots are the ones left of his body's left side, low down (he faces
@@ -565,10 +587,8 @@ void dapper(D t) {
   } else put(SPR_S1C_IDLE, left ? x : x - 1, y, PO().S(shut).FX(left));
   close();
   if (t >= tBeside && t < tSwirl + 0.3) { set(x + 13, pulled ? FL - 4 : FL - 5, 3); set(x + 13, pulled ? FL - 3 : FL - 4, 3); }   // his paw on the lever
-  if (t > DP_READ && t < tOff) paper(x - 6, y + 6, t);   // reading the paper while he sits
-  if (t >= tWash && t < tDone) {   // hands under the tap, and suds
-    const int s = (int)(fl(t * 8) % 2);
-    set(x - 1, FL - 10 + s, 3); set(x - 2, FL - 9 - s, 3);
+  if (t > DP_READ && t < tOff) magazine(x - 7, y + 7, t);   // reading a magazine while he sits
+  if (t >= tWash && t < tDone) {   // suds
     for (int i = 0; i < 3; i++) { const D k = fmod(t * 0.9 + i / 3.0, 1); bubble(jr(xSink - 8 + i * 2 + sin(k * 7 + i)), jr(FL - 12 - k * 8)); }
   }
   if (t >= tGone - 0.1 && t < tGone + 0.3) spark(BX + 4, FL - 9);   // all clean
@@ -914,40 +934,59 @@ void slosh(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// WOBBLES: a slinky. Arches over in a hoop and lands in the box, goes, and slinks back the same way.
+// WOBBLES: an accordion. Pumps a couple of wheezy squeezes, springs over to the box with his bellows pulled out, goes,
+// and springs back. His face sits inside the bellows: the folds are only ever in his sides and below his chin.
 // ---------------------------------------------------------------------------------------------------------
-void slinky(D k, D fromX, D toX, bool shut) {
-  // k 0..1: the front end travels a half hoop from fromX to toX; the back end follows from k = 0.5
-  const D cx = (fromX + toX) / 2, R = fabs(toX - fromX) / 2, dir = toX > fromX ? 1 : -1, RY = R * 0.9;
-  const D a1 = mn(1, k * 2) * PI, a0 = mx(0, k * 2 - 1) * PI;   // angles along the hoop: back end a0, front end a1
-  auto at = [&](D a, D& px, D& py, D& nx, D& ny) {
-    px = cx - dir * R * cos(a); py = FL - 1 - RY * sin(a);
-    const D tx = dir * R * sin(a), ty = -RY * cos(a), n = mx(1e-6, hypot(tx, ty));   // along the hoop
-    nx = -ty / n; ny = tx / n;                                                             // across it
-  };
-  const int coils = (int)mx(1, jr((a1 - a0) / 0.3));   // a coil every 0.3 rad of hoop
-  for (int i = 0; i <= coils; i++) {   // each coil seen side on: a bar across the slinky
-    D px, py, nx, ny; at(lerp(a0, a1, (D)i / coils), px, py, nx, ny);
-    line(jr(px - nx * 4), jr(py - ny * 4), jr(px + nx * 4), jr(py + ny * 4), 3);
+// w wide (odd), h tall, standing on row `bottom`, centred on cx; lean: how far his top trails to one side
+void accordion(D cx, D bottom, int w, int h, D lean, bool shut) {
+  const int hw = (w - 1) / 2;
+  const D top = bottom - h + 1;
+  auto at = [&](int r) { return cx + jr(lean * (h - 1 - r) / (h - 1)); };
+  for (int r = 0; r < h; r++) {
+    const D c = at(r);
+    if (r == 0 || r == h - 1) { for (int i = -(hw - 2); i <= hw - 2; i++) set(c + i, top + r, 3); continue; }
+    const int side = (r % 2) ? hw - 2 : hw - 1;      // the pleats: in, out, in, out
+    set(c - side, top + r, 3); set(c + side, top + r, 3);
+    if (r >= 7 && !(r % 2)) for (int i = 1 - side; i < side; i++) set(c + i, top + r, 2);   // the bellows' folds, all under his chin
   }
-  D fx, fy, nx, ny; at(a1, fx, fy, nx, ny);   // the face rides on the front end
-  put(SPR_TN_WOBBLES, jr(fx - 6), jr(fy - 6), PO().R(0, 5).S(shut));
+  const int ey = h > 7 ? 3 : 2;                      // (squeezed right down, his face rides lower in him)
+  if (!shut) { set(at(ey) - 1, top + ey, 3); set(at(ey) + 1, top + ey, 3); }
+  else for (int i = 1; i <= 2; i++) { set(at(ey) - i, top + ey, 3); set(at(ey) + i, top + ey, 3); }   // screwed shut
+  set(at(ey + 2), top + ey + 2, 3);                  // mouth
 }
 void wobbles(D t) {
   const D tGo = 2.3, tBack = 2.8 + EX(), T1 = 0.6, T2 = 1.9;
   cue(T1, SND_BOING); cue(T2 - 0.2, SND_BOUNCE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack, SND_BOING); cue(tBack + 1.3, SND_BOUNCE); cue(tBack + 1.7, SND_SPARKLE);
   box(BEFORE + (t >= tBack ? NP : 0));
   open();
-  const D a = X0 + 6, b = 34;
-  if (t < T1) warp(SPR_TN_WOBBLES, X0, FL - 9 + jr(pr(t, 0, T1) * 2), 13, 10 - jr(pr(t, 0, T1) * 2));
-  else if (t < T2 - 0.12) slinky(ez(pr(t, T1, T2)), a, b, false);
-  else if (t < T2) warp(SPR_TN_WOBBLES, 30, FL - 11, 9, 11);   // (lands stretched, then settles)
-  else if (t < tBack) { const D sq = t > tGo - 0.3 && t < tGo + EX() ? 1 : 0; warp(SPR_TN_WOBBLES, 30, FL - 8 + sq, 9, 8 - sq, PO().S(sq > 0)); }
-  else if (t < tBack + 1.18) slinky(ez(pr(t, tBack, tBack + 1.3)), b, a, false);
-  else if (t < tBack + 1.3) warp(SPR_TN_WOBBLES, X0, FL - 12, 13, 12);
-  else { const D k = t - tBack - 1.3; const D h = jr(10 - sin(k * 16) * 2 * exp(-k * 5)); warp(SPR_TN_WOBBLES, X0, FL - h + 1, 13, h); }
+  constexpr D xBox = BX_WIDE + 8;         // the middle of the box (a big one for him: see render)
+  constexpr int W = 13;                   // his width, always: only his height ever changes
+  const D xHome = X0 + 6;
+  // a spring from one spot to the other (k 0..1): crouched, then pulled out long in the air, then squashed
+  auto spring = [&](D k, D from, D to) {
+    if (k < 0.15) { accordion(from, FL, W, (int)jr(lerp(10, 7, k / 0.15)), 0, false); return; }
+    const D m = pr(k, 0.15, 0.9), way = to > from ? 1 : -1;
+    if (k < 0.9) accordion(jr(lerp(from, to, m)), FL - jr(sin(m * PI) * 9), W, (int)jr(8 + sin(m * PI) * 8), -way * jr(sin(m * 2 * PI) * 3), false);
+    else accordion(to, FL, W, 7, 0, false);
+  };
+  if (t <= 0) put(SPR_TN_WOBBLES, X0, FL - 9);
+  else if (t < T1) accordion(xHome, FL, W, (int)jr(10 + sin(pr(t, 0, T1) * 4 * PI) * 3), 0, false);   // two squeezes
+  else if (t < T2) spring(pr(t, T1, T2), xHome, xBox);
+  else if (t < tBack) {   // in the box: squeezed down to go, pumping once for each
+    const D a = tGo - 0.3, z = tGo + EX() + 0.15;
+    int h = 10; bool shut = false;
+    if (t >= a && t < z) { shut = true; h = 6 + (int)(fl((t - a) / (G / 2)) % 2); }          // way down, eyes shut, pumping once for each
+    else if (t >= a - 0.1 && t < a) h = 8;                                                   // on the way down
+    else if (t >= z && t < z + 0.15) h = 8;                                                  // and up again
+    accordion(xBox, FL, W, h, 0, shut);
+  }
+  else if (t < tBack + 1.3) spring(pr(t, tBack, tBack + 1.3), xBox, xHome);
+  else if (t < tBack + 1.9) { const D k = t - tBack - 1.3; accordion(xHome, FL, W, (int)jr(10 - sin(k * 16) * 3 * exp(-k * 5)), 0, false); }   // one last wheeze
+  else put(SPR_TN_WOBBLES, X0, FL - 9);
   close();
   if (t >= T2 && t < tBack) tray();
+  // the air puffing out of him as he squeezes
+  if ((t > 0.2 && t < 0.3) || (t > 0.5 && t < T1)) for (int d = -1; d <= 1; d += 2) { set(xHome + d * 8, FL - 4, 2); set(xHome + d * 9, FL - 6, 2); }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1066,8 +1105,10 @@ void marshy(D t) {
 
 // ---------------------------------------------------------------------------------------------------------
 // BOOP: a potion flask. His cork pops, and each poop floats out of his neck in a magic bubble that drifts over
-// the box and pops.
+// the box and pops. A few little empty ones (how many differs every trip) slip out too and just float away.
 // ---------------------------------------------------------------------------------------------------------
+// a number from 0 to 1 that stays the same all trip (every frame is drawn from scratch)
+D boopRnd(int i) { const D s = sin((FROM.seed % 10007 + i * 31) * 12.9898 + 4.1) * 43758.5453; return s - floor(s); }
 void boop(D t) {
   const D tCork = 0.8, tB = 1.3, BD = 1.4, tShut = tB + BD + EX() + 0.1;
   cue(tCork, SND_POOF); for (int k = 0; k < NP; k++) { cue(tB + k * G, SND_BUBBLE); cue(tB + k * G + BD, SND_POOF); cue(tB + k * G + BD + 0.25, SND_PLOP); } cue(tShut, SND_LOCK); cue(tShut + 0.6, SND_SPARKLE);
@@ -1082,6 +1123,14 @@ void boop(D t) {
   put(SPR_AD_BOOP, x, y0, PO().R(4, 13).S(t > tB && t < tShut));
   put(SPR_AD_BOOP, x, y0 - cork, PO().R(0, 3));
   close();
+  // the little ones: 3 to 7, each with its own start, way and size, gone off the top before the end
+  const int little = 3 + (int)(boopRnd(0) * 5);
+  for (int i = 1; i <= little; i++) {
+    const D t0 = tB + boopRnd(i * 5) * (tShut - 0.4 - tB), life = 0.8 + boopRnd(i * 5 + 1) * 0.2;
+    if (t < t0 || t >= t0 + life) continue;
+    const D kk = pr(t, t0, t0 + life), bx = x + 6 + (boopRnd(i * 5 + 2) * 22 - 11) * kk + sin(kk * 9 + i) * 1.2;
+    ring(jr(bx), jr(lerp(y0 + 1, -3, kk)), boopRnd(i * 5 + 3) < 0.5 ? 1 : 2, 2);
+  }
   for (int k = 0; k < NP; k++) {
     const D t0 = tB + k * G;
     if (t >= t0 && t < t0 + BD) {
@@ -1094,13 +1143,19 @@ void boop(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// FUBZ: a cat. Hops up onto the box (never through its side), digs (litter flying), turns round, goes, and scratches it
-// all over before hopping down proud.
+// FUBZ: a cat. Hops up onto the box (never through its side) and digs: the litter flies out from INSIDE it, over the
+// wall, and patters down on the floor. Turns round, wiggles, goes (a puff of litter at each landing), then paws it all
+// back over and buries the lot before hopping down proud.
 // ---------------------------------------------------------------------------------------------------------
+// one grain thrown from (x0, y0) to (x1, y1), rising `up` dots over the straight line on the way
+void grain(D k, D x0, D y0, D x1, D y1, D up, int v) {
+  if (k < 0 || k > 1) return;
+  set(jr(lerp(x0, x1, k)), jr(lerp(y0, y1, k) - sin(k * PI) * up), v);
+}
 void fubz(D t) {
-  const D tIn = 1.1, tDig = 1.2, tTurn = 2.0, tGo = 2.3, tCover = 2.7 + EX(), tOut = tCover + 0.9, tHome = tOut + 1.2;
-  cue(tIn - 0.3, SND_BOUNCE); cue(tDig, SND_SCRATCH); cue(tDig + 0.4, SND_SCRATCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  cue(tCover, SND_SCRATCH); cue(tCover + 0.4, SND_SCRATCH); cue(tOut, SND_BOUNCE); cue(tHome, SND_SPARKLE);
+  const D tIn = 1.1, tDig = 1.2, tTurn = 2.5, tGo = 2.95, tCover = 3.35 + EX(), tOut = tCover + 1.35, tHome = tOut + 1.2;
+  cue(tIn - 0.3, SND_BOUNCE); for (int i = 0; i < 3; i++) cue(tDig + i * 0.4, SND_SCRATCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
+  for (int i = 0; i < 3; i++) cue(tCover + i * 0.4, SND_SCRATCH); cue(tOut, SND_BOUNCE); cue(tHome, SND_SPARKLE);
   // on top: his feet up on the rim of the box (its walls are 3 high)
   const D xTop = BX + (BWD - 17) / 2, yTop = FL - 12 - 4;   // (over the middle of the box: for him it's a big one, see render)
   D x = X0, y = FL - 12; bool flip = false;
@@ -1108,16 +1163,42 @@ void fubz(D t) {
   else if (t < tIn) { const D k = ez(pr(t, tIn - 0.5, tIn)); x = jr(lerp(12, xTop, k)); y = jr(lerp(FL - 12, yTop, k) - sin(k * PI) * 6); }   // the hop up
   else if (t < tOut) { x = xTop; y = yTop; flip = t >= tTurn; }
   else if (t < tOut + 0.5) { const D k = ez(pr(t, tOut, tOut + 0.5)); x = jr(lerp(xTop, 13, k)); y = jr(lerp(yTop, FL - 12, k) - sin(k * PI) * 5); flip = true; }   // and down
-  else { x = jr(lerp(13, X0, pr(t, tOut + 0.4, tHome))); y = FL - 12 - stepBob(t); flip = true; }
+  else { x = jr(lerp(13, X0, pr(t, tOut + 0.4, tHome))); y = FL - 12 - (t < tHome ? stepBob(t) : 0); flip = true; }
   const bool in = t >= tIn && t < tOut;
+  const bool dig = t >= tDig && t < tTurn - 0.1, cover = t >= tCover && t < tOut - 0.15;
+  const bool going = t > tGo - 0.2 && t < tCover;
+  D dy = 0, dx = 0;
+  if (dig || cover) { dy = fl(t * 10) % 2; dx = fl(t * 5) % 2 ? 1 : 0; }              // working away with his paws
+  else if (in && t >= tTurn + 0.1 && t < tGo - 0.2) dx = fl(t * 12) % 2 ? 1 : -1;     // the wiggle, settling in
+  else if (in && going) dy = 1;
   int landed = 0; for (int k = 0; k < NP; k++) landed += fall(k, t, tGo + k * G, BX + BWD / 2, yTop + 12, 0.2);   // (dropped from under him into the box)
   box(BEFORE + landed);
   open();
-  put(SPR_AD_FUBZ, x, y + (in && t > tGo - 0.2 && t < tCover ? 1 : 0), PO().FX(flip).S(t > tGo - 0.2 && t < tCover));
+  put(SPR_AD_FUBZ, x + dx, y + dy, PO().FX(flip).S(going || cover));
   close();
   if (in) tray();
-  const bool dig = (t >= tDig && t < tTurn) || (t >= tCover && t < tOut);
-  if (dig) for (int i = 0; i < 4; i++) { const D k = fmod(t * 2.5 + i * 0.25, 1); set(jr(BX - 2 - k * 9 - i), jr(FL - 5 - sin(k * PI) * 7), 2); }   // litter flying
+  // the litter inside: a speckled bed along the bottom, only while he's up there
+  if (in) for (int i = 1; i < BWD - 1; i++) { if (!B[(FL - 1) * EW + BX + i]) set(BX + i, FL - 1, (i % 3) ? 2 : 0); }
+  // DIG: two streams of grains scooped up off the bed, high over the left wall, and down onto the floor
+  if (dig) for (int i = 0; i < 12; i++) {
+    const D k = fmod(t * 1.9 + i / 12.0, 1), far = 3 + (i * 5) % 9;
+    if (t - k / 1.9 < tDig) continue;
+    grain(k, BX + 3 + (i % 3), FL - 2, BX - far, FL, 7 + (i % 4), i % 4 == 0 ? 3 : 2);
+  }
+  // what's landed outside stays lying there, building up as he digs, until it's scattered away
+  const int strewn = t < tDig + 0.5 ? 0 : (int)(mn(8, (t - tDig - 0.5) * 9) * (1 - pr(t, tGo, tCover)));   // (gone before he covers)
+  static const int SX[8] = {4, 7, 2, 9, 5, 11, 3, 8};
+  for (int i = 0; i < strewn; i++) set(BX - SX[i], FL, 2);
+  // each one that lands kicks up a little puff
+  for (int i = 0; i < NP; i++) { const D k = pr(t, tGo + i * G + 0.2, tGo + i * G + 0.5); if (k > 0 && k < 1) for (int d = -1; d <= 1; d += 2) grain(k, BX + BWD / 2, FL - 3, BX + BWD / 2 + d * 6, FL - 2, 3, 2); }
+  // COVER: he paws it over the pile from one side of the box to the other, never leaving the box
+  if (cover) for (int i = 0; i < 12; i++) {
+    const D k = fmod(t * 1.9 + i / 12.0, 1);
+    if (t - k / 1.9 < tCover) continue;
+    const D from = BX + 2 + (i * 5) % (BWD - 4), to = BX + BWD / 2 + (i * 3) % 5 - 2;
+    grain(k, from, FL - 1, to, FL - 2, 3 + (i % 3), i % 4 == 0 ? 3 : 2);
+  }
+  if (t >= tOut - 0.15 && t < tOut + 0.35) { spark(BX + 2, FL - 5); spark(BX + BWD - 5, FL - 6); }   // all buried: ta-da
   if (t >= tOut && t < tHome && fl(t * 5) % 2) spark(x + 18, y - 2);
 }
 
@@ -1285,10 +1366,10 @@ struct Entry { void (*fn)(D); D base; D perExtra; const char* title; };
 const Entry TABLE[] = {
   {nullptr, 0, 0, ""},
   {blob, 3.6, G, "Squeeze in"},
-  {blobbert, 6.4, G, "Tea cozy"},   // (bump, a slow spill over the wall, and back)
+  {blobbert, 6.2, G, "Hop in"},
   {mochi, 5.0, G, "Boxed up"},
   {cheeks, 4.9, G, "Balloon cheeks"},
-  {bean, 2.6, 0.8, "Leap and drop"},
+  {bean, 3.5, 0.8, "Leap and drop"},
   {bun, 3.9, G, "Tumble bun"},
   {curly, 3.8, G, "I'm a little teapot"},
   {dapper, 9.0, 1.0, "The gentleman's toilet"},   // (a page turned for every poop, then he flushes)
@@ -1299,12 +1380,12 @@ const Entry TABLE[] = {
   {spiky, 5.1, G, "Ceiling cactus, pot hat"},
   {puff, 3.9, G, "Let-go balloon"},
   {slosh, 4.0, G, "Lava lamp"},   // (his length is sloshTimes': it goes by how far he rolls)
-  {wobbles, 5.0, G, "Slinky hoop"},
+  {wobbles, 5.0, G, "Squeezebox"},
   {mallow, 4.2, G, "Toasting stick"},
   {toasty, 2.9, 0.8, "Pop-up toaster"},
   {marshy, 4.6, G + 0.7, "Pinball"},   // (1.6 + flight ~2.4 + 0.6)
   {boop, 3.5, G, "Magic bubbles"},
-  {fubz, 5.1, G, "Proper cat"},
+  {fubz, 6.2, G, "Proper cat"},
   {nimbus, 4.1, G, "Hailstorm"},
   {ballboi, 4.0, G, "Ball hatch"},
   {bigBlobbert, 4.8, G, "Goo arm"},
@@ -1329,11 +1410,11 @@ float duration(int r, int n, int x0) {
   return (float)(preWalk(r, x0) + TABLE[r].base + TABLE[r].perExtra * (n - 1));
 }
 
-// Fubz, Nimbus, Ballboi and Puff are wider than the box: up on it or over it, part of them went off the screen. For
+// Fubz, Nimbus, Ballboi, Puff, Wobbles and Blobbert are wider than the box: up on it or over it, part of them went off the screen. For
 // them the scene zooms in on the box: it grows over the first moments of the trip (its left wall moving left) so
 // they're centred on it, and shrinks back to its home-screen size at the end.
-bool bigBox(int r) { return r == P_FUBZ || r == P_NIMBUS || r == P_BALLBOI || r == P_PUFF; }
-constexpr int BX_BIG = 23, BWD_BIG = 17;   // (cols 23..39: 17 wide, as wide as they are)
+bool bigBox(int r) { return r == P_FUBZ || r == P_NIMBUS || r == P_BALLBOI || r == P_PUFF || r == P_WOBBLES || r == P_BLOBBERT; }
+constexpr int BX_BIG = BX_WIDE, BWD_BIG = 17;   // (cols 23..39: 17 wide, as wide as they are)
 void boxFor(int r, D t, D len) {
   BX = BX_HOME; BWD = BWD_HOME;
   if (!bigBox(r) || t < 0) return;

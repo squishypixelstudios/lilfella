@@ -246,24 +246,10 @@ void Game::updateBall() {
 // the dose works the moment it's given (doIcon), but they go on looking every bit as sick until the needle is in
 // (MEDS_JAB), and then get better over MEDS_HEAL seconds: the speckle goes dot by dot, the shivering stops, and
 // last of all the eyes open. (A dose that leaves them with another sickness changes nothing: they still are sick.)
-// Toasty's medicine has no needle: a knife comes down from the top and slices the sickness off him (drawToastyMeds).
-// It drops in over his head and glints; strikes, and knocks against him (a recoil); then saws its way down through
-// him, stroke by stroke (behind his face: only its point and its handle show), breaks through to the floor and goes
-// back up. The sick face it cut off the front of him teeters, falls forward, lands flat with a thud and a puff of
-// dust, and slowly dissolves away: grey, then motes drifting up. His own face is behind it.
-static constexpr float KNIFE_IN = 0.7f, KNIFE_STRIKE = 1.15f, KNIFE_HIT = 1.25f, KNIFE_SAW = 1.4f;   // drop, glint, strike, knock
-static constexpr int KNIFE_STROKES = 6;
-static constexpr float KNIFE_STROKE = 0.22f, KNIFE_THROUGH = KNIFE_SAW + KNIFE_STROKES * KNIFE_STROKE;   // sawing (to 2.72)
-static constexpr float KNIFE_FLOOR = KNIFE_THROUGH + 0.1f, KNIFE_UP = 3.05f, KNIFE_GONE = 3.4f;         // through, a beat, up and away
-static constexpr float KNIFE_TIP0 = 3.4f, KNIFE_FALL = 3.8f, KNIFE_LAND = 4.35f;                        // the face: teeters, falls, lands
-static constexpr float KNIFE_D0 = 4.65f, KNIFE_D1 = 6.65f;                                              // ...and dissolves
-static_assert(KNIFE_FLOOR < KNIFE_UP && KNIFE_GONE <= KNIFE_TIP0 && KNIFE_D1 + 0.3f < TOASTY_MEDS_MORE_SECS && TOASTY_MEDS_MORE_SECS < TOASTY_MEDS_SECS, "the knife's times fit Toasty's medicine");
 float Game::medsSecs(bool more) const {
-  if (form() == F_TN_TOASTY) return more ? TOASTY_MEDS_MORE_SECS : TOASTY_MEDS_SECS;
   return more ? MEDS_MORE_SECS : MEDS_SECS;
 }
 float Game::sickLook() const {
-  if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0 && form() == F_TN_TOASTY) return anT_ < KNIFE_TIP0 ? 1.0f : 0.0f;   // (the sick slice comes off him in one go)
   if (scr == S_ANIM && an_ == AN_MEDS && anArg_ == 0) return anT_ < MEDS_JAB ? 1.0f : anT_ >= MEDS_JAB + MEDS_HEAL ? 0.0f : 1.0f - (anT_ - MEDS_JAB) / MEDS_HEAL;
   return pet.sick() ? 1.0f : 0.0f;
 }
@@ -601,7 +587,7 @@ void Game::doIcon(int ic) {
 // off him, and squashes back to himself.
 static constexpr float BREAD_CHANCE = 1.0f / 300.0f, BREAD_IN = 0.25f, BREAD_OUT = 0.25f, BREAD_LOOP = 1.0f, BREAD_LOOPS = 3;
 static constexpr float BREAD_T = BREAD_IN + BREAD_LOOP * BREAD_LOOPS + BREAD_OUT;
-static bool heartsFull(float v) { return lroundf(v / 6.25f) >= 16; }   // (as the hearts page draws them: four whole)
+static bool heartsFull(float v) { return v >= METER_FULL; }   // (as the hearts page draws them: four whole)
 void Game::updateBlobWalk() {
   const int w = spriteW(lookSprite(form()));
   const int fm = pet.d.floorMess > FLOOR_MESS_SHOWN ? FLOOR_MESS_SHOWN : pet.d.floorMess;
@@ -1035,7 +1021,7 @@ void Game::drawZzz(int cx, int cy, int w, uint8_t shade) {
 // ---------------------------------------------------------------------------------------------
 // While they're out the LCD follows them: the fella walks to the right through the place this trip went to (the
 // neighbourhood, the forest or the city: pet.d.exploring, a Place), and the place goes by behind them on a loop.
-// A place is two strips (drawn in art/sprites.py): a far one in grey that moves slowly, and in front of it the near
+// A place is two strips (drawn in art/sprites.js): a far one in grey that moves slowly, and in front of it the near
 // one, the ground included, that moves at their walking pace. Birds cross the sky everywhere; cars and vans drive
 // past in the neighbourhood, blobs on bikes ride past in the city, and nothing drives in the forest.
 // Everything here is worked out from the time into the walk (walkT_): there is no other state.
@@ -1267,7 +1253,7 @@ void Game::feedMeal() {
   if (pet.sleeping && pet.d.hunger < 40) pet.wakeGently();       // they wake for a meal (and doze off again after)
   if (!pet.canFeed()) { startAnim(AN_REFUSE, 1.6f); return; }
   bool over = false;
-  pet.feed(FOOD_KIBBLE, over);
+  pet.feed(FOOD_FISH, over);
   sound(SND_SCOOP);   // the food is served
   sv.lifeFed++;
   startAnim(AN_EAT_MEAL, eatSecs());
@@ -1510,122 +1496,6 @@ static void drawPetHeart(Matrix& m, int x, int y, int id = SPR_HEART) {
   m.sprite(x, y, id);
 }
 
-// Toasty's medicine (see KNIFE_IN above sickLook). The face in front is what he looked like (sick, eyes half shut);
-// behind it is what he is now: well, or, if this dose leaves another sickness to cure, the next sick face.
-void Game::drawToastyMeds(float t) {
-  const Sprite& sp = SPRITES[SPR_TN_TOASTY];
-  const int id = SPR_TN_TOASTY, w = sp.w, h = sp.h, kw = spriteW(SPR_KNIFE), kh = spriteH(SPR_KNIFE);
-  const int cx = clampInt((int)blobX_, 1, MW - kw + 1), cy = FLOOR - h;   // where he stands (room for the handle on his right)
-  blobX_ = blobTx_ = (float)cx; faceLeft_ = false;
-  const bool frontSick = anArg_ >= 0 || pet.sick();   // (anArg_ -1: the debug page's dose, and he wasn't sick)
-  auto once = [&](float at) { return t >= at && t - dt < at; };
-
-  // the knife (its edge is its bottom row): over his head; resting on it; two rows off the floor; on the floor
-  const int ky0 = -kh, kyOver = cy - 1 - kh, kyOn = cy - kh, kySawn = FLOOR - 1 - kh, kyFloor = FLOOR - kh + 1;
-  int ky = ky0, kdx = 0;
-  if (t < KNIFE_IN) { const float e = 1.0f - t / KNIFE_IN; ky = ky0 + (int)lroundf((kyOver - ky0) * (1.0f - e * e)); }
-  else if (t < KNIFE_STRIKE) ky = kyOver;
-  else if (t < KNIFE_HIT) ky = kyOver + (int)lroundf((kyOn - kyOver) * (t - KNIFE_STRIKE) / (KNIFE_HIT - KNIFE_STRIKE));
-  else if (t < KNIFE_SAW) ky = kyOn - (t < KNIFE_HIT + 0.08f ? 1 : 0);   // it knocks against him (a recoil), then sits on him
-  else if (t < KNIFE_THROUGH) {   // sawing: each stroke pushes it along (to the left) and a little deeper; drawn back, it holds
-    const float u = (t - KNIFE_SAW) / KNIFE_STROKE, f = u - (int)u, push = f < 0.6f ? f / 0.6f : 1.0f;
-    ky = kyOn + (int)lroundf((kySawn - kyOn) * ((int)u + push) / KNIFE_STROKES);
-    kdx = -(int)lroundf(2.0f * (f < 0.6f ? push : 1.0f - (f - 0.6f) / 0.4f));
-  }
-  else if (t < KNIFE_FLOOR) ky = kySawn + (int)lroundf((kyFloor - kySawn) * (t - KNIFE_THROUGH) / (KNIFE_FLOOR - KNIFE_THROUGH));   // through
-  else if (t < KNIFE_UP) ky = kyFloor;
-  else if (t < KNIFE_GONE) { const float e = (t - KNIFE_UP) / (KNIFE_GONE - KNIFE_UP); ky = kyFloor + (int)lroundf((ky0 - kyFloor) * e * e); }
-  if (once(KNIFE_STRIKE)) sound(SND_WHOOSH);
-  if (once(KNIFE_HIT)) sound(SND_BOUNCE);   // the knock
-  for (int i = 0; i < KNIFE_STROKES; i++) if (once(KNIFE_SAW + i * KNIFE_STROKE)) sound(SND_SCRATCH);   // each stroke of the saw
-  if (once(KNIFE_FLOOR)) sound(SND_BOUNCE);   // through, onto the floor
-
-  if (t < KNIFE_TIP0) {
-    // whole: the knife goes in behind his face, so only its point and its handle stick out of him
-    if (ky > ky0) m_.sprite(cx - 1 + kdx, ky, SPR_KNIFE);
-    int sx = cx;   // (where drawBlob's shiver puts him this frame)
-    if (sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) sx += ((int)(anim_ * 18) & 1) ? 1 : -1;
-    for (int r = 0; r < h; r++) {
-      int a = w, b = -1;
-      for (int c = 0; c < w; c++) if (sp.px[r * w + c]) { if (c < a) a = c; b = c; }
-      for (int c = a; c <= b; c++) m_.set(sx + c, cy + r, 0);
-    }
-    drawBlob(cx, cy, false, 0, false);   // (sickLook: sick, eyes half shut, the shiver)
-    if (t > KNIFE_IN && t < KNIFE_STRIKE && ((int)(t * 10) & 1)) m_.sprite(cx - 2, ky - 1, SPR_SPARK);   // the glint on its point
-  } else {
-    // behind: his own face (or the next sickness). The thud makes him jump a dot; well again, two little hops for joy
-    const float jolt = t - KNIFE_LAND, hop = t - (KNIFE_D1 + 0.2f);
-    int by = cy;
-    if (jolt >= 0 && jolt < 0.12f) by = cy - 1;
-    else if (!pet.sick() && hop > 0 && hop < 1.0f && fmodf(hop, 0.5f) < 0.3f) by = cy - (int)lroundf(sinf(fmodf(hop, 0.5f) / 0.3f * PI_F) * 2);
-    drawBlob(cx, by, false, t < KNIFE_LAND + 0.5f ? 1 : 0, false);   // (eyes shut till the old face is down, then open)
-
-    // the old face: teeters (leans out, rocks back, twice), falls forward faster and faster, its top coming down and
-    // its bottom edge forward, lands flat in front of him with a bounce, and lies there
-    int hs = h, bot = cy + h - 1;
-    if (t < KNIFE_FALL) {
-      const float k = (t - KNIFE_TIP0) / (KNIFE_FALL - KNIFE_TIP0);
-      hs = h - (fabsf(sinf(k * 2.0f * PI_F)) * (1.0f - 0.5f * k) > 0.45f ? 1 : 0);
-    } else if (t < KNIFE_LAND) {
-      const float k = (t - KNIFE_FALL) / (KNIFE_LAND - KNIFE_FALL), a = k * k * PI_F * 0.5f;
-      hs = clampInt((int)lroundf(h * cosf(a)), 3, h);
-      bot = cy + h - 1 + (a > PI_F * 0.25f ? 1 : 0);
-    } else {
-      const float b = t - KNIFE_LAND;
-      hs = 3 + (b < 0.25f && sinf(b / 0.25f * PI_F) > 0.5f ? 1 : 0);
-      bot = cy + h;
-    }
-    // ...then it slowly dissolves: dot by dot each goes grey, then is gone, and some drift up as motes as they go
-    const float g = clampFloat((t - KNIFE_D0) / (KNIFE_D1 - KNIFE_D0), 0, 1);
-    if (g < 1) {
-      const int top = bot - hs + 1;
-      static uint8_t* const s = bigNew<uint8_t>(SHAPE_MAX * SHAPE_MAX);
-      shapeScale(id, w, hs, s);   // (at his own height, the picture exactly)
-      const bool flat = hs <= 4;   // lying down: just its edges and the speckle (a face squashed that flat is a black bar)
-      for (int r = 0; r < hs; r++) {
-        int a = w, b = -1;
-        for (int c = 0; c < w; c++) if (s[r * w + c]) { if (c < a) a = c; b = c; }
-        for (int c = a; c <= b; c++) {
-          const int x = cx + c, y = top + r;
-          uint32_t q = (uint32_t)(x * 73 + y * 151 + 11) * 0x9E3779B1u; q ^= q >> 15;
-          const float th = (q & 255) / 256.0f * 0.55f;   // when this dot starts to go
-          if (g >= th + 0.25f) {
-            const float m = (g - th - 0.25f) / 0.2f;
-            if ((q >> 8) % 3 == 0 && m < 1) m_.set(x, y - 1 - (int)(m * 3), m < 0.5f ? SH_MID : SH_FAINT);   // a mote
-            continue;
-          }
-          const uint8_t v = flat && (s[r * w + c] == 2 || s[r * w + c] == 3) ? 0 : s[r * w + c];
-          const bool spot = frontSick && !((x + y) & 1);   // the sick speckle (and dark spots on his grey crust)
-          uint8_t sh = v == 4 ? (spot ? SH_INK : SH_MID) : v ? SH_INK : spot ? SH_MID : 0;   // (blank: it covers him)
-          if (g > th && sh) sh = sh == SH_INK ? SH_MID : SH_FAINT;   // going
-          m_.set(x, y, sh);
-        }
-        for (int c = a; c <= b; c++)   // its eyes, half shut when sick (as Matrix::sprite draws them: a dot longer)
-          if (s[r * w + c] == 2 && frontSick && !flat && c + 1 <= b && s[r * w + c + 1] != 2) m_.set(cx + c + 1, top + r, SH_INK);
-      }
-    }
-    // the landing kicks up a puff of dust either side
-    const float b = t - KNIFE_LAND;
-    if (b >= 0 && b < 0.45f)
-      for (int i = 0; i < 3; i++) {
-        const float k = b / 0.45f;
-        const int out = (int)lroundf(k * (2.0f + i * 1.5f)), up = (int)lroundf(sinf(k * PI_F) * (1 + (i & 1)));
-        const uint8_t sh = k < 0.6f ? SH_MID : SH_FAINT;
-        m_.set(cx + 1 - out, FLOOR - up, sh);
-        m_.set(cx + w - 2 + out, FLOOR - up, sh);
-      }
-  }
-  if (once(KNIFE_LAND)) sound(SND_SPLAT);   // the thud
-  if (once(KNIFE_D0)) sound(SND_MELT);      // dissolving
-  // the sparkle: it's gone (to the end for a cure; a moment of it when there's another sickness behind)
-  const float s0 = KNIFE_D1 - 0.2f;
-  if (once(s0)) sound(SND_SPARKLE);
-  if (t > s0 && (anArg_ <= 0 || t < s0 + 0.6f) && ((int)(t * 6) & 1)) {
-    m_.sprite(clampInt(cx + w, 0, MW - 3), clampInt(cy - 3, 0, MH), SPR_SPARK);
-    if (anArg_ <= 0 && t > s0 + 0.3f) m_.sprite(clampInt(cx - 3, 0, MW - 3), clampInt(cy + h / 2 - 1, 0, MH), SPR_SPARK);
-  }
-}
-
 // The scene's last frame is still in m_: try the fella standing on the floor at every x, facing either way, as home
 // will draw them, and keep the place their dots fit best (a dot where the scene has one of the same shade counts
 // most; where it has nothing, it counts against). Props in the scene can't fool it much: they would have to match
@@ -1715,7 +1585,6 @@ void Game::screenAnim() {
       break;
     }
     case AN_MEDS: {
-      if (form() == F_TN_TOASTY) { drawToastyMeds(t); break; }   // (no needle for him: a knife slices the sickness off)
       int cx = w > MW - 12 ? (MW - 8 - w < -3 ? -3 : MW - 8 - w) : 4;   // (the very widest squeeze up against the wall to leave room for it, no further than home lets them)
       if (isSlosh) {   // he takes it where he sits; too far right for the needle to be seen coming, he slides over as it comes
         const float room = (float)(MW - w - spriteW(SPR_SYRINGE)), k = clampFloat(t / 0.6f, 0, 1);
@@ -3038,9 +2907,9 @@ void Game::debugAct(int which) {
   if (scr == S_ANIM && an_ == AN_MEDS && anT_ < anLen_) return;   // (not even the web page's buttons cut the medicine short)
   switch (which) {
     case -1: setScreen(S_MAIN); break;
-    case 0: case 1: { bool o = false; pet.d.hunger = 30; pet.feed(which ? FOOD_TREAT : FOOD_KIBBLE, o); startAnim(which ? AN_EAT_SNACK : AN_EAT_MEAL, eatSecs()); break; }
+    case 0: case 1: { bool o = false; pet.d.hunger = 30; pet.feed(which ? FOOD_TREAT : FOOD_FISH, o); startAnim(which ? AN_EAT_SNACK : AN_EAT_MEAL, eatSecs()); break; }
     case 2: startScrub(); break;
-    case 4: pet.getSick(SICK_BUG); setScreen(S_MAIN); break;   // make them sick (a bug: it isn't counted against them), to see the medicine
+    case 4: pet.getSick(SICK_BUG, true); setScreen(S_MAIN); break;   // make them sick (a bug: it isn't counted against them), to see the medicine
     case 3: if (an_ != AN_MEDS) { const bool was = pet.vetVisit(); startAnim(AN_MEDS, medsSecs(pet.sick() || !was), was ? pet.sickStack() : -1); } break;   // (-1: they weren't sick, so no getting better to show)
     case 5: memset(&dg_, 0, sizeof dg_); setScreen(S_DODGE); break;
     case 6: meterPage_ = 0; setScreen(S_METER); break;

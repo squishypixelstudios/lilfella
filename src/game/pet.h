@@ -17,14 +17,14 @@ enum Ending : uint8_t {
   END_SAD,                  // died: left at zero happiness too long
   END_RESET                 // Settings → New blob
 };
-enum Food : uint8_t { FOOD_KIBBLE, FOOD_TREAT, FOOD_DIET };
+enum Food : uint8_t { FOOD_FISH, FOOD_TREAT, FOOD_DIET };
 enum Gift : uint8_t { GIFT_NONE, GIFT_FLOWER, GIFT_SHELL, GIFT_PEBBLE, GIFT_BERRY, GIFT_GEM };
 // Where a trip out exploring goes (saved in PetData::exploring; 0 = at home). The LCD shows them walking through it.
 enum Place : uint8_t { PLACE_NONE, PLACE_HOOD, PLACE_FOREST, PLACE_CITY, PLACE_COUNT };
 
 enum EventType : uint8_t {
   EV_NONE, EV_POOP, EV_EXPLORE_GO, EV_GIFT_BACK, EV_ENDING, EV_WOKE_ANGRY, EV_SLEEP, EV_WAKE,
-  EV_WARN, EV_SICK   // sick: arg = SickKind
+  EV_WARN, EV_SICK   // sick: arg = SickKind, arg2 = 1 for the lesson bug (it costs no trust and is not counted)
 };
 // What made them sick. Sicknesses stack: each one needs its own dose of medicine.
 enum SickKind : uint8_t { SICK_BUG, SICK_HUNGER, SICK_LIGHT, SICK_KINDS };
@@ -46,10 +46,12 @@ constexpr float AGE_BLORBUS = 8 * DAY;   // Big Blorbus: offered from here on (u
 constexpr float AGE_SENIOR = 26 * DAY;
 constexpr float AGE_RETIRE = 31 * DAY;   // the best-kept fellas live a full month; poor care ages them faster
 constexpr float CHONK_LIMIT = 100.0f;    // this chonky and they can't go on: they dissolve
+constexpr float METER_FULL = 96.875f;    // a meter shows four whole hearts from here (to the nearest quarter heart). Food given then is overfeeding
 constexpr float SICK_DRAIN = 2.5f;       // health lost per awake hour for each untreated sickness
 constexpr float SICK_MAX_LOSS = 3.5f;    // while sick, the most health they lose an hour from everything together (per sickness)
 constexpr float SICK_HIT = 25.0f;        // health lost the moment a sickness starts
 constexpr float SICK_CURE = 25.0f;       // health back from each dose of medicine
+constexpr float SICK_TRUST = 25.0f;      // trust lost the moment a sickness starts (one heart; not for the starter bug)
 constexpr int BOX_MAX = 12;             // poops the litter box holds: every one they do is in it until it is cleaned (past this it is as full as it gets)
 constexpr float SICK_LIGHT_FRAC = 0.15f; // the light left on for more than this share of a night's sleep: sick on waking
 constexpr float SICK_BUG_BY = 270.0f;    // the one starter bug (the medicine lesson): by this age (s), inside the first 5 minutes
@@ -57,13 +59,13 @@ constexpr int SICK_MAX = 9;              // most sicknesses at once
 constexpr float SAD_UNIT = 600.0f;       // sadness: 10-minute units awake at zero happiness, cleared at half happy
 constexpr int SAD_LIMIT = 72;            // 12 awake hours in a row at zero happiness: they dissolve
 constexpr int SAD_WARN = 36;             // 6 hours: a warning
-// Petting: one pet is one heart floating up, PET_SECS long, and wins back PET_TRUST of trust. Only PET_BUDGET_SECS
-// of petting an hour counts (23 pets): then they've had enough until the hour, counted from the first pet, is up.
+// Petting: one pet is one heart floating up, PET_SECS long, and wins back PET_TRUST of trust. Only PET_MAX pets in
+// PET_WINDOW count: then they've had enough until the window, counted from the first pet, is up.
 constexpr float PET_SECS = 1.3f;
-constexpr float PET_TRUST = 1.0f;
+constexpr float PET_TRUST = 0.5f;   // (0.02 of a heart: 25 pets win back half a heart)
 constexpr float PET_FUN = 4.0f;
-constexpr float PET_BUDGET_SECS = 30.0f;
-constexpr float PET_WINDOW = HOUR;
+constexpr int PET_MAX = 25;
+constexpr float PET_WINDOW = 30 * 60.0f;
 // Woken in their sleep hours for food or play when they didn't need it (a hungry one wakes for a meal for free): the
 // first costs WAKE_COST_FIRST trust, and each more that night WAKE_COST_STEP more than the one before (6, 14, 22...),
 // though wake-ups alone never take trust past WAKE_COST_CAP lost. Each also costs WAKE_LOST_FRAC of their night,
@@ -103,7 +105,7 @@ struct PetData {
   uint8_t sick[4];            // sicknesses now: [0] starter bug, [1] from hunger, [2] from the light; [3] SF_ flags
   uint8_t droppings;          // in the litter box
   uint8_t floorMess;          // on the floor
-  uint8_t petsUsed;           // petting: pets this hour that won trust back (see PET_BUDGET_SECS). Was bubblesOnFloor (cleared by FIX_SICK)
+  uint8_t petsUsed;           // petting: pets this window that won trust back (see PET_MAX). Was bubblesOnFloor (cleared by FIX_SICK)
   uint8_t giftOnFloor;        // Gift enum: what is inside the wrapped gift waiting on the floor (shown when it is opened)
   uint8_t sadness;            // 10-minute units spent awake at zero happiness (SAD_LIMIT -> they dissolve)
   uint8_t exploring;          // out exploring: the Place they're walking through (0 = at home; saves from before the places hold 1)
@@ -114,7 +116,7 @@ struct PetData {
   uint16_t pad2;              // first-hour lessons
 };
 constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's (now petLeftS): up far too long (asleep, whatever it says)
-constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2;   // the starter bug has happened; hunger hit 0 (re-armed once fed)
+constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2, SF_LESSON_BUG = 4;   // the starter bug has happened; hunger hit 0 (re-armed once fed); one of the bugs now is the lesson one (cured first)
 
 struct SimCtx {
   bool night;             // their bedtime (depends on the life stage)
@@ -157,11 +159,11 @@ class Pet {
   bool pop(Event& e);
 
   // player actions
-  bool canFeed() const { return !sleeping && !d.exploring && d.hunger <= 98.0f; }   // a completely stuffed fella refuses food
+  bool canFeed() const { return !sleeping && !d.exploring; }   // (a full fella still eats: that is overfeeding, see METER_FULL)
   float feed(Food f, bool& overfed);       // returns chonk gained
   void petIt(float amt);                  // affection (a gift taken)
-  bool petHadEnough() const { return d.petLeftS && (d.petsUsed + 1) * PET_SECS > PET_BUDGET_SECS + 0.001f; }
-  bool petOnce();                         // a pet: trust and happiness back; false once they've had enough this hour
+  bool petHadEnough() const { return d.petLeftS && d.petsUsed >= PET_MAX; }
+  bool petOnce();                         // a pet: trust and happiness back; false once they've had enough this window (PET_MAX in PET_WINDOW)
   void exercise(float funGain, float chonkLoss, float trust);   // a game played (games cost them nothing: play as much as you like); trust: what it wins back
   void disturb();                         // shaken while napping
   void wakeGently();
@@ -170,7 +172,8 @@ class Pet {
   void takeGift() { d.giftOnFloor = GIFT_NONE; d.giftAge = 0; d.giftCount++; }
   int sickStack() const { return d.sick[0] + d.sick[1] + d.sick[2]; }   // how many sicknesses right now
   bool sick() const { return sickStack() > 0; }
-  void getSick(int kind);                 // a new sickness (stacks)
+  void getSick(int kind, bool lesson = false);   // a new sickness (stacks). lesson: the starter bug (free, never counted)
+  int lessonBugs() const { return d.sick[SICK_BUG] && (d.sick[3] & SF_LESSON_BUG) ? 1 : 0; }
   bool vetVisit();                        // one dose of medicine: cures one sickness (false = nothing to cure)
   float scoop(int n);                     // remove n droppings from the box, returns how many removed
 

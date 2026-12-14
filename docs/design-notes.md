@@ -6,7 +6,7 @@
 - **One mode.** First start = clock, then name (random each time), then push the dropper to squeeze out the first blob.
 - **Sleep:** by the clock, like the original: bedtime gets shorter as they grow (Lil Blob 8pm-10am ... Lil Fella 10pm-8am).
   The screen turns off when the device is left untouched for 30 s (Settings: Auto off); only a tap or the button turns it on.
-- **Art:** from the graph-paper drawings (`art/sprites.py` notes which drawing each sprite is). Lil Blob has no legs. A new blob comes out of a lab dropper.
+- **Art:** from the graph-paper drawings (`art/sprites.js` notes which drawing each sprite is). Lil Blob has no legs. A new blob comes out of a lab dropper.
   New art in the same style: Mochi, Cheeks (from the full-cheeks drawing), Dapper, Loaf, the blob teens (Bean, Bun, Curly) and adults (Puddle, Jelly, Sprout, Dango, Puff), eating frames, litter box,
   padlock (locked and open).
 - **Stages:** Dropper (push it) → Lil Blob → Lil Blub (1 hour) → Lil Blunkus (1 day) → Lil Fella (3 days); the player picks

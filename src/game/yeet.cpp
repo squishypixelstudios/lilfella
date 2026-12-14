@@ -356,7 +356,7 @@ void line(Matrix& m, int x0, int y0, int x1, int y1, uint8_t sh) {
 // dots (on: w x h, 0 = none) go down at (x0, y0) with the dots inside it blanked first. Outside is what can be
 // reached from beyond the picture without ever stepping towards its top (up: where that is on the screen, 0 above,
 // 1 right, 2 below, 3 left: it turns with them). So the dips that open up or sideways (between the ears, by the
-// cheeks) stay see-through, but an outline open at the bottom is still closed: Dapper's, open between his legs, let
+// cheeks) stay see-through, but an outline open at the bottom is still closed: Dapper's, once open between his legs, let
 // the clouds up into his whole body (and a rule of "between its dots along the row and the column" left a slot of
 // sky down his belly from his bow tie).
 constexpr int SOLID_MAX = 96;

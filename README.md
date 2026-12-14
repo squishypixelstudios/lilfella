@@ -87,7 +87,7 @@ advertises or connects. `hal::begin()` makes sure of it at every boot and the bo
 | path | what |
 | --- | --- |
 | `src/game/` | portable game: `pet.cpp` (needs, sleep, poops, sickness), `game.cpp` (loop, care rules, lessons, save), `view.cpp` (LCD scenes, icons, animations, mini-games), `yeet.cpp` (the scrub and YEET), `pop.cpp` (POP, the bubble shooter), `eatfx.cpp` (every look's eating routine), `pages.cpp` (setup, settings, journal), `lcd.cpp` (4-shade frame + dot matrix) |
-| `src/game/sprites_data.cpp` | generated from `art/sprites.py` (one character per dot) |
+| `src/game/sprites_data.cpp` | generated from `art/sprites.js` (one character per dot) |
 | `src/hal/` | board support for both boards: display, touch, IMU, RTC, NVS, audio (`board.h`: the two pin maps) |
 | `sim/` | PC simulator: `make`, then `./sim shots <dir>`, `flows`, `endings`, `lessons`, `life`, `fuzz [seeds]`, `touch`, `touchmap`, `pop`, `v010` (the v0.10 fixes), `blub` (how soon a Lil Blob grows up), `wikishots <dir>` and `popshots <dir>` (the wiki's pictures), `growth`, `eat`, `tree`, `blorbus`, `journal`, `new` (sickness, medicine, scrub, YEET), `sessions <dir>` and `games <dir>` (balance playthroughs; `make simfast` builds a quicker binary for these) |
 | `web/` | browser build (needs wasi-sdk): `./build.sh` makes `lil-fella.html`, a test page with developer controls (not kept in the repository). The game on https://squishypixelstudios.com is this build |
@@ -100,7 +100,7 @@ frame pixels becomes 5x5 panel pixels, blended by area, so each dot of the matri
 lined up with the blocks) and text stays even.
 
 ## Editing the art
-Change the ASCII grids in `art/sprites.py` (`X` dot, `E` eye, `M` mouth, `G` grey, `.` empty), then
-`python3 art/sprites.py --cpp src/game` and rebuild. `python3 art/sprites.py sheet.png` renders a contact sheet.
+Change the ASCII grids in `art/sprites.js` (`X` dot, `E` eye, `M` mouth, `G` grey, `.` empty), then
+`node art/sprites.js` and rebuild. `node art/sheet.js` makes a contact sheet of them all (`art/sprite-sheet.html`).
 The places they walk through when they're out exploring are in the same file: each is put together from small
 pieces (houses, trees, shops) standing along a strip, where `-` is a blank dot that still covers what is behind it.

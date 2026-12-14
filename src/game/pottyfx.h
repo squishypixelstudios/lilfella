@@ -21,11 +21,12 @@ enum Routine : uint8_t {
 struct Cue { float t; Sound s; };
 // How the fella stood when the trip began, for the routines that carry on from it. Slosh's does: its first frame is the
 // picture home was showing (his lump, how far over he was rolled, where his liquid was), on the row home has him on,
-// and the lump is what turns into the poop. The others don't look at this.
+// and the lump is what turns into the poop. Besides them only Boop does (seed).
 struct From {
   int fill = 0;         // Slosh: the meals in his lump (0..slosh::FILL_MAX)
   float turn = 0;       // Slosh: how far his face was turned (radians, see slosh::Look)
   float q = 0, v = 0;   // Slosh: how far his liquid was off to one side (dots), and how fast it was going (dots a second)
+  uint32_t seed = 0;    // Boop: this trip's luck (how many little bubbles float off, and where)
 };
 
 // how long routine r runs (seconds) for a trip of n poops (1-3), for a fella starting at x0 (see render)
@@ -41,7 +42,7 @@ int endX(int r, int x0);
 // does routine r start from where the fella stood, on home's own row, however far right that is? (Else a fella
 // standing well to the right is slid over to its mark first, and it draws them a row lower than home does.)
 bool startsInPlace(int r);
-// the routine's name for previews ("Squeeze in", "Tea cozy", ...)
+// the routine's name for previews ("Squeeze in", "Hop in", ...)
 const char* title(int r);
 
 }  // namespace pottyfx

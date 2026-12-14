@@ -303,7 +303,7 @@ static int cmdLife() {
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f);
     const int every = checks[style];
     // the first few minutes: you're there when they hatch (a feed, a game, the starter bug's medicine)
-    for (int k = 0; k < 6; k++) { g.simulate(60, false); bool o; if (g.pet.d.hunger < 75 && g.pet.canFeed()) g.pet.feed(FOOD_KIBBLE, o); if (g.pet.d.fun < 70) g.pet.exercise(25, 1, 5); while (g.pet.sick()) g.pet.vetVisit(); }
+    for (int k = 0; k < 6; k++) { g.simulate(60, false); bool o; if (g.pet.d.hunger < 75 && g.pet.canFeed()) g.pet.feed(FOOD_FISH, o); if (g.pet.d.fun < 70) g.pet.exercise(25, 1, 5); while (g.pet.sick()) g.pet.vetVisit(); }
     int t = 0, m12 = -1, m18 = -1;
     int reasonMin[16] = {0};
     while (g.sv.hasBlob && t < 40 * 86400) {
@@ -322,7 +322,7 @@ static int cmdLife() {
       if (m18 < 0 && g.pet.d.age >= 18 * HOUR) m18 = g.pet.d.pad1[0];
       // answer the attention icon (and top their up a little), like a player who hears the beep on their next check
       if (g.pet.sleeping && g.pet.d.hunger < 40) g.pet.wakeGently();
-      for (int k = 0; k < 3 && g.pet.d.hunger < 75 && g.pet.canFeed(); k++) { bool o; g.pet.feed(FOOD_KIBBLE, o); }
+      for (int k = 0; k < 3 && g.pet.d.hunger < 75 && g.pet.canFeed(); k++) { bool o; g.pet.feed(FOOD_FISH, o); }
       for (int k = 0; k < 3 && g.pet.d.fun < 70; k++) g.pet.exercise(25, 1, 5);
       if (g.pet.d.droppings || g.pet.d.floorMess) { g.pet.scoop(6); while (g.pet.d.floorMess) g.pet.cleanFloor(); }
       while (g.pet.sick()) g.pet.vetVisit();   // one dose per sickness
@@ -1199,6 +1199,7 @@ static int cmdEndings() {
     SimPlat p; Game g(&p); g.begin();
     tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.5f);
     PetData& d = g.pet.d; d.pad2 = 0xE0FF; d.age = 2 * DAY; d.nextSick = 1e9f; d.sick[3] |= SF_BUG_DONE; d.pad0[0] = 1 | 1 << 2;
+    d.resent = 0;   // (full trust: two sicknesses cost two hearts of it)
     g.pet.getSick(SICK_LIGHT); g.pet.getSick(SICK_HUNGER);
     for (int h = 0; h < 30 && g.sv.hasBlob; h++) { d.hunger = d.fun = 80; d.droppings = d.floorMess = 0; if (h == 3 || h == 4) g.pet.vetVisit(); g.pet.d.pad1[1] |= g.pet.sleeping ? 1 : 0; g.simulate(3600, false); }
     // away (the game closed) is no gentler now: total neglect ends a life there too, and the ending plays
@@ -1866,7 +1867,7 @@ static int cmdSlosh() {
 //   scene: home | meal | snack | box (n poops) | floor | pet | no | gift | meds | lock | levelup | yeet
 //   x: where he sits when it starts (his left column; "roll": wherever he is, part-way through a roll)
 //   every: print every nth frame (default 1). Each frame is a line "@ <scene> <frame> t=<s> x=<x> screen=<n>" and the rows of the
-//   LCD (' ' unlit, 'o' grey, '#' black; 28 rows, 43 in a game). art/slosh-preview.py turns these into art/slosh-preview.html.
+//   LCD (' ' unlit, 'o' grey, '#' black; 28 rows, 43 in a game). art/slosh-preview.js turns these into art/slosh-preview.html.
 static int cmdSloshFrames(int argc, char** argv) {
   const char* scene = argc >= 3 ? argv[2] : "home";
   const bool midRoll = argc >= 4 && !strcmp(argv[3], "roll");
@@ -2156,6 +2157,20 @@ struct NewTests {
       char b[120]; snprintf(b, sizeof b, "starter bug inside 5 min in %d/20 lives (never %d, twice %d)", early, never, twice); check(early == 20 && !twice, b);
       check(!counted, "the starter bug isn't counted as a sickness");
       check(!mistakes, "leaving the starter bug for 40 min isn't a care mistake");
+      { SimPlat p; Game g(&p); g.begin(); hatch(g, p); const float r = g.pet.d.resent; g.pet.getSick(SICK_BUG, true);
+        check(fabsf(g.pet.d.resent - r) < 0.01f, "the starter bug costs no trust"); }
+    }
+    { // a full litter box: each use has a 10% chance of a bug, and that bug is a real sickness (a heart, and counted)
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      PetData& d = g.pet.d; int bugs = 0;
+      for (int i = 0; i < 1000; i++) { d.resent = 0; d.droppings = BOX_MAX; memset(d.sick, 0, 3); d.sick[3] &= (uint8_t)~SF_LESSON_BUG; g.pet.poop(); if (d.sick[SICK_BUG]) bugs++; }
+      char b[80]; snprintf(b, sizeof b, "a full box: a bug in %d of 1000 uses (about 100)", bugs); check(bugs >= 70 && bugs <= 130, b);
+      memset(d.sick, 0, 3);
+      for (int i = 0; i < 200; i++) { d.resent = 0; d.droppings = 2; g.pet.poop(); }
+      check(!d.sick[SICK_BUG], "a box that isn't full never makes them sick");
+      d.resent = 0; memset(d.sick, 0, 3); const int c0 = g.sv.sickCount;
+      g.pet.getSick(SICK_BUG); g.simulate(1, false);
+      check(d.resent >= SICK_TRUST - 0.1f && g.sv.sickCount == c0 + 1 && g.pet.lessonBugs() == 0, "a bug from the box costs a heart and counts");
     }
     { // well looked after: never sick again (10 days, fed, light off at night)
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
@@ -2169,8 +2184,10 @@ struct NewTests {
     { // hunger: hitting 0 makes them sick, once until they're fed again
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
       PetData& d = g.pet.d; const int c0 = g.sv.sickCount;
+      d.resent = 0;   // (full trust: each sickness costs a heart of it, and two come here)
       d.hunger = 2; g.simulate(600, false);
       check(d.sick[SICK_HUNGER] == 1 && g.sv.sickCount == c0 + 1, "hunger hits 0: sick (and it counts)");
+      check(d.resent >= SICK_TRUST - 0.01f && d.resent < SICK_TRUST + 1, "a sickness costs a heart of trust");
       check(d.health <= 100 - SICK_HIT + 1, "a sickness knocks health down");
       d.hunger = 0; g.simulate(3600, false);
       check(d.sick[SICK_HUNGER] == 1, "still at 0: no second sickness");
@@ -2436,7 +2453,7 @@ struct NewTests {
     {   // the clock lost while off (battery out): the time away is charged when the clock is set again
       struct LostPlat : SimPlat { bool lost = false; bool rtcGet(DateTime& dt) override { return lost ? false : SimPlat::rtcGet(dt); } void rtcSet(const DateTime& dt) override { lost = false; SimPlat::rtcSet(dt); } };
       LostPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 600, Game::packLooks(1, 1, 1));
-      PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; setGameClock(g, p, 9, 0);
+      PetData& d = g.pet.d; d.hunger = d.fun = 100; d.health = 100; d.resent = 0; setGameClock(g, p, 9, 0);
       g.autosave(true);
       const float age0 = d.age, life0 = g.pet.lifeAge(); const uint32_t seen = g.sv.lastSeen;
       p.lost = true;
@@ -2544,8 +2561,8 @@ struct NewTests {
     { SimPlat q; Game h(&q); h.begin(); hatch(h, q); h.pet.d.pad2 = (h.pet.d.pad2 & ~0xFF) | 0xBF;
       check(h.lessonsDone(), "all 7 lessons done without ever touching LOCK"); }
   }
-  // Petting: a pet a heart (PET_SECS), 1.0 trust each, 23 an hour (30 s of petting), then a shake of the head until
-  // the hour from the first pet is up. The meter: four hearts of 25, each filled by quarters.
+  // Petting: a pet a heart (PET_SECS), PET_TRUST each, 25 in half an hour, then a shake of the head until
+  // the half hour from the first pet is up. The meter: four hearts of 25, each filled by quarters.
   void petting() {
     printf("petting\n");
     SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
@@ -2553,16 +2570,16 @@ struct NewTests {
     g.setScreen(S_MAIN); run(g, p, 0.5f);
     auto petTap = [&]() { g.blobX_ = g.blobTx_ = 10; tapDot(g, p, 13, FLOOR_ROW - 2); run(g, p, 0.1f); };
     d.resent = 50; petTap();
-    check(g.an_ == AN_PET && fabsf(d.resent - (50 - PET_TRUST)) < 0.01f && d.petsUsed == 1 && d.petLeftS > 3500, "a pet: the heart, and exactly 1.0 trust back");
+    check(g.an_ == AN_PET && fabsf(d.resent - (50 - PET_TRUST)) < 0.01f && d.petsUsed == 1 && d.petLeftS > PET_WINDOW - 100, "a pet: the heart, and exactly PET_TRUST back");
     { const float r = d.resent; petTap(); check(fabsf(d.resent - r) < 0.01f && d.petsUsed == 1, "a tap while the heart floats up: nothing more"); }
     int pets = 1, refused = 0;
     for (int i = 0; i < 40; i++) {
       run(g, p, PET_SECS + 0.3f); g.setScreen(S_MAIN);
       const float r = d.resent; petTap();
-      if (g.an_ == AN_PET && d.resent < r - 0.5f) pets++; else if (g.an_ == AN_REFUSE && fabsf(d.resent - r) < 0.01f) refused++;
+      if (g.an_ == AN_PET && d.resent < r - PET_TRUST / 2) pets++; else if (g.an_ == AN_REFUSE && fabsf(d.resent - r) < 0.01f) refused++;
     }
-    { char b[100]; snprintf(b, sizeof b, "an hour's petting: %d pets count (30 s / %.1f s), %d shakes of the head", pets, PET_SECS, refused);
-      check(pets == 23 && refused == 18 && fabsf(d.resent - 27) < 0.1f, b); }
+    { char b[100]; snprintf(b, sizeof b, "half an hour's petting: %d pets count (of %d), %d shakes of the head", pets, PET_MAX, refused);
+      check(pets == PET_MAX && refused == 41 - PET_MAX && fabsf(d.resent - (50 - PET_MAX * PET_TRUST)) < 0.1f, b); }
     run(g, p, 3.0f); g.setScreen(S_MAIN);
     // the hour, counted from the first pet (on the fella alone: no bedtime or trip out to get in the way)
     { SimCtx c; c.night = false; c.lightOff = false; c.away = false; d.exploreTimer = 1e9f;
@@ -2572,7 +2589,7 @@ struct NewTests {
       g.pet.tick(10, c);
       check(!g.pet.petHadEnough() && d.petLeftS == 0 && d.petsUsed == 0, "the hour is up: the petting starts afresh"); }
     run(g, p, 0.5f); g.setScreen(S_MAIN);
-    { const float r = d.resent; petTap(); check(g.an_ == AN_PET && d.resent < r - 0.5f && d.petsUsed == 1, "after the hour: petting counts again"); }
+    { const float r = d.resent; petTap(); check(g.an_ == AN_PET && d.resent < r - PET_TRUST / 2 && d.petsUsed == 1, "after the hour: petting counts again"); }
     // the TRUST page: every quarter (6.25) lights more dots than the one before, and 100 is four full hearts
     { int prev = -1; bool up = true;
       for (int q = 0; q <= 16; q++) {
@@ -2697,8 +2714,11 @@ struct NewTests {
     snap(c); tapIcon(g, p, IC_LIGHT); run(g, p, 0.2f); tapIcon(g, p, IC_LIGHT); run(g, p, 0.2f);
     check(got(c, SND_LIGHT_OFF) == 1 && got(c, SND_LIGHT_ON) == 1, "the light: one sound off, another on");
     g.pet.sleeping = false; run(g, p, 0.5f); g.setScreen(S_MAIN);
-    snap(c); d.hunger = 100; tapIcon(g, p, IC_FEED); run(g, p, 2.0f);
-    check(got(c, SND_NOPE) == 1, "full up: the refusal sound");
+    { snap(c); d.hunger = 100; const float ch = d.chonk; tapIcon(g, p, IC_FEED); run(g, p, 12.0f);
+      check(got(c, SND_SCOOP) == 1 && got(c, SND_NOPE) == 0 && d.chonk > ch + 4, "full up: they eat it anyway, and it's overfeeding"); }
+    { bool o; d.hunger = METER_FULL - 0.01f; g.pet.feed(FOOD_FISH, o); const bool under = !o;
+      d.hunger = METER_FULL; g.pet.feed(FOOD_FISH, o);
+      check(under && o, "overfeeding starts exactly at four full hunger hearts"); }
     g.setScreen(S_MAIN); d.hunger = 30; snap(c); tapIcon(g, p, IC_FEED); run(g, p, 12.0f);
     check(got(c, SND_SCOOP) == 1 && got(c, SND_EAT) + got(c, SND_GULP) >= 1, "a meal: served, then eating sounds");
     g.setScreen(S_MAIN); snap(c); tapIcon(g, p, IC_MEDS); run(g, p, 2.0f);
