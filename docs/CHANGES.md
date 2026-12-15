@@ -12,7 +12,7 @@
 - **New litter box animations,** among them Blobbert hopping in, Bean bouncing wall to wall, Wobbles' accordion, Fubz digging and Dapper reading a magazine. The Lil Blob keeps both ears in the box.
 - **Sounds keep their spacing** when several are asked for while the speaker amp wakes, instead of starting together.
 - **The art tools and wiki picture script run in Node;** Python is no longer needed.
-- **Checked:** the lcd183 and amoled18 firmware builds, and the web game starts and runs (300 frames, headless in Node). The simulator suites (built without sanitizers) pass except one `seams` check: Big Blobbert's medicine with a sickness left to cure. He shivers against the wall there, and whether the scene's last frame matches home's first depends on the frame it starts on. None of this version has been played on a device.
+- **Checked:** the lcd183 and amoled18 firmware builds, and the web game starts and runs (300 frames, headless in Node). The simulator suites (built without sanitizers) pass except one `seams` check: Big Blobbert's medicine with a sickness left to cure. He shivers against the wall there, and whether the scene's last frame matches home's first depends on the frame it starts on.
 
 ## v1.1.6 Trust lost by the hour for each kind of neglect, the clock's year runs 2026 to 2096 (2026-12-11)
 
