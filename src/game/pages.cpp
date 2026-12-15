@@ -361,7 +361,7 @@ void Game::pageAbout(Frame& f) {
 
 // ---------------------------------------------------------------------------------------------
 // The developer options, four buttons in a square, on a page of their own. The way in: Game::devHook, run before
-// every page is drawn (a 5 s hold on the version number).
+// every page is drawn (a 3 s hold on the version number).
 // Speed: timeScale. Stage select: stageSelect_ and Game::debugSetLook. Battery: the power page, pagePower.
 // LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and devLevelUp_.
 // ---------------------------------------------------------------------------------------------
@@ -391,7 +391,7 @@ void Game::pageDev(Frame& f) {
 // The way in to the developer page: hold a finger on the version number for DEV_HOLD_MS (on the About page, or on a
 // Settings page that shows it). The finger that is still down then counts for nothing there: it is swallowed until it
 // lifts (swallow_), so its release is not a tap on whatever button is under it.
-constexpr int DEV_HOLD_MS = 5000;
+constexpr int DEV_HOLD_MS = 3000;
 
 void Game::devHook() {
   if (!in.down) return;
