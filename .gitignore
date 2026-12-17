@@ -10,6 +10,6 @@ sim/sim.exe
 sim/*.pdb
 .codegraph/
 __pycache__/
-# the web test page (web/build.sh): built locally, not published from here (the game is played on squishypixelstudios.com)
-web/lil-fella.html
+# web/build.sh leftovers. (The test page it makes, web/lil-fella.html, is kept: it is not published as a web page; the
+# game is played on squishypixelstudios.com.)
 web/game.wasm
