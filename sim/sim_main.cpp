@@ -1233,7 +1233,19 @@ static int cmdEndings() {
       // (and full trust: a new blob starts at half, and low trust slows growing too)
       for (int m = 0; m < (i + 1) * 6; m++) { d.hunger = d.fun = 80; d.health = 100; d.resent = 0; d.droppings = d.floorMess = 0; g.simulate(600, false); }
     }
-    if (g.sv.hallCount != HALL_MAX || g.sv.hall[0].ending != END_RESET || g.sv.hall[0].age != 9 || g.sv.hall[7].age != 2) fail("friends log after 10 new blobs");
+    if (g.sv.hallCount != HALL_MAX || g.sv.hall[0].ending != END_RESET || g.sv.hall[0].age != 9 || g.sv.hall[7].age != 2 || g.sv.hall9.age != 1 || !g.sv.hall10.name[0] || g.sv.hall10.ending != END_RESET) fail("friends log after 10 new blobs");
+    { Game& o = g; o.saveNow(); SimPlat q = p; Game h(&q); h.begin(); bool same = h.sv.hallCount == HALL_MAX; for (int i = 0; i < HALL_MAX; i++) same = same && !memcmp(&h.sv.friendAt(i), &o.sv.friendAt(i), sizeof(HallEntry)); if (!same) fail("all ten old friends are in the save"); }
+    { // the save of an earlier build: 8 friends, and anything at all in what was reserved. It loads as it is, and the next ones to go make 9, then 10
+      SaveData o = g.sv; o.hallCount = 8; memset(&o.hall9, 0, sizeof o.hall9); memset(&o.hall10, 0xFF, sizeof o.hall10); saveSeal(o);
+      SimPlat q = p; q.store.assign((uint8_t*)&o, (uint8_t*)&o + sizeof o); Game h(&q); h.begin();
+      if (h.sv.hallCount != 8 || memcmp(h.sv.hall, o.hall, sizeof o.hall) || strcmp(h.pet.d.name, o.pet.name)) fail("an earlier build's save: its friends and fella are all there");
+      for (int k = 1; k <= 4; k++) {
+        h.logFriend(END_RESET);
+        bool ok = h.sv.hallCount == (k < 2 ? 9 : 10);
+        for (int i = k; i < h.sv.hallCount; i++) ok = ok && !memcmp(&h.sv.friendAt(i), &o.hall[i - k], sizeof(HallEntry));
+        if (!ok) fail("an earlier build's save: more friends go in front, the older ones keep their order");
+      }
+    }
     printf("  log: %d entries, newest %s (%s, %d h)\n", g.sv.hallCount, g.sv.hall[0].name, endingName(g.sv.hall[0].ending), g.sv.hall[0].age);
     // Settings → Erase everything: like a brand new device
     g.sv.yeetBest = 42; g.timeScale = 60;
@@ -2217,6 +2229,41 @@ struct NewTests {
       }
       char b[80]; snprintf(b, sizeof b, "10 days of good care: sick %d times (no random sickness)", sick); check(sick == 0, b);
     }
+    for (int baby = 0; baby < 2; baby++) { // overfeeding: two extra meals go down (FULL after the second), the third makes them sick, then they refuse
+      SimPlat p; Game g(&p); g.begin();
+      if (baby) { hatch(g, p); g.simulate(70, false); run(g, p, 3); g.pet.d.pad2 = 0xE0FF; g.pet.d.sick[3] |= SF_BUG_DONE; g.pet.sleeping = false; g.pet.nap = 0; g.endNewborn(); p.setClock(12, 0); }
+      else grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      PetData& d = g.pet.d; memset(d.sick, 0, 3); d.resent = 20; d.health = 100; d.fun = 80; d.droppings = d.floorMess = 0; d.digestTimer = 1e6f; d.exploreTimer = 1e6f; d.hunger = 100;
+      g.sv.volume = 2; g.setScreen(S_MAIN); run(g, p, 0.3f);
+      const int c0 = g.sv.sickCount; const char* who = baby ? "Lil Blob" : "grown"; char b[120];
+      auto is = [&](bool ok, const char* what) { snprintf(b, sizeof b, "overfeeding (%s): %s", who, what); check(ok, b); };
+      auto meal = [&]() { g.msg_[0] = 0; g.setScreen(S_MAIN); tapIcon(g, p, IC_FEED); run(g, p, 0.1f); const int a = g.anim(); for (int i = 0; i < 30 * 30 && g.scr == S_ANIM; i++) step(g, p); run(g, p, 0.2f); return a; };
+      is((g.form() == F_BABY) == (baby == 1), "the right stage");
+      is(meal() == AN_EAT_MEAL && strcmp(g.msg_, "FULL") && !g.pet.sick(), "extra meal 1: eaten, nothing said");
+      d.hunger = 100;
+      is(meal() == AN_EAT_MEAL && !strcmp(g.msg_, "FULL") && !g.pet.sick(), "extra meal 2: eaten, FULL, not sick");
+      d.hunger = 100; const float r = d.resent;
+      tapIcon(g, p, IC_FEED); run(g, p, 0.3f);
+      is(g.anim() == AN_EAT_MEAL && !g.pet.sick(), "extra meal 3: eaten, not sick until it's down");
+      g.msg_[0] = 0; for (int i = 0; i < 30 * 30 && g.scr == S_ANIM; i++) step(g, p); run(g, p, 0.2f);
+      is(!strcmp(g.msg_, "FULL") && g.pet.sickStack() == 1 && g.sv.sickCount == c0 + 1, "...then FULL, and sick (it counts)");
+      is(fabsf(d.resent - r - (baby ? SICK_TRUST_BABY : SICK_TRUST)) < 0.2f, baby ? "half a heart of trust lost" : "a heart of trust lost");
+      d.hunger = 100; const float ch = d.chonk; const uint32_t fed = g.sv.lifeFed;
+      is(meal() == AN_REFUSE && !strcmp(g.msg_, "FULL") && g.pet.sickStack() == 1 && d.chonk <= ch && g.sv.lifeFed == fed, "a fourth: refused, FULL, nothing more");
+      g.pet.sleeping = true; p.setClock(baby ? 22 : 23, 30); run(g, p, 1.5f); g.setScreen(S_MAIN); d.hunger = 100; tapIcon(g, p, IC_FEED); run(g, p, 0.2f);
+      is(g.scr == S_MAIN && g.pet.sleeping, "asleep and full: left to sleep");
+      p.setClock(12, 0); run(g, p, 1.5f); g.pet.sleeping = false;
+      d.hunger = 80; is(meal() == AN_EAT_MEAL && g.pet.sickStack() == 1, "not quite full: a normal meal");
+      d.hunger = 100; is(meal() == AN_REFUSE, "full again without getting hungry: still refused");
+      d.hunger = 70; meal(); d.hunger = 100;
+      is(meal() == AN_EAT_MEAL && g.pet.extraMeals() == 1 && g.pet.sickStack() == 1, "hungry in between: the count starts again");
+    }
+    { // a restart between the meal and the sickness doesn't get out of it
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      bool o; for (int i = 0; i < 3; i++) { g.pet.d.hunger = 100; g.pet.feed(FOOD_FISH, o); }
+      g.saveNow(); Game h(&p); h.begin(); run(h, p, 0.5f);
+      check(h.pet.sickStack() == 1 && h.pet.extraMeals() == 3, "overfed, then restarted: sick all the same, and still counted");
+    }
     { // hunger: hitting 0 makes them sick, once until they're fed again
       SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
       PetData& d = g.pet.d; const int c0 = g.sv.sickCount;
@@ -2363,6 +2410,54 @@ struct NewTests {
       }
     }
     char b[80]; snprintf(b, sizeof b, "every look, every way up (%d): nothing behind shows through", n); check(!bad, b);
+  }
+  void yeetShapes() {   // squashed by a bounce or a landing, nobody's outline comes apart; and how some of them come to rest
+    printf("yeet: squashed, and come to rest\n");
+    SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
+    auto inside = [&]() {   // dots the outline shuts in, itself included: what's outside can't get at them (one gap and it all gets out)
+      static uint8_t out[MW * MH]; memset(out, 0, sizeof out);
+      std::vector<int> st; st.push_back(0); out[0] = 1; int n = 0;
+      while (!st.empty()) {
+        const int q = st.back(); st.pop_back(); n++;
+        const int x = q % MW, y = q / MW, nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
+        for (int k = 0; k < 4; k++) { const int j = ny[k] * MW + nx[k];
+          if (nx[k] >= 0 && ny[k] >= 0 && nx[k] < MW && ny[k] < MH && !out[j] && g.m_.get(nx[k], ny[k]) == 0) { out[j] = 1; st.push_back(j); } }
+      }
+      return MW * MH - n;
+    };
+    int bad = 0, n = 0;
+    for (int f = F_BABY; f < F_COUNT; f++) {
+      if (f == F_AD_DANGO || f == F_TN_SLOSH || f == F_BB_BALLBOI || f == F_BB_ALIEN || !setLook(g, (Form)f)) continue;   // (drawn their own way, never squashed like this)
+      g.m_.clear(); g.drawYeetFella(20, 14, 0, 1, 1, false, 0); const int whole = inside();
+      for (int rot = 0; rot < 4; rot++) for (int k = 2; k <= 10; k++) {
+        const float q = k * 0.05f;
+        g.m_.clear(); g.drawYeetFella(20, 14, rot, rot & 1 ? 1 - q : 1 + q, rot & 1 ? 1 + q : 1 - q, false, 0); n++;
+        if (inside() < whole * (1 - q * q) * 0.7f) { bad++; printf("    look %2d turned %d squashed %.2f: %d dots shut in, of %d\n", f, rot, q, inside(), whole); }
+      }
+    }
+    char b[110]; snprintf(b, sizeof b, "squashed any amount, any way up (%d pictures): every outline whole", n); check(!bad, b);
+    auto rest = [](Form f, int* up) {   // which way up they stop
+      for (int k = 0; k < 4; k++) up[k] = 0;
+      int crumbs = 0;
+      for (int i = 0; i < 200; i++) {
+        SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0)); setLook(g, f);   // (a new one each time: 200 flights is an hour with nobody looking after them)
+        g.scr = S_MAIN; g.an_ = AN_NONE; g.pet.rng = 1234567u + i * 2654435761u; g.startYeet(); g.yt_.phase = 1; run(g, p, 0.1f);
+        const float a = (10 + (i * 37) % 60) * 3.14159f / 180.0f;
+        g.yeetLaunch(-cosf(a) * Game::YEET_PULL, sinf(a) * Game::YEET_PULL);
+        for (int t = 0; t < 30 * 32 && g.yt_.phase < 3; t++) step(g, p);
+        if (g.yt_.phase < 3) continue;   // (never came down: the counts below come up short)
+        step(g, p); up[g.yt_.rot & 3]++;
+        int c = 0; for (auto& q : g.yt_.pt) if (q.life > 0) c++; if (c >= 10) crumbs++;
+      }
+      printf("    look %2d stops: upright %d, right side %d, on its head %d, left side %d\n", (int)f, up[0], up[1], up[2], up[3]);
+      return crumbs;
+    };
+    int up[4];
+    rest(F_TN_CURL, up); check(!up[1] && up[0] + up[2] + up[3] == 200, "Neti never stops on his right side");
+    rest(F_TN_MALLOW, up); check(up[0] > 10 && up[1] > 10 && up[2] > 10 && up[3] > 10, "Mallow stops any side up");
+    rest(F_TN_BEAN, up); check(up[0] > 40 && up[2] > 40, "Bean stops on his head sometimes, not always");
+    rest(F_TN_BUN, up); check(up[0] == 200, "Bun stops upright");
+    const int c = rest(F_TN_TOASTY, up); check(c == 200 && up[0] == 200, "Toasty lands upright, crumbs flying");
   }
   // What the chaos testing found (wild taps, clock cheats, damaged saves): each fix, held in place.
   void chaos() {
@@ -2926,6 +3021,76 @@ struct NewTests {
     char b[90]; snprintf(b, sizeof b, "it varies: %.1fx to %.1fx the rubbing, %d poop shapes seen", minMul, maxMul, __builtin_popcount(shapesSeen));
     check(maxMul - minMul > 0.3f && __builtin_popcount(shapesSeen) == 4, b);
   }
+  void yeetThings() {   // one thing out there at a time: the clouds float them, the rock is solid where it's drawn
+    printf("yeet: clouds and the rock\n");
+    enum { ROCK = 1, CLOUD = 3 };   // (ObKind, yeet.cpp)
+    const struct { float age; uint8_t looks; } st[5] = {{600, 0}, {BABY_END + 60, 1}, {CHILD_END + 60, Game::packLooks(1, 1, 0)}, {TEEN_END + 60, 37}, {AGE_BLORBUS + 60, 37}};
+    bool slowed = false, hung = false, dropped = false, rose = false, low = false, floats = false, inside = false, never = false, cost = false;
+    for (int s = 0; s < 5; s++) {
+      SimPlat p; Game g(&p); g.begin(); grown(g, p, st[s].age, st[s].looks);
+      if (s == 4) g.evoSetChoice(4, 1);
+      const float hh = spriteH(g.gameSprite()) * 0.5f, hw = spriteW(g.gameSprite()) * 0.5f, GYs = GAME_MH - 1;
+      auto put = [&](int kind, float ox, float oy, float x, float y, float vx, float vy) {
+        g.startYeet(); g.yt_.phase = 1; g.yeetLaunch(-5, 0);
+        for (auto& o : g.yt_.ob) o.on = false;
+        g.yt_.nextOb = 1e9f; g.yt_.camX = ox - 20;
+        g.yt_.ob[0] = {ox, oy, (uint8_t)kind, true, 0};
+        g.yt_.x = x; g.yt_.y = y; g.yt_.vx = vx; g.yt_.vy = vy;
+      };
+      for (int k = 0; k < 4; k++) {   // falling into a cloud, fast or slow or going backwards
+        const float vx0[4] = {60, 25, 0, -12}, cy = GYs - 40;
+        put(CLOUD, 200, cy, 200 - (k < 2 ? hw : 0), cy - hh + 1, vx0[k], 40);
+        float out = -1, vxOut = 0, vyOut = 0;
+        for (int i = 0; i < 150 && out < 0; i++) {
+          g.yeetStep(1 / 30.0f);
+          if (g.yt_.x - hw > 208 || g.yt_.x + hw < 200 || g.yt_.y - hh > cy + 4) { out = i / 30.0f; vxOut = g.yt_.vx; vyOut = g.yt_.vy; }
+        }
+        if (getenv("DBGC")) printf("    stage %d from vx %.0f: out after %.2f s, vx %.1f vy %.1f y %+.1f\n", s, vx0[k], out, vxOut, vyOut, g.yt_.y - (cy - hh + 1));
+        if (vxOut < vx0[k] * 0.97f) slowed = true;
+        if (out < 0 || out > 3) hung = true;
+        if (vyOut > 12) dropped = true;
+      }
+      put(CLOUD, 200, GYs - 40, 202, GYs - 38, 30, -50); g.yeetStep(1 / 30.0f); const float up = g.yt_.vy;
+      g.yt_.ob[0].on = false; g.yt_.x = 202; g.yt_.y = GYs - 38; g.yt_.vy = -50; g.yeetStep(1 / 30.0f);
+      if (fabsf(up - g.yt_.vy) > 0.01f) rose = true;
+      put(CLOUD, 200, GYs - hh * 2 - 2, 190, GYs - hh, 8, 0);   // rolling along under a low one: they still stop
+      for (int i = 0; i < 300 && g.yt_.phase == 2; i++) g.yeetStep(1 / 30.0f);
+      if (g.yt_.phase != 3 || g.yt_.t > 5) low = true;
+      // the same fall to the end, with the cloud and without: it never costs them distance (bounces included)
+      for (int up = 6; up <= 34; up += 7) for (int vx = 10; vx <= 70; vx += 20) for (int vy = 10; vy <= 70; vy += 20) for (int side = 0; side < 2; side++) {
+        const float cy = GYs - 4 - up, y = side ? cy + 2 : cy - hh;
+        if (y + hh > GYs - 1) continue;
+        float end[2];
+        for (int c = 0; c < 2; c++) {
+          put(CLOUD, 200, cy, side ? 200 - hw : 204, y, vx, vy); g.yt_.ob[0].on = c == 1;
+          for (int i = 0; i < 900 && g.yt_.phase == 2; i++) g.yeetStep(1 / 30.0f);
+          end[c] = g.yt_.x;
+        }
+        if (end[1] < end[0] - 2) { cost = true; printf("    stage %d, cloud %d up, vx %d vy %d: %.1f m lost\n", s, up, vx, vy, (end[0] - end[1]) / 2); }
+      }
+      // the rock: let down onto every part of it, they stand on what's drawn under them
+      const Sprite& rk = SPRITES[SPR_Y_ROCK];
+      for (int off = 1 - (int)(2 * hw); off < rk.w; off++) {
+        const float left = 200 + off;
+        put(ROCK, 200, GYs - rk.h, left + hw, GYs - rk.h - hh - 2, 0, 0);
+        for (int i = 0; i < 40; i++) g.yeetStep(1 / 30.0f);
+        int top = rk.h;
+        for (int c = 0; c < rk.w; c++) if (c >= off && c < off + (int)(2 * hw)) for (int r = 0; r < rk.h; r++) if (rk.px[r * rk.w + c]) { if (r < top) top = r; break; }
+        const float gap = (GYs - rk.h + top) - (g.yt_.y + hh);
+        if (gap > 0.7f) floats = true;
+        if (gap < -0.7f) inside = true;
+      }
+      put(ROCK, 200, GYs - rk.h, 190 - hw, GYs - hh, 20, 0);   // rolling into it: stopped by its side
+      float far = 0; for (int i = 0; i < 60; i++) { g.yeetStep(1 / 30.0f); if (g.yt_.x + hw > far) far = g.yt_.x + hw; }
+      if (far > 200.9f) never = true;
+    }
+    check(!slowed, "a cloud never slows them along");
+    check(!cost, "a cloud never costs them distance, whatever its height and however they come into it");
+    check(!hung && !dropped, "they float out of it, sinking slowly, and never hang in it");
+    check(!rose && !low, "it leaves them be on their way up, and on the ground under it");
+    check(!floats && !inside, "the rock: they stand on what's drawn, shoulders too");
+    check(!never, "the rock: rolling into it, its side stops them");
+  }
   void yeet() {
     printf("yeet\n");
     { // the whole flow, by touch
@@ -2949,7 +3114,7 @@ struct NewTests {
       check(g.sv.yeetBest == g.yt_.meters && g.yt_.meters > 0, "the best is saved");
       check(g.pet.d.fun > 30 || g.yt_.hearts == 0, "fun goes up");
       run(g, p, 0.7f); gameBack(g, p); run(g, p, 0.2f);
-      check(g.scr == S_MAIN, "BACK leaves the score");
+      check(g.scr == S_MAIN || (g.scr == S_ANIM && g.anim() == AN_POTTY), "BACK leaves the score");   // (home, or off to the box from there if a trip was waiting)
       // a tiny pull just snaps back
       g.startYeet(); run(g, p, 0.4f); tapDot(g, p, 20, 14); run(g, p, 0.3f);
       step(g, p, true, MX + 100, MY + 50); step(g, p, true, MX + 96, MY + 50); step(g, p); run(g, p, 0.2f);
@@ -3000,7 +3165,7 @@ struct NewTests {
 }  // namespace lf
 static int cmdNew() {
   lf::NewTests t;
-  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.yeetSolid(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake(); t.upsetAndBattery(); t.plugIn();
+  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetThings(); t.yeetClip(); t.yeetSolid(); t.yeetShapes(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake(); t.upsetAndBattery(); t.plugIn();
   return t.fails ? (printf("new: %d FAILED\n", t.fails), 1) : (printf("new: all ok\n"), 0);
 }
 

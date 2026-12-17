@@ -479,7 +479,7 @@ void Game::pageFriends(Frame& f) {
   for (int r = 0; r < PER; r++) {
     const int i = friendsPage_ * PER + r;
     if (i >= n) break;
-    const HallEntry& e = sv.hall[i];
+    const HallEntry& e = sv.friendAt(i);
     const int y = Y0 + r * ROW;
     if (e.look) {   // their look, standing on the row's floor: at 2x, or 1x for a Big Blorbus (at 2x it covered the name and the row above)
       const int spr = lookSprite(e.look - 1);
@@ -487,13 +487,15 @@ void Game::pageFriends(Frame& f) {
       f.sprite(14 + (40 - sw) / 2, y + ROW - 6 - sh, spr, SH_INK, k);
     }
     char nm[13]; memcpy(nm, e.name, 12); nm[12] = 0;
-    f.text(60, y + 3, nm, SH_INK);
+    f.text(60, y + 1, nm, SH_INK);   // (four lines to a row, 9 px apart: name, ending and age, look, gifts)
     const char* how = endingName(e.ending);
     if (!(e.flags & HE_HOURS)) snprintf(b, sizeof b, "%s, %d %s", how, e.age, e.age == 1 ? "day" : "days");
     else if (e.age < 48) snprintf(b, sizeof b, "%s, %d h", how, e.age < 1 ? 1 : e.age);
     else snprintf(b, sizeof b, "%s, %d days", how, e.age / 24);
-    f.text(60, y + 14, b, SH_MID);
-    if (e.look) f.text(60, y + 25, lookName(e.look - 1), SH_MID);
+    f.text(60, y + 10, b, SH_MID);
+    if (e.look) f.text(60, y + 19, lookName(e.look - 1), SH_MID);
+    snprintf(b, sizeof b, "Gifts found: %u", (unsigned)e.gift);
+    f.text(60, y + 28, b, SH_MID);
     f.hline(14, y + ROW - 2, W - 28, SH_FAINT);
   }
   {   // how many blobs this device has raised: in the first free row (never when the log is empty, never over the buttons)

@@ -19,7 +19,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.8";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.9";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -391,6 +391,7 @@ public:
     float bodyX;             // SpikyBoi: where his pot (the launcher) stands; only his cactus flies, on its spring
     float raise;             // SpikyBoi: how far the spring holds the cactus up over the pot while aiming (dots)
     float air;               // Cheeks: how full of air his cheeks are (1 off the sling; each bounce lets some out)
+    float cloudE;            // the fall a cloud has taken up (speed squared), given back by the next bounce
     float lastFx;            // Slosh: where he was last drawn (his liquid is left behind by however far he has moved since)
     YeetOb ob[YEET_OBS];
     struct { float x, y, vx, vy, life; uint8_t k; } pt[YEET_PARTS];   // k: a Trail (yeet.cpp)
@@ -401,6 +402,8 @@ public:
 private:
   void startYeet();
   void screenYeet();
+  void yeetCrumbs(float y, int n);   // Toasty: crumbs fly where he hits the ground
+  void yeetParts(float dtReal);
   void drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool flip, int mode, int own = -1);   // own: a picture of their own (Cheeks)
   bool drawYeetSlosh(float cx, float cy, bool squashed);   // Slosh, drawn as at home (never scaled, his lump in him); false: not drawn
 
@@ -501,6 +504,7 @@ private:
   void startAnim(AnimId a, float len, int arg = 0);
   void screenMenu();
   void feedMeal();
+  void tummyTick();            // a meal too many has been eaten: now it makes them sick
   void screenAnim();
   void pickUpFromScene();   // a scene drawn whole (eatfx, pottyfx) has ended: home picks them up where its last frame shows them
   void screenMeter();

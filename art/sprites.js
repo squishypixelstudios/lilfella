@@ -635,11 +635,11 @@ X..M..X
 `, 'game-only: small Mochi');
 spr('MINI_CHEEKS', `
 .X...X.
-X.XXX.X
+.XXXXX.
 X.E.E.X
-XX.M.XX
-.X...X.
-..XXX..
+X..M..X
+X.....X
+.XXXXX.
 `, 'game-only: small Cheeks');
 spr('MINI_PUFF', `
 ...XX...XX...
@@ -981,7 +981,7 @@ spr('Y_CLOUD', `
 .X..XX..
 X.....X.
 .XXXXXXX
-`, 'YEET: a cloud (soft: slows you, or bounces you gently off the top)');
+`, 'YEET: a cloud (holds you up: you float across it)');
 spr('Y_MUD', `
 .GGGGGG.
 GGGGGGGG
@@ -1030,12 +1030,25 @@ X.....M.....X
 `, 'YEET: Cheeks with his cheeks blown up like balloons');
 spr('Y_CHEEKS_BLOW', `
 .X...X.
-X.XXX.X
+.XXXXX.
 X.G.G.X
 X..X..X
-.XX.XX.
-..XXX..
+X.....X
+.XXXXX.
 `, 'YEET: Cheeks letting the air out (PFFT): eyes shut, mouth an o');
+spr('Y_SPROUT_SQUASH', `
+..XXXX.......XXXX..
+.X....X.....X....X.
+..XXXX.X...X.XXXX..
+........X.X........
+.........X.........
+....XXXXXXXXXXX....
+.XXX...........XXX.
+X....E.......E....X
+X........M........X
+.XX....M...M....XX.
+...XXXXXXXXXXXXX...
+`, 'YEET: Sprout, squashed by a bounce');
 // What made them sick (shown beside the head, blinking; a number beside it when they've got more than one)
 spr('SICK_BUG', `
 X.X.X.X

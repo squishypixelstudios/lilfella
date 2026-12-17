@@ -168,7 +168,7 @@ void Game::begin() {
   if (offlineEnding_) endLife(offlineEnding_);   // they died while the game was closed: the ending plays now
   // the Journal: a save from before it had one starts with the looks this fella has had, and the old friends' looks
   if (!sv.journal) {
-    for (int i = 0; i < HALL_MAX && i < sv.hallCount; i++) if (sv.hall[i].look) markSeen((Form)(sv.hall[i].look - 1));
+    for (int i = 0; i < HALL_MAX && i < sv.hallCount; i++) if (sv.friendAt(i).look) markSeen((Form)(sv.friendAt(i).look - 1));
     if (sv.hasBlob) for (int s = 1; s <= 3; s++) { const int c = evoChoice(s); if (c && c <= evoCount(s)) markSeen(evoOption(s, c - 1).form); }
     if (sv.hasBlob) markSeen(form());
     sv.journal |= 1u << F_BABY;
@@ -279,7 +279,7 @@ void Game::newPet() {
 // The friends log: the last HALL_MAX fellas, newest first (only ones that made it out of the dropper).
 void Game::logFriend(int ending) {
   if (!sv.hasBlob || pet.d.age < DROP_AGE) return;
-  for (int i = HALL_MAX - 1; i > 0; i--) sv.hall[i] = sv.hall[i - 1];
+  for (int i = HALL_MAX - 1; i > 0; i--) sv.friendAt(i) = sv.friendAt(i - 1);
   HallEntry& h = sv.hall[0];
   memset(&h, 0, sizeof(h));
   memcpy(h.name, pet.d.name, sizeof(h.name) - 1);   // the last byte stays 0 (memset)
@@ -628,7 +628,7 @@ void Game::scheduledTick() {
   const float a = d.age;
   const bool awake = !pet.sleeping && !d.exploring && form() != F_DROPPER;
   // the starter bug: once, inside the first 5 minutes (the medicine lesson; it doesn't count as one of their sicknesses).
-  // After that they only get sick from going hungry or a night with the light on (pet.cpp).
+  // After that they only get sick from going hungry, a night with the light on, a full litter box or overfeeding (pet.cpp).
   // While the lessons are on, both tests have to be passed for real before "ALL LEARNED": the bug cured with
   // medicine, the light turned off while they nap (doIcon marks them). So neither is skipped: each waits until
   // they're awake, and comes round again if it was missed.
@@ -818,6 +818,7 @@ void Game::simulate(float seconds, bool away) {
 }
 
 void Game::updateSim() {
+  tummyTick();
   simAccum_ += dt;
   clockT_ += dt;
   if (clockT_ >= 1.0f) { clockT_ = 0; updateClock(); }

@@ -112,6 +112,11 @@ float Pet::feed(Food f, bool& overfed) {
   // Overfeeding is food given while all four hunger hearts are already full (METER_FULL), whatever the food.
   // (No trust back for food: petting, games, the vet and good care win it.)
   overfed = d.hunger >= METER_FULL;
+  if (d.hunger < EXTRA_RESET) d.sick[3] &= (uint8_t)~SF_EXTRA;   // hungry again: the extra meals are forgotten (only food fills them, so here is soon enough)
+  if (overfed && extraMeals() <= EXTRA_OK) {
+    d.sick[3] += SF_EXTRA_1;
+    if (extraMeals() > EXTRA_OK) d.sick[3] |= SF_TUMMY;   // one too many: sick, once it's eaten
+  }
   float gained = 0;
   switch (f) {
     case FOOD_FISH:
@@ -139,14 +144,14 @@ float Pet::feed(Food f, bool& overfed) {
   return gained;
 }
 
-void Pet::getSick(int kind, bool lesson) {
+void Pet::getSick(int kind, bool lesson, float trust) {
   if (kind < 0 || kind >= SICK_KINDS || sickStack() >= SICK_MAX) return;
   lesson = lesson && kind == SICK_BUG && !lessonBugs();
   d.sick[kind]++;
   d.health -= SICK_HIT;
   if (d.health < 1) d.health = 1;   // (the sickness itself never finishes them off on the spot)
   if (lesson) d.sick[3] |= SF_LESSON_BUG;   // the starter bug is a lesson: it costs no trust
-  else d.resent += SICK_TRUST;               // any other: a heart of trust gone with it
+  else d.resent += trust;                    // any other: a heart of trust gone with it (SICK_TRUST)
   clampAll();
   push(EV_SICK, kind, lesson ? 1 : 0);
 }

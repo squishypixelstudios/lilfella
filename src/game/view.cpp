@@ -559,7 +559,7 @@ void Game::doIcon(int ic) {
   switch (ic) {
     case IC_FEED:
       if (asleep && pet.d.hunger >= 40) {   // a hungry fella wakes up for food (free); one that isn't can be woken, at a cost
-        if (bedtimeAsleep() && pet.d.hunger <= 98) { askWake(IC_FEED); return; }
+        if (bedtimeAsleep() && pet.d.hunger < METER_FULL) { askWake(IC_FEED); return; }   // (a full one is left to sleep)
         sound(SND_NOPE); say("ZZZ"); setScreen(S_MAIN); return;
       }
       feedMeal(); return;   // the Feed icon serves a meal, straight away
@@ -1255,11 +1255,22 @@ void Game::feedMeal() {
   selIcon_ = IC_FEED;
   if (pet.sleeping && pet.d.hunger < 40) pet.wakeGently();       // they wake for a meal (and doze off again after)
   if (!pet.canFeed()) { startAnim(AN_REFUSE, 1.6f); return; }
+  if (pet.fullUp()) { startAnim(AN_REFUSE, 1.6f, 1); return; }   // (arg 1: FULL, once it's over)
   bool over = false;
   pet.feed(FOOD_FISH, over);
   sound(SND_SCOOP);   // the food is served
   sv.lifeFed++;
-  startAnim(AN_EAT_MEAL, eatSecs());
+  startAnim(AN_EAT_MEAL, eatSecs(), over && pet.extraMeals() >= EXTRA_OK);   // (arg 1: FULL, once it's eaten: the warning after the last extra meal they can take, and again with the one that makes them sick)
+}
+
+// One meal too many makes them sick when it has been eaten, not while they're still at it. It is owed in the save until
+// then (SF_TUMMY), so nothing that cuts the meal short gets out of it. It's a bug like any other, and it counts; a Lil
+// Blob loses only half the trust.
+void Game::tummyTick() {
+  if (!(pet.d.sick[3] & SF_TUMMY) || !sv.hasBlob || pet.ended) return;
+  if (scr == S_ANIM && an_ == AN_EAT_MEAL) return;
+  pet.d.sick[3] &= (uint8_t)~SF_TUMMY;
+  pet.getSick(SICK_BUG, false, form() == F_BABY ? SICK_TRUST_BABY : SICK_TRUST);
 }
 
 // The Play menu: four games in big cells (small letters). A Big Blorbus has ORBIT (catch the planets) where MOVE is.
@@ -1881,6 +1892,7 @@ void Game::screenAnim() {
   ballPrevX_ = blobX_;
   // finished: apply the effect
   switch (an_) {
+    case AN_EAT_MEAL: case AN_REFUSE: if (anArg_) say("FULL", 2.5f); break;
     case AN_MEDS: {   // one dose cured one sickness (when it was given)
       const int left = anArg_;
       if (left > 0) { char b[12]; snprintf(b, sizeof b, "%d MORE", left); say(b); sound(SND_COO_SOFT); }

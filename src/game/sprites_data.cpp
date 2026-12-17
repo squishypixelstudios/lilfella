@@ -871,11 +871,11 @@ static const uint8_t px_MINI_MOCHI[] = {
 // game-only: small Cheeks
 static const uint8_t px_MINI_CHEEKS[] = {
   0,1,0,0,0,1,0,  // .X...X.
-  1,0,1,1,1,0,1,  // X.XXX.X
+  0,1,1,1,1,1,0,  // .XXXXX.
   1,0,2,0,2,0,1,  // X.E.E.X
-  1,1,0,3,0,1,1,  // XX.M.XX
-  0,1,0,0,0,1,0,  // .X...X.
-  0,0,1,1,1,0,0,  // ..XXX..
+  1,0,0,3,0,0,1,  // X..M..X
+  1,0,0,0,0,0,1,  // X.....X
+  0,1,1,1,1,1,0,  // .XXXXX.
 };
 // game-only: Puff for JUMP (the full 19-dot cloud is too wide to clear things with one jump)
 static const uint8_t px_MINI_PUFF[] = {
@@ -1218,7 +1218,7 @@ static const uint8_t px_Y_BIRD2[] = {
   0,1,1,1,0,  // .XXX.
   1,0,1,0,1,  // X.X.X
 };
-// YEET: a cloud (soft: slows you, or bounces you gently off the top)
+// YEET: a cloud (holds you up: you float across it)
 static const uint8_t px_Y_CLOUD[] = {
   0,0,1,1,0,0,0,0,  // ..XX....
   0,1,0,0,1,1,0,0,  // .X..XX..
@@ -1278,11 +1278,25 @@ static const uint8_t px_Y_CHEEKS_BALLOON[] = {
 // YEET: Cheeks letting the air out (PFFT): eyes shut, mouth an o
 static const uint8_t px_Y_CHEEKS_BLOW[] = {
   0,1,0,0,0,1,0,  // .X...X.
-  1,0,1,1,1,0,1,  // X.XXX.X
+  0,1,1,1,1,1,0,  // .XXXXX.
   1,0,4,0,4,0,1,  // X.G.G.X
   1,0,0,1,0,0,1,  // X..X..X
-  0,1,1,0,1,1,0,  // .XX.XX.
-  0,0,1,1,1,0,0,  // ..XXX..
+  1,0,0,0,0,0,1,  // X.....X
+  0,1,1,1,1,1,0,  // .XXXXX.
+};
+// YEET: Sprout, squashed by a bounce
+static const uint8_t px_Y_SPROUT_SQUASH[] = {
+  0,0,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,0,0,  // ..XXXX.......XXXX..
+  0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,  // .X....X.....X....X.
+  0,0,1,1,1,1,0,1,0,0,0,1,0,1,1,1,1,0,0,  // ..XXXX.X...X.XXXX..
+  0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,  // ........X.X........
+  0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,  // .........X.........
+  0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,  // ....XXXXXXXXXXX....
+  0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,  // .XXX...........XXX.
+  1,0,0,0,0,2,0,0,0,0,0,0,0,2,0,0,0,0,1,  // X....E.......E....X
+  1,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,1,  // X........M........X
+  0,1,1,0,0,0,0,3,0,0,0,3,0,0,0,0,1,1,0,  // .XX....M...M....XX.
+  0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,  // ...XXXXXXXXXXXXX...
 };
 // sick: the starter bug (a germ)
 static const uint8_t px_SICK_BUG[] = {
@@ -1895,6 +1909,7 @@ const Sprite SPRITES[SPR_COUNT] = {
   {9, 8, px_Y_CHEEKS_STUFF},
   {13, 8, px_Y_CHEEKS_BALLOON},
   {7, 6, px_Y_CHEEKS_BLOW},
+  {19, 11, px_Y_SPROUT_SQUASH},
   {7, 5, px_SICK_BUG},
   {7, 6, px_SICK_HUNGER},
   {7, 6, px_SICK_LIGHT},

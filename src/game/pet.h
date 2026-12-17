@@ -47,11 +47,16 @@ constexpr float AGE_SENIOR = 26 * DAY;
 constexpr float AGE_RETIRE = 31 * DAY;   // the best-kept fellas live a full month; poor care ages them faster
 constexpr float CHONK_LIMIT = 100.0f;    // this chonky and they can't go on: they dissolve
 constexpr float METER_FULL = 96.875f;    // a meter shows four whole hearts from here (to the nearest quarter heart). Food given then is overfeeding
+// Overfeeding is counted until they are hungry again (below EXTRA_RESET, three hearts): the first EXTRA_OK extra meals go
+// down, the next one makes them sick, and after that they refuse food while they're full. One sickness a fill-up.
+constexpr int EXTRA_OK = 2;
+constexpr float EXTRA_RESET = 75.0f;
 constexpr float SICK_DRAIN = 2.5f;       // health lost per awake hour for each untreated sickness
 constexpr float SICK_MAX_LOSS = 3.5f;    // while sick, the most health they lose an hour from everything together (per sickness)
 constexpr float SICK_HIT = 25.0f;        // health lost the moment a sickness starts
 constexpr float SICK_CURE = 25.0f;       // health back from each dose of medicine
 constexpr float SICK_TRUST = 25.0f;      // trust lost the moment a sickness starts (one heart; not for the starter bug)
+constexpr float SICK_TRUST_BABY = 12.5f; // ...by a Lil Blob made sick by overfeeding: half a heart (they start with only two)
 constexpr int BOX_MAX = 12;             // poops the litter box holds: every one they do is in it until it is cleaned (past this it is as full as it gets)
 constexpr float SICK_LIGHT_FRAC = 0.15f; // the light left on for more than this share of a night's sleep: sick on waking
 constexpr float SICK_BUG_BY = 270.0f;    // the one starter bug (the medicine lesson): by this age (s), inside the first 5 minutes
@@ -118,12 +123,12 @@ struct PetData {
   uint16_t pad2;              // first-hour lessons
 };
 constexpr uint16_t BODY_FLAG = 0x8000, BODY_UNITS = 0x7FFF;   // restU's flag: slept all they can (up, whatever the clock says); upU's (now petLeftS): up far too long (asleep, whatever it says)
-constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2, SF_LESSON_BUG = 4;   // the starter bug has happened; hunger hit 0 (re-armed once fed); one of the bugs now is the lesson one (cured first)
+constexpr uint8_t SF_BUG_DONE = 1, SF_HUNGER_LATCH = 2, SF_LESSON_BUG = 4, SF_EXTRA = 8 | 16, SF_EXTRA_1 = 8, SF_TUMMY = 32;   // the starter bug has happened; hunger hit 0 (re-armed once fed); one of the bugs now is the lesson one (cured first); SF_EXTRA: extra meals since they were last hungry (0-3, in SF_EXTRA_1s; see EXTRA_OK); SF_TUMMY: the last one is about to make them sick (Game::tummyTick)
 
 struct SimCtx {
-  bool night;             // their bedtime (depends on the life stage)
-  bool lightOff;          // lights off (what a sleeper wants; a nap passes quicker)
-  bool away;              // offline catch-up: the same rates as awake play, and a life can end (the ending is shown when the game next opens)
+  bool night = false;     // their bedtime (depends on the life stage)
+  bool lightOff = false;  // lights off (what a sleeper wants; a nap passes quicker)
+  bool away = false;      // offline catch-up: the same rates as awake play, and a life can end (the ending is shown when the game next opens)
   bool newborn = false;   // just out of the dropper: stays awake (even at bedtime) so you can look after them
   bool locked = false;    // LOCK: they don't age (so never grow up) and nothing ends their life; every need carries on
   float nightLen = 10 * 3600.0f;   // how long their night is (seconds; it depends on the life stage): the body clock's measure
@@ -161,7 +166,9 @@ class Pet {
   bool pop(Event& e);
 
   // player actions
-  bool canFeed() const { return !sleeping && !d.exploring; }   // (a full fella still eats: that is overfeeding, see METER_FULL)
+  bool canFeed() const { return !sleeping && !d.exploring; }   // (a full fella still eats, up to a point: see fullUp)
+  int extraMeals() const { return (d.sick[3] & SF_EXTRA) / SF_EXTRA_1; }   // extra meals since they were last hungry
+  bool fullUp() const { return d.hunger >= METER_FULL && extraMeals() > EXTRA_OK; }   // not one more: overfeeding has already made them sick
   float feed(Food f, bool& overfed);       // returns chonk gained
   void petIt(float amt);                  // affection (a gift taken)
   bool petHadEnough() const { return d.petLeftS && d.petsUsed >= PET_MAX; }
@@ -174,7 +181,7 @@ class Pet {
   void takeGift() { d.giftOnFloor = GIFT_NONE; d.giftAge = 0; d.giftCount++; }
   int sickStack() const { return d.sick[0] + d.sick[1] + d.sick[2]; }   // how many sicknesses right now
   bool sick() const { return sickStack() > 0; }
-  void getSick(int kind, bool lesson = false);   // a new sickness (stacks). lesson: the starter bug (free, never counted)
+  void getSick(int kind, bool lesson = false, float trust = SICK_TRUST);   // a new sickness (stacks). lesson: the starter bug (free, never counted); trust: what it costs
   int lessonBugs() const { return d.sick[SICK_BUG] && (d.sick[3] & SF_LESSON_BUG) ? 1 : 0; }
   bool vetVisit();                        // one dose of medicine: cures one sickness (false = nothing to cure)
   float scoop(int n);                     // remove n droppings from the box, returns how many removed

@@ -476,8 +476,8 @@ struct TouchMap {
       g->stageSelect_ = false; g->setScreen(S_MAIN);
       char b3[100]; snprintf(b3, sizeof b3, "stage select and battery: BACK returns where each was opened from (%d of %d rows)", back, rows); check(back == rows, b3);
     }
-    // old friends: 8 entries = 2 pages; Back in the middle, page arrows either side
-    for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.hall[i]; memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }
+    // old friends: 10 entries = 3 pages; Back in the middle, page arrows either side
+    for (int i = 0; i < HALL_MAX; i++) { HallEntry& e = g->sv.friendAt(i); memset(&e, 0, sizeof e); snprintf(e.name, sizeof e.name, "Friend%d", i); e.ending = (uint8_t)(1 + i % 6); e.age = (uint16_t)(5 + i * 40); e.look = (uint8_t)(2 + i % 13); e.flags = HE_HOURS; }
     g->sv.hallCount = HALL_MAX;
     sweep("old friends: Back", 92, S_FRIENDS, [&] { return 0; },
       [&](int) { return g->scr == S_SETTINGS ? 0 : g->scr != S_FRIENDS ? 1 : g->friendsPage_ ? 2 : -1; },
