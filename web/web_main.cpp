@@ -14,14 +14,14 @@ struct WebPlat : Platform {
   bool amoled = false;                             // which device the page is showing (set_board): the LCD-1.83 or the AMOLED-1.8
   bool nightByDefault() override { return amoled; }   // as on the devices: an AMOLED starts on NIGHT
   uint8_t store[2048]; uint32_t storeLen = 0; bool storeDirty = false;
-  int16_t sndq[32]; int sh = 0, st = 0;
+  int32_t sndq[32]; int sh = 0, st = 0;
   uint32_t seed = 1;
   uint32_t millis() override { return ms; }
   bool rtcGet(DateTime& dt) override { dt = fromEpoch((uint32_t)(epochOffset + ms / 1000)); return true; }
   void rtcSet(const DateTime& dt) override { epochOffset = (int64_t)toEpoch(dt) - ms / 1000; }
   bool loadSave(void* buf, uint32_t len) override { if (storeLen != len) return false; memcpy(buf, store, len); return true; }
   bool storeSave(const void* buf, uint32_t len) override { if (len > sizeof store) return false; memcpy(store, buf, len); storeLen = len; storeDirty = true; return true; }
-  void playSound(Sound s, uint8_t vol) override { int n = (st + 1) & 31; if (n != sh) { sndq[st] = (int16_t)(s | (vol << 8)); st = n; } }
+  void playSound(Sound s, uint8_t vol) override { int n = (st + 1) & 31; if (n != sh) { sndq[st] = (int32_t)((s & 255) | (vol << 8) | ((s >> 8) << 16)); st = n; } }
   uint32_t randomSeed() override { return seed; }
 };
 WebPlat P;
@@ -43,6 +43,18 @@ EXP("snd_pop") int snd_pop() { if (P.sh == P.st) return -1; int s = P.sndq[P.sh]
 static float SNDBUF[48000 * 2];
 EXP("snd_buf") float* snd_buf() { return SNDBUF; }
 EXP("snd_count") int snd_count() { return SND_COUNT; }
+// the names of the looks' own sounds (scene_sounds.inc), from id snd_first() up: for the sound board
+#define X1(name, ...) #name,
+#define X2(name, ...) #name,
+#define XP(name, ...) #name,
+static const char* const SCENE_NAMES[] = {
+#include "../src/game/scene_sounds.inc"
+};
+#undef X1
+#undef X2
+#undef XP
+EXP("snd_first") int snd_first() { return SND_TITLE8 + 1; }
+EXP("snd_name") const char* snd_name(int id) { return id > SND_TITLE8 && id < SND_COUNT ? SCENE_NAMES[id - SND_TITLE8 - 1] : ""; }
 EXP("snd_render") int snd_render(int id, int rate, uint32_t seed) {
   if (id < 0 || id >= SND_COUNT) return 0;
   SynthVoice v; v.start((Sound)id, rate, seed);

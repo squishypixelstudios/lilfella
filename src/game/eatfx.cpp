@@ -398,8 +398,8 @@ void boop(D t) {
   if (t > 6.7 && fl(t * 5) % 2 == 0) spark(x + 13, 13);
 }
 
-// CURLY: a teapot. The lid hops, the food drops in; he heats up, shaking and whistling steam; one big blast.
-void curly(D t) {
+// NETI: a teapot. The lid hops, the food drops in; he heats up, shaking and whistling steam; one big blast.
+void neti(D t) {
   const D x = 3, y0 = 15;
   const FDs F = FD();
   if (t < 1.8) {
@@ -1233,47 +1233,66 @@ void alien(D t) {
   }
 }
 
+// ---- the sounds: each routine's own, in time with what it draws (names and notes: scene_sounds.inc)
+const Cue C_WOBBLES[] = {{1.0f, SND_E_WOB_STRETCH}, {1.8f, SND_E_WOB_ARCH}, {3.0f, SND_E_WOB_CHOMP}, {3.3f, SND_E_WOB_TRAVEL}, {4.2f, SND_E_WOB_CHOMP}, {5.0f, SND_E_WOB_FIZZ}, {6.2f, SND_E_WOB_BOING}};
+const Cue C_JELLY[] = {{0.4f, SND_E_JELLY_HOP}, {0.77f, SND_E_JELLY_HOP}, {1.13f, SND_E_JELLY_HOP}, {1.5f, SND_E_JELLY_LEAP}, {2.2f, SND_E_JELLY_FLOP}, {2.65f, SND_E_JELLY_WIBBLE}, {3.5f, SND_E_JELLY_FIZZ}, {5.2f, SND_E_JELLY_BURP}};
+const Cue C_PUDDLE[] = {{0.5f, SND_E_PUDDLE_FLOW}, {2.0f, SND_E_PUDDLE_GLUG}, {2.6f, SND_E_PUDDLE_GLUG}, {3.2f, SND_E_PUDDLE_GLUG}, {3.65f, SND_E_PUDDLE_BUNCH}, {4.4f, SND_E_PUDDLE_BURP}, {4.9f, SND_E_PUDDLE_SLUMP}};
+const Cue C_TOASTY[] = {{0.4f, SND_E_TOAST_HOPS}, {1.55f, SND_E_TOAST_POP}, {1.9f, SND_E_TOAST_FISH}, {3.0f, SND_E_TOAST_LID}, {3.7f, SND_E_TOAST_CRUNCH}, {4.3f, SND_E_TOAST_CRUNCH}, {4.9f, SND_E_TOAST_CRUNCH}};
+const Cue C_MARSHY[] = {{0.85f, SND_E_MARSHY_BONK}, {1.65f, SND_E_MARSHY_WALL}, {2.7f, SND_E_MARSHY_IN}, {2.95f, SND_E_MARSHY_CHEW}, {3.55f, SND_E_MARSHY_CHEW}, {4.15f, SND_E_MARSHY_CHEW}};
+const Cue C_BOOP[] = {{0.5f, SND_E_BOOP_UNCORK}, {1.05f, SND_E_BOOP_ARC}, {2.0f, SND_E_BOOP_SPLASH}, {2.5f, SND_E_BOOP_FILL}, {3.5f, SND_E_BOOP_FIZZ}, {4.55f, SND_E_BOOP_CORK}, {4.9f, SND_E_BOOP_STEAM}};
+const Cue C_NETI[] = {{0.8f, SND_E_NETI_LID}, {1.0f, SND_E_NETI_PLUNK}, {2.0f, SND_E_NETI_SIMMER}, {2.95f, SND_E_NETI_RATTLE}, {3.6f, SND_E_NETI_WHISTLE}, {4.65f, SND_E_NETI_BLAST}};
+const Cue C_PUFF[] = {{0.9f, SND_E_PUFF_SUCK}, {2.6f, SND_E_PUFF_GULP}, {3.05f, SND_E_PUFF_HIC}, {3.5f, SND_E_PUFF_LEAK}, {5.35f, SND_E_PUFF_LAND}};
+const Cue C_LOAF[] = {{0.6f, SND_E_LOAF_WIGGLE}, {1.3f, SND_E_LOAF_POUNCE}, {2.0f, SND_E_LOAF_SPLOOT}, {2.4f, SND_E_LOAF_LUMP}, {4.4f, SND_E_LOAF_RISE}, {5.8f, SND_E_LOAF_SLUMP}};
+const Cue C_NIMBUS[] = {{1.0f, SND_E_NIMBUS_FLOAT}, {2.4f, SND_E_NIMBUS_VORTEX}, {3.35f, SND_E_NIMBUS_THUNDER}, {4.1f, SND_E_NIMBUS_RAIN}, {6.0f, SND_E_NIMBUS_RAINBOW}};
+const Cue C_BALLBOI[] = {{0.2f, SND_E_BALL_ROLL}, {2.5f, SND_E_BALL_STOP}, {3.35f, SND_E_BALL_STUFF}, {3.85f, SND_E_BALL_STUFF}, {4.35f, SND_E_BALL_STUFF}, {4.9f, SND_E_BALL_CHEW}, {5.45f, SND_E_BALL_CHEW}, {6.05f, SND_E_BALL_PTOO}, {7.1f, SND_E_BALL_CLINK}};
+const Cue C_SPROUT[] = {{0.4f, SND_E_SPROUT_HOPS}, {1.7f, SND_E_SPROUT_SIP}, {2.1f, SND_E_SPROUT_SIP}, {2.45f, SND_E_SPROUT_GROW}, {3.3f, SND_E_SPROUT_BLOOM}, {5.6f, SND_E_SPROUT_PETALS}};
+const Cue C_FUBZ[] = {{0.4f, SND_E_FUBZ_NIB}, {1.2f, SND_E_FUBZ_NIB}, {2.0f, SND_E_FUBZ_NIB}, {2.6f, SND_E_FUBZ_HEAVE}, {3.4f, SND_E_FUBZ_HEAVE}, {4.1f, SND_E_FUBZ_HOCK}, {5.2f, SND_E_FUBZ_ROLL}};
+const Cue C_DAPPER[] = {{0.9f, SND_E_DAP_CUTLERY}, {1.7f, SND_E_DAP_CUT}, {3.4f, SND_E_DAP_BITE}, {4.6f, SND_E_DAP_BITE}, {5.3f, SND_E_DAP_DAB}};
+const Cue C_BEAN[] = {{1.2f, SND_E_BEAN_SWALLOW}, {1.95f, SND_E_BEAN_RATTLE}, {2.3f, SND_E_BEAN_HOP}, {3.0f, SND_E_BEAN_LAND}, {3.05f, SND_E_BEAN_HOP}, {3.85f, SND_E_BEAN_LAND}, {3.9f, SND_E_BEAN_HOP}, {4.5f, SND_E_BEAN_LAND}, {4.85f, SND_E_BEAN_POP}};
+const Cue C_BUN[] = {{0.6f, SND_E_BUN_OPEN}, {1.0f, SND_E_BUN_FLIP}, {1.9f, SND_E_BUN_WHUMP}, {2.4f, SND_E_BUN_FLIP}, {3.15f, SND_E_BUN_PINCH}, {3.45f, SND_E_BUN_CHEW}, {4.0f, SND_E_BUN_CHEW}, {4.6f, SND_E_BUN_CHEW}, {5.2f, SND_E_BUN_WHISTLE}};
+const Cue C_SLOSH[] = {{0.25f, SND_E_SLOSH_ROLL}, {1.0f, SND_E_SLOSH_SLURP}, {1.5f, SND_E_SLOSH_GLUG}, {2.0f, SND_E_SLOSH_GLUG}, {2.5f, SND_E_SLOSH_GLUG}, {2.65f, SND_E_SLOSH_SWISH}, {3.35f, SND_E_SLOSH_DRIP}, {4.4f, SND_E_SLOSH_ROLL}, {4.75f, SND_E_SLOSH_SLURP}, {5.35f, SND_E_SLOSH_ROLL}};
+const Cue C_MALLOW[] = {{0.4f, SND_E_MALLOW_HOP}, {1.2f, SND_E_MALLOW_SIT}, {1.5f, SND_E_MALLOW_FIRE}, {2.4f, SND_E_MALLOW_MELT}, {3.1f, SND_E_MALLOW_MELT}, {3.9f, SND_E_MALLOW_HISS}, {4.35f, SND_E_MALLOW_SLUMP}, {4.95f, SND_E_MALLOW_PLUMP}};
+const Cue C_SPIKY[] = {{0.8f, SND_E_SPIKY_BOING}, {1.3f, SND_E_SPIKY_THUNK}, {1.65f, SND_E_SPIKY_REEL}, {2.6f, SND_E_SPIKY_SPLOSH}, {2.9f, SND_E_SPIKY_CLACK}, {3.5f, SND_E_SPIKY_MUNCH}, {3.9f, SND_E_SPIKY_MUNCH}, {4.3f, SND_E_SPIKY_MUNCH}, {5.0f, SND_E_SPIKY_BURP}};
+const Cue C_BLOBBERT[] = {{0.4f, SND_E_BBT_SLIDE}, {1.2f, SND_E_BBT_ABSORB}, {2.0f, SND_E_BBT_AH}, {2.3f, SND_E_BBT_AH2}, {2.6f, SND_E_BBT_CHOO}, {3.15f, SND_E_BBT_SPLAT}, {3.6f, SND_E_BBT_CHARGE}, {4.6f, SND_E_BBT_GULP}, {5.0f, SND_E_BBT_GULP}, {5.35f, SND_E_BBT_WOBBLE}};
+const Cue C_MOCHI[] = {{0.5f, SND_E_MOCHI_SQUASH}, {1.25f, SND_E_MOCHI_TOSS}, {1.85f, SND_E_MOCHI_WRAP}, {2.6f, SND_E_MOCHI_PINCH}, {3.0f, SND_E_MOCHI_GULP}, {3.5f, SND_E_MOCHI_GULP}, {4.0f, SND_E_MOCHI_GULP}, {4.45f, SND_E_MOCHI_EARS}, {4.9f, SND_E_MOCHI_HOP}};
+const Cue C_CHEEKS[] = {{0.4f, SND_E_CHEEK_WADDLE}, {1.0f, SND_E_CHEEK_NIB}, {1.6f, SND_E_CHEEK_NIB}, {2.2f, SND_E_CHEEK_NIB}, {2.85f, SND_E_CHEEK_FLOAT}, {4.2f, SND_E_CHEEK_GULP}, {4.5f, SND_E_CHEEK_LAND}};
+const Cue C_BIG_BLOBBERT[] = {{1.0f, SND_E_BIGBBT_BOING}, {1.6f, SND_E_BIGBBT_CATCH}, {2.7f, SND_E_BIGBBT_SINK}, {3.3f, SND_E_BIGBBT_SINK}, {3.8f, SND_E_BIGBBT_WOBBLE}, {4.6f, SND_E_BIGBBT_SWELL}, {5.05f, SND_E_BIGBBT_BURP}};
+const Cue C_BIG_BALLBOI[] = {{0.5f, SND_E_BIGBALL_ROLL}, {1.45f, SND_E_BIGBALL_SQUISH}, {2.0f, SND_E_BIGBALL_ROLL}, {3.6f, SND_E_BIGBALL_HATCH}, {3.75f, SND_E_BIGBALL_DROP}, {4.05f, SND_E_BIGBALL_BONK}, {4.35f, SND_E_BIGBALL_GULP}, {4.65f, SND_E_BIGBALL_CHEW}, {5.25f, SND_E_BIGBALL_CHEW}, {6.8f, SND_E_BIGBALL_HOP}};
+const Cue C_ALIEN[] = {{0.7f, SND_E_ALIEN_GLOW}, {1.2f, SND_E_ALIEN_TRACTOR}, {2.8f, SND_E_ALIEN_BITE}, {3.25f, SND_E_ALIEN_BITE}, {3.7f, SND_E_ALIEN_BITE}, {3.95f, SND_E_ALIEN_HIC}, {4.45f, SND_E_ALIEN_PAW}, {5.3f, SND_E_ALIEN_GALAXY}};
+
 // ---- the table
-struct Entry { void (*fn)(D); float dur; float cues[6]; int ncue; };
+#define CUES(a) a, (int)(sizeof(a) / sizeof(a[0]))
+struct Entry { void (*fn)(D); float dur; const Cue* cues; int ncue; Sound yum; };
 constexpr Entry TABLE[] = {   // in Routine enum order
-  {nullptr, 0, {0}, 0},
-  {wobbles, 7.6f, {3.0f, 5.0f}, 2},
-  {jelly, 7.0f, {2.2f, 5.25f}, 2},
-  {puddle, 6.6f, {2.0f, 2.6f, 3.2f}, 3},
-  {toasty, 6.6f, {3.7f, 4.3f, 4.9f}, 3},
-  {marshy, 6.2f, {2.75f, 3.35f, 3.95f}, 3},
-  {boop, 7.2f, {2.0f, 4.7f}, 2},
-  {curly, 6.8f, {1.7f, 4.7f}, 2},
-  {puff, 6.6f, {2.6f, 3.0f}, 2},
-  {loaf, 7.0f, {2.0f, 2.4f}, 2},
-  {nimbus, 7.6f, {3.3f}, 1},
-  {ballboi, 8.4f, {3.35f, 3.85f, 4.35f, 6.05f}, 4},   // BB_T0 + 0.1, 0.6, 1.1, 2.8
-  {sprout, 7.2f, {1.7f, 2.1f, 2.5f}, 3},
-  {fubz, 7.0f, {0.4f, 1.2f, 2.0f, 4.1f}, 4},
-  {dapper, 7.2f, {3.4f, 4.6f}, 2},
-  {bean, 6.4f, {1.85f, 2.3f, 3.05f, 3.9f, 4.85f}, 5},
-  {bun, 6.4f, {1.9f, 3.4f, 4.0f, 4.6f}, 4},
-  {slosh, 7.1f, {1.5f, 2.0f, 2.5f, 5.3f}, 4},
-  {mallow, 6.6f, {2.4f, 3.1f, 3.8f}, 3},
-  {spiky, 6.4f, {1.3f, 3.5f, 3.9f, 4.3f}, 4},
-  {blobbert, 6.8f, {1.2f, 2.6f, 4.6f, 5.0f}, 4},
-  {mochi, 5.8f, {2.6f, 3.0f, 3.5f, 4.0f}, 4},
-  {cheeks, 6.2f, {1.6f, 2.2f, 2.8f, 4.2f}, 4},
-  {bigBlobbert, 7.2f, {1.0f, 2.7f, 3.3f, 5.0f}, 4},
-  {bigBallboi, 7.4f, {1.45f, 4.05f, 4.6f, 5.0f, 5.4f}, 5},
-  {alien, 6.9f, {2.8f, 3.25f, 3.7f, 5.3f}, 4},
+  {nullptr, 0, nullptr, 0, SND_YUM},
+  {wobbles, 7.6f, CUES(C_WOBBLES), SND_E_WOB_YUM},
+  {jelly, 7.0f, CUES(C_JELLY), SND_E_JELLY_YUM},
+  {puddle, 6.6f, CUES(C_PUDDLE), SND_E_PUDDLE_YUM},
+  {toasty, 6.6f, CUES(C_TOASTY), SND_E_TOAST_YUM},
+  {marshy, 6.2f, CUES(C_MARSHY), SND_E_MARSHY_YUM},
+  {boop, 7.2f, CUES(C_BOOP), SND_E_BOOP_YUM},
+  {neti, 6.8f, CUES(C_NETI), SND_E_NETI_YUM},
+  {puff, 6.6f, CUES(C_PUFF), SND_E_PUFF_YUM},
+  {loaf, 7.0f, CUES(C_LOAF), SND_E_LOAF_YUM},
+  {nimbus, 7.6f, CUES(C_NIMBUS), SND_E_NIMBUS_YUM},
+  {ballboi, 8.4f, CUES(C_BALLBOI), SND_E_BALL_YUM},
+  {sprout, 7.2f, CUES(C_SPROUT), SND_E_SPROUT_YUM},
+  {fubz, 7.0f, CUES(C_FUBZ), SND_E_FUBZ_YUM},
+  {dapper, 7.2f, CUES(C_DAPPER), SND_E_DAP_YUM},
+  {bean, 6.4f, CUES(C_BEAN), SND_E_BEAN_YUM},
+  {bun, 6.4f, CUES(C_BUN), SND_E_BUN_YUM},
+  {slosh, 7.1f, CUES(C_SLOSH), SND_E_SLOSH_YUM},
+  {mallow, 6.6f, CUES(C_MALLOW), SND_E_MALLOW_YUM},
+  {spiky, 6.4f, CUES(C_SPIKY), SND_E_SPIKY_YUM},
+  {blobbert, 6.8f, CUES(C_BLOBBERT), SND_E_BBT_YUM},
+  {mochi, 5.8f, CUES(C_MOCHI), SND_E_MOCHI_YUM},
+  {cheeks, 6.2f, CUES(C_CHEEKS), SND_E_CHEEK_YUM},
+  {bigBlobbert, 7.2f, CUES(C_BIG_BLOBBERT), SND_E_BIGBBT_YUM},
+  {bigBallboi, 7.4f, CUES(C_BIG_BALLBOI), SND_E_BIGBALL_YUM},
+  {alien, 6.9f, CUES(C_ALIEN), SND_E_ALIEN_YUM},
 };
+#undef CUES
 static_assert(sizeof(TABLE) / sizeof(TABLE[0]) == R_COUNT, "one TABLE entry per Routine");
-// each entry's ncue is the number of leading non-zero cues
-constexpr bool cuesMatch() {
-  for (const Entry& e : TABLE) {
-    int n = 0;
-    while (n < 6 && e.cues[n] > 0.0f) n++;
-    if (n != e.ncue) return false;
-  }
-  return true;
-}
-static_assert(cuesMatch(), "ncue must match the cues listed");
 
 }  // namespace
 
@@ -1291,11 +1310,13 @@ bool render(int routine, double t, bool meal, int variant, uint8_t* buf, const F
   return INV;
 }
 
-const float* chomps(int routine, int& count) {
+const Cue* cues(int routine, int& count) {
   if (routine <= R_NONE || routine >= R_COUNT) { count = 0; return nullptr; }
   count = TABLE[routine].ncue;
   return TABLE[routine].cues;
 }
+
+Sound yum(int routine) { return routine > R_NONE && routine < R_COUNT ? TABLE[routine].yum : SND_YUM; }
 
 }  // namespace eatfx
 }  // namespace lf

@@ -65,7 +65,7 @@ int Game::eatRoutine() const {
     case F_S0C: return R_CHEEKS;
     case F_TN_BEAN: return R_BEAN;
     case F_TN_BUN: return R_BUN;
-    case F_TN_CURL: return R_CURLY;
+    case F_TN_CURL: return R_NETI;
     case F_TN_SLOSH: return R_SLOSH;
     case F_TN_WOBBLES: return R_WOBBLES;
     case F_TN_MALLOW: return R_MALLOW;
@@ -154,7 +154,7 @@ const char* Game::lookName(int f) {
     case F_S0C: return "Lil Blub Cheeks";
     case F_TN_BEAN: return "Lil Blunkus Bean";
     case F_TN_BUN: return "Lil Blunkus Bun";
-    case F_TN_CURL: return "Lil Blunkus Curly";
+    case F_TN_CURL: return "Lil Blunkus Neti";
     case F_S1C: return "Lil Fella Dapper";
     case F_AD_LOAF: return "Lil Fella Loaf";
     case F_AD_PUDDLE: return "Lil Fella Puddle";
@@ -185,7 +185,7 @@ Sound Game::petSound(int f) {
     case F_S0C: return SND_PET_CHEEKS;
     case F_TN_BEAN: return SND_PET_BEAN;
     case F_TN_BUN: return SND_PET_BUN;
-    case F_TN_CURL: return SND_PET_CURLY;
+    case F_TN_CURL: return SND_PET_NETI;
     case F_S1C: return SND_PET_DAPPER;
     case F_AD_LOAF: return SND_PET_LOAF;
     case F_AD_PUDDLE: return SND_PET_PUDDLE;
@@ -1180,7 +1180,10 @@ void Game::drawMain(bool interactive) {
       m_.smallCenter(0, msg_);
     } else if (longMsg_) {   // in from the right, out at the left, once (18 dots a second: about 4 letters)
       const int x = MW - (int)(longT_ * 18.0f);
-      if (x + Matrix::smallWidth(longMsg_) < 0) longMsg_ = nullptr;
+      if (x + Matrix::smallWidth(longMsg_) < 0) {
+        if (longMsg_ == kLowBatt) battSaid_ = battDue_;   // (seen: not again until the next step down)
+        longMsg_ = nullptr;
+      }
       else { m_.rect(0, 0, MW, 6, 0); m_.small(x, 0, longMsg_); }
     }
   }
@@ -1463,8 +1466,8 @@ void Game::drawAbsorb(float t) {
     const float a = fmodf((d - 0.2f) * 3.0f + i * 0.5f, 1.0f);
     m_.set(bx + W2 / 2 + (i ? 3 : -2) + (((int)(a * 6)) & 1), FLOOR - H2 - 1 - (int)(a * 5), SH_MID);
   }
-  if (t - dt < T_ENGULF && t >= T_ENGULF) sound(SND_GULP);
-  if (d >= 0.3f && (t - dt - T_PULL) / (T_DONE - T_PULL) < 0.3f) sound(SND_BUBBLE);
+  if (t - dt < T_ENGULF && t >= T_ENGULF) sound(SND_E_BLOB_GULP);
+  if (d >= 0.3f && (t - dt - T_PULL) / (T_DONE - T_PULL) < 0.3f) sound(SND_E_BLOB_DIGEST);
 }
 
 // The topmost lit row of a sprite across columns c0..c1 (either way round, so a look drawn flipped is covered too);
@@ -1547,14 +1550,14 @@ void Game::screenAnim() {
   switch (an_) {
     case AN_EAT_MEAL: case AN_EAT_SNACK: case AN_EAT_DIET: {
       constexpr float YUM_LEAD = 0.5f;   // all eaten: the happy "yum" lands this long before the scene ends
-      if (t - dt < anLen_ - YUM_LEAD && t >= anLen_ - YUM_LEAD) sound(SND_YUM);
+      if (t - dt < anLen_ - YUM_LEAD && t >= anLen_ - YUM_LEAD) sound(absorbsFood() ? SND_E_BLOB_YUM : eatRoutine() ? eatfx::yum(eatRoutine()) : SND_YUM);
       if (absorbsFood()) { drawAbsorb(t); break; }
       if (const int r = eatRoutine()) {   // their own routine: a whole scene, frame for frame as previewed
         const bool flash = eatfx::render(r, t, an_ != AN_EAT_SNACK, eatVar_, m_.d, eatFrom_);
         if (flash) for (int i = 0; i < MW * MH; i++) m_.d[i] = m_.d[i] == 0 ? SH_INK : m_.d[i] == SH_INK ? 0 : m_.d[i];
-        int n = 0; const float* cue = eatfx::chomps(r, n);
-        for (int i = 0; i < n; i++) if (t - dt < cue[i] && t >= cue[i]) sound(SND_EAT);
-        if (r == eatfx::R_TOASTY && eatfx::seasoned(eatVar_) && t - dt < eatfx::SEASON_SHAKE && t >= eatfx::SEASON_SHAKE) sound(SND_SCRUB);   // seasoning: shake shake
+        int n = 0; const eatfx::Cue* cue = eatfx::cues(r, n);
+        for (int i = 0; i < n; i++) if (t - dt < cue[i].t && t >= cue[i].t) sound(cue[i].s);
+        if (r == eatfx::R_TOASTY && eatfx::seasoned(eatVar_) && t - dt < eatfx::SEASON_SHAKE && t >= eatfx::SEASON_SHAKE) sound(SND_E_TOAST_SHAKE);   // seasoning: shake shake
         break;
       }
       // Safety fallback (every look has a routine or absorbs; only the dropper fed from the debug page lands here):
@@ -1630,8 +1633,8 @@ void Game::screenAnim() {
         drawLitter(0, pet.d.floorMess);   // (floor mess stays where it is)
         pottyfx::render(r, t, n, pet.d.droppings > n ? pet.d.droppings - n : 0, anPottyX0_, buf, anPottyFrom_);
         for (int y = 0; y < MH; y++) for (int x = 0; x < MW; x++) if (buf[y * MW + x]) m_.set(x, y, buf[y * MW + x]);
-        pottyfx::Cue cs[32];
-        const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 32);
+        pottyfx::Cue cs[64];
+        const int nc = pottyfx::cues(r, n, anPottyX0_, cs, 64);
         for (int i = 0; i < nc; i++) if (t >= cs[i].t && t - dt < cs[i].t) sound(cs[i].s);
         if (anT_ >= anLen_) {
           blobX_ = blobTx_ = (float)pottyfx::endX(r, anPottyX0_); faceLeft_ = r == pottyfx::P_DAPPER;   // (Dapper ends at the sink, facing it)
@@ -1864,7 +1867,7 @@ void Game::screenAnim() {
   }
   if (anT_ < anLen_) return;
   // finished: no hard cut back home. The routines that draw the whole scene themselves leave the fella wherever the
-  // scene took them (Curly ate at the left, then popped up back where he'd stood): home carries on from there.
+  // scene took them (Neti ate at the left, then popped up back where he'd stood): home carries on from there.
   // (Big Ballboi's hamster sits still in the middle, as the scenes leave him. Before the pick-up: it draws him as home
   // will, and with the hamster still where a step had slid him his dots didn't fit the scene's.)
   ballHx_ = ballHy_ = ballHv_ = ballSq_ = 0; ballWasMoving_ = false;

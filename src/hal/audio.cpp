@@ -55,7 +55,7 @@ static constexpr uint32_t AMP_WAKE_MS = 200;
 #define LF_AUDIO_LOG 1   // print each sound played to serial (set 0 to quiet the log once the overnight silence is solved)
 #endif
 
-struct Msg { uint8_t snd; uint8_t vol; uint32_t ms; };   // ms: when the game asked for it
+struct Msg { uint16_t snd; uint8_t vol; uint32_t ms; };   // ms: when the game asked for it
 
 // The sounds themselves (wet bloops, squelches, bubbles) live in the game core: src/game/synth.cpp.
 // A few can play at once (a tap over a coo, the scrub over a pop); the oldest gives way.
@@ -175,7 +175,7 @@ bool audioIdle() { return !ready || (parked && uxQueueMessagesWaiting(q) == 0); 
 
 void audioPlay(lf::Sound s, uint8_t volume) {
   if (!ready || volume == 0) { if (LF_AUDIO_LOG) Serial.printf("[audio] skip %d (%s)\n", (int)s, ready ? "vol 0" : "not ready"); return; }
-  Msg m = {(uint8_t)s, volume, millis()};
+  Msg m = {(uint16_t)s, volume, millis()};
   if (xQueueSend(q, &m, 0) != pdTRUE) {   // never block the game; if full, drop the oldest so the newest still plays
     Msg old; xQueueReceive(q, &old, 0); xQueueSend(q, &m, 0);
   }

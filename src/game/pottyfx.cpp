@@ -225,7 +225,7 @@ inline int stepBob(D t) { return (int)(fl(t * 8) % 2); }
 // ---------------------------------------------------------------------------------------------------------
 void blob(D t) {
   const D tIn = 1.0, tGo = 1.7, tOut = 2.2 + EX();
-  cue(tIn, SND_BOING); cue(1.45, SND_SCRATCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOut, SND_BOING); cue(tOut + 0.6, SND_SPARKLE);
+  cue(tIn, SND_P_BLOB_HOPIN); cue(1.45, SND_P_BLOB_SQUEEZE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_BLOB_PLOP); cue(tOut, SND_P_BLOB_HOPOUT); cue(tOut + 0.6, SND_P_BLOB_DONE);
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
   box(BEFORE + landed);
   open();
@@ -258,9 +258,9 @@ D wobRow(D k) { return jr(sin(wobT * 16 + k * 5) * wobA); }
 // then hops back out and rolls home. (The box is the big one for him, see bigBox: he's exactly as wide as its inside.)
 void blobbert(D t) {
   const D tHop = 0.8, tIn = 1.5, tGo = 2.1, tOut = 3.9 + EX(), tBack = tOut + 0.7, tHome = tBack + 1.0;
-  cue(tHop, SND_BOING); cue(tIn, SND_STRETCH); cue(tGo - 0.3, SND_SCRATCH);
-  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  cue(tOut, SND_BOING); cue(tHome, SND_SPARKLE);
+  cue(tHop, SND_P_BBT_HOP); cue(tIn, SND_P_BBT_FLOP); cue(tGo - 0.3, SND_P_BBT_STRAIN);
+  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_BBT_PLOP);
+  cue(tOut, SND_P_BBT_OUT); cue(tHome, SND_P_BBT_DONE);
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
   box(BEFORE + landed);
   open();
@@ -304,7 +304,7 @@ void boxMochi(D x, D y, D w, D h, bool shut) {   // Mochi squeezed into a box sh
 }
 void mochi(D t) {
   const D tHop = 0.7, tOn = 1.2, tIn = 2.0, tGo = 2.3, tOut = 2.8 + EX(), tLand = tOut + 0.5, tPop = tLand + 0.4;
-  cue(tHop, SND_BOUNCE); cue(tOn + 0.1, SND_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOut, SND_BOUNCE); cue(tPop, SND_BOING); cue(tPop + 0.6, SND_SPARKLE);
+  cue(tHop, SND_P_MOCHI_HOP); cue(tOn + 0.1, SND_P_MOCHI_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_MOCHI_PLOP); cue(tOut, SND_P_MOCHI_SNAP); cue(tPop, SND_P_MOCHI_BOING); cue(tPop + 0.6, SND_P_MOCHI_DONE);
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
   box(BEFORE + (t >= tOut ? NP : 0));
   open();
@@ -352,7 +352,7 @@ void cheeksPuffed(D x, D top, D R, bool shut) {
 }
 void cheeks(D t) {
   const D tPuff = 0.9, tUp = 1.6, tGo = 2.8, tDown = 3.2 + EX();
-  cue(tPuff, SND_BLOW); cue(tUp, SND_WHOOSH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tDown, SND_GULP); cue(tDown + 0.7, SND_BOUNCE); cue(tDown + 1.5, SND_SPARKLE);
+  cue(tPuff, SND_P_CHEEK_PUFF); cue(tUp, SND_P_CHEEK_FLOAT); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_CHEEK_PLOP); cue(tDown, SND_P_CHEEK_DEFLATE); cue(tDown + 0.7, SND_P_CHEEK_LAND); cue(tDown + 1.5, SND_P_CHEEK_DONE);
   D x = X0, lift = 0, r = 0;
   int stepFoot = -1;
   if (t < tPuff) { const D k = pr(t, 0, tPuff); x = jr(lerp(X0, 16, k)); const int ph = (int)fl(k * 8); if (ph % 2) { lift = 1; stepFoot = (ph / 2) % 2; } }
@@ -398,9 +398,9 @@ void bean(D t) {
   constexpr D BACK = 0.55, HOME = 0.6, SETTLE = 0.3;
   const D tLeft = tRun + NP * L;                   // off across to the left wall
   const D tOff = tLeft + BACK, tHome = tOff + HOME;
-  cue(0.1, SND_BOUNCE);
-  for (int k = 0; k < NP; k++) { cue(tRun + k * L, SND_BOING); cue(tRun + k * L + 0.35, SND_PLOP); cue(tRun + k * L + L / 2, SND_BOUNCE); }
-  cue(tOff, SND_BOING); cue(tHome, SND_BOUNCE); cue(tHome + SETTLE + 0.1, SND_SPARKLE);
+  cue(0.1, SND_P_BEAN_WINDUP);
+  for (int k = 0; k < NP; k++) { cue(tRun + k * L, SND_P_BEAN_LEAP); cue(tRun + k * L + 0.35, SND_P_BEAN_PLOP); cue(tRun + k * L + L / 2, SND_P_BEAN_BONK); }
+  cue(tOff, SND_P_BEAN_BONK); cue(tHome, SND_P_BEAN_LAND); cue(tHome + SETTLE + 0.1, SND_P_BEAN_DONE);
   D x = X0, lift = 0, tilt = 0; int shape = 0, bonk = 0;   // bonk: -1 against the left wall, 1 the right
   if (t < tRun) { const D k = pr(t, 0, tRun); x = jr(lerp(X0, xBox, k)); lift = hop(k, 2, 5); shape = lift >= 3 ? 1 : (k > 0.4 && lift < 1) ? -1 : 0; tilt = jr(sin(k * 2 * PI)); }
   else if (t < tLeft) {
@@ -439,7 +439,7 @@ void bean(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void bun(D t) {
   const D tOn = 1.4, tGo = 1.9, tOff = 2.3 + EX(), tHome = tOff + 1.2;
-  cue(0.3, SND_BOUNCE); cue(0.9, SND_BOUNCE); cue(tOn, SND_SPLAT); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOff, SND_BOUNCE); cue(tHome, SND_SPARKLE);
+  cue(0.3, SND_P_BUN_TUMBLE); cue(0.9, SND_P_BUN_TUMBLE); cue(tOn, SND_P_BUN_FLUMP); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_BUN_PLOP); cue(tOff, SND_P_BUN_UP); cue(tHome, SND_P_BUN_DONE);
   D cx = X0 + 7, cy = FL - 5, ang = 0;
   if (t < tOn) { const D k = ez(pr(t, 0, tOn)); cx = lerp(X0 + 7, 34, k); ang = k * PI; cy = lerp(FL - 5, FL - 9, k) - fabs(sin(k * 2 * PI)) * 2; }
   else if (t < tOff) { cx = 34; cy = FL - 9; ang = PI; }
@@ -455,11 +455,11 @@ void bun(D t) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// CURLY: a little teapot. Walks up to the box, tips over, and pours them out of his spout; the lid rattles.
+// NETI: a little teapot. Walks up to the box, tips over, and pours them out of his spout; the lid rattles.
 // ---------------------------------------------------------------------------------------------------------
-void curly(D t) {
+void neti(D t) {
   const D tTip = 1.0, tGo = 1.8, tUp = 2.2 + EX(), tHome = tUp + 1.4;
-  cue(tTip, SND_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tUp + 0.1, SND_COO_SOFT); cue(tHome, SND_SPARKLE);
+  cue(tTip, SND_P_NETI_TIP); cue(tGo - 0.3, SND_P_NETI_LID); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_NETI_PLOP); cue(tUp + 0.1, SND_P_NETI_RIGHT); cue(tHome, SND_P_NETI_DONE);
   D x = X0, ang = 0;
   if (t < tTip) { x = jr(lerp(X0, 17, pr(t, 0, tTip))); }
   else if (t < tUp) { x = 17; ang = ez(pr(t, tTip, tTip + 0.6)) * 0.85; }
@@ -535,9 +535,9 @@ void dapper(D t) {
   // in the box swirls away; then hops over to the sink and washes his hands
   const D tSit = 1.7, tGo = dpPoop(0), tOff = dpPoop(NP - 1) + 0.6, tBeside = tOff + 0.5, tPull = tBeside + 0.1,
           tSwirl = tPull + 0.25, tGone = tSwirl + 0.95, tSink = tGone + 0.45, tWash = tSink + 0.2, tDone = tWash + 1.8;
-  cue(tSit, SND_BOUNCE); cue(DP_READ, SND_PAGE); for (int k = 0; k < NP; k++) { cue(dpFlip(k), SND_PAGE); cue(dpPoop(k), SND_PLOP); } cue(tOff, SND_BOUNCE);
-  cue(tPull, SND_KEY); cue(tSwirl, SND_WHOOSH); cue(tSwirl + 0.35, SND_BUBBLE); cue(tGone - 0.1, SND_BUBBLE); cue(tSink, SND_BOUNCE);
-  cue(tWash, SND_BUBBLE); cue(tWash + 0.8, SND_BUBBLE); cue(tDone - 0.2, SND_SPARKLE);
+  cue(tSit, SND_P_DAP_SIT); cue(DP_READ, SND_P_DAP_OPEN); for (int k = 0; k < NP; k++) { cue(dpFlip(k), SND_P_DAP_PAGE); cue(dpPoop(k), SND_P_DAP_PLOP); } cue(tOff, SND_P_DAP_OFF);
+  cue(tPull, SND_P_DAP_LEVER); cue(tSwirl, SND_P_DAP_FLUSH); cue(tSwirl + 0.35, SND_P_DAP_GURGLE); cue(tGone - 0.1, SND_P_DAP_GURGLE); cue(tSink, SND_P_DAP_HOP);
+  cue(tWash, SND_P_DAP_WASH); cue(tWash + 0.8, SND_P_DAP_WASH); cue(tDone - 0.2, SND_P_DAP_DONE);
   // standing hard by the box, his paw on the lever (any nearer and his body would cover it); the sink is a hop away
   constexpr D xBeside = 14, xSink = 10;
   D x = X0, y = FL - 15;
@@ -611,7 +611,7 @@ D loafPath(D s, D& px, D& py, D x) {
 }
 void loaf(D t) {
   const D tUp = 0.9, tGo = 2.4, tBack = 2.8 + EX(), tHome = tBack + 1.6;
-  cue(tUp, SND_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack, SND_STRETCH); cue(tHome - 0.3, SND_SPARKLE);
+  cue(tUp, SND_P_LOAF_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_LOAF_PLOP); cue(tBack, SND_P_LOAF_RETRACT); cue(tHome - 0.3, SND_P_LOAF_DONE);
   D x = 9;
   if (t < tUp) x = jr(lerp(X0, 9, pr(t, 0, tUp - 0.1)));
   else if (t > tBack + 0.9) x = jr(lerp(9, X0, pr(t, tBack + 0.9, tHome)));
@@ -693,8 +693,8 @@ void puddlePour(D k, D x, bool shut) {
 }
 void puddle(D t) {
   const D tAt = 0.6, tIn = tAt + 1.6, tGo = tIn + 0.3, tOut = tGo + 0.4 + EX(), tOff = tOut + 1.6, tHome = tOff + 0.7;
-  cue(tAt, SND_SPLAT); cue(tAt + 0.3, SND_BUBBLE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  cue(tOut + 0.2, SND_BUBBLE); cue(tOff, SND_SPLAT); cue(tHome, SND_SPARKLE);
+  cue(tAt, SND_P_PUDDLE_POUR); cue(tIn, SND_P_PUDDLE_SETTLE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_PUDDLE_PLOP);
+  cue(tOut + 0.2, SND_P_PUDDLE_UNPOUR); cue(tOff, SND_P_PUDDLE_LAND); cue(tHome, SND_P_PUDDLE_DONE);
   const D wallX = BX - 20;   // their left column, pressed up to the box's wall
   int landed = 0; for (int k = 0; k < NP; k++) landed += t >= tGo + k * G;
   box(BEFORE + landed);   // (hidden under them while they're in the box: left behind when they pour back out)
@@ -717,7 +717,7 @@ void puddle(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void jelly(D t) {
   const D tSwim = 0.3, tOver = 2.0, tGo = 2.6, tBack = 3.1 + EX(), tHome = tBack + 1.6;   // (a moment's hover over the box before he goes)
-  for (int i = 0; i < 4; i++) cue(tSwim + i * 0.45, SND_BLOW); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack + 1.3, SND_BOUNCE); cue(tHome, SND_SPARKLE);
+  for (int i = 0; i < 4; i++) cue(tSwim + i * 0.45, SND_P_JELLY_PULSE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_JELLY_PLOP); cue(tBack + 1.3, SND_P_JELLY_LAND); cue(tHome, SND_P_JELLY_DONE);
   D x = X0, lift = 0, w = 14, h = 14;
   const D pulse = fmod(t * 2.2, 1);   // each swim stroke: squeeze (narrow, tall), then glide
   const bool swim = t >= tSwim && t < tBack + 1.3;
@@ -747,7 +747,7 @@ void jelly(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void sprout(D t) {
   const D tSpin = 0.6, tLift = 1.2, tGo = 2.4, tBack = 2.8 + EX(), tLand = tBack + 1.3;
-  cue(tSpin, SND_WHOOSH); cue(tLift + 0.4, SND_WHOOSH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack + 0.4, SND_WHOOSH); cue(tLand, SND_BOUNCE); cue(tLand + 0.4, SND_SPARKLE);
+  cue(tSpin, SND_P_SPROUT_SPIN); cue(tLift + 0.4, SND_P_SPROUT_LIFT); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_SPROUT_PLOP); cue(tBack + 0.4, SND_P_SPROUT_HOME); cue(tLand, SND_P_SPROUT_LAND); cue(tLand + 0.4, SND_P_SPROUT_DONE);
   D x = X0, lift = 0;
   if (t < tLift) { x = X0; }
   else if (t < tGo - 0.1) { const D k = ez(pr(t, tLift, tGo - 0.1)); x = jr(lerp(X0, 26, k)); lift = jr(k * 11); }
@@ -774,8 +774,8 @@ void sprout(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void spiky(D t) {
   const D tThrow = 0.7, tStick = 1.0, tHop = 1.4, tOn = 2.0, tGo = 2.4, tOff = 2.8 + EX(), tBackPot = tOff + 0.6, tDrop = tBackPot + 0.5, tEnd = tDrop + 0.6;
-  cue(tThrow, SND_BOING); cue(tStick, SND_SPLAT); cue(tHop, SND_BOUNCE); cue(tOn, SND_SPLAT); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  cue(tOff, SND_BOUNCE); cue(tDrop + 0.3, SND_BOING); cue(tEnd, SND_SPARKLE);
+  cue(tThrow, SND_P_SPIKY_THROW); cue(tStick, SND_P_SPIKY_STICK); cue(tHop, SND_P_SPIKY_HOP); cue(tOn, SND_P_SPIKY_POTON); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_SPIKY_PLOP);
+  cue(tOff, SND_P_SPIKY_POTOFF); cue(tDrop + 0.3, SND_P_SPIKY_CATCH); cue(tEnd, SND_P_SPIKY_DONE);
   const D home = X0;
   // the cactus
   D cxp = home, cyp = FL - 12, wob = 0;
@@ -808,7 +808,7 @@ void spiky(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void puff(D t) {
   const D tLet = 0.5, tIn = 2.0, tGo = 2.3, tOut = 2.7 + EX(), tHome = tOut + 1.0;
-  cue(tLet, SND_BLOW); cue(tLet + 0.4, SND_WHOOSH); cue(tLet + 0.9, SND_WHOOSH); cue(tIn, SND_BOUNCE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOut, SND_POOF); cue(tHome, SND_SPARKLE);
+  cue(tLet, SND_P_PUFF_LETGO); cue(tLet + 0.4, SND_P_PUFF_ZIP); cue(tLet + 0.9, SND_P_PUFF_ZIP); cue(tIn, SND_P_PUFF_LAND); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_PUFF_PLOP); cue(tOut, SND_P_PUFF_INFLATE); cue(tHome, SND_P_PUFF_DONE);
   D cx = X0 + 9, by = FL, w = 19, h = 13;
   if (t < tLet) {}
   else if (t < tIn) {
@@ -877,7 +877,7 @@ void sloshPut(D x, D y, D turn, D q, int lump, bool shut) {
 }
 void slosh(D t) {
   const SloshT T = sloshTimes(X0, NP);
-  cue(T.tUp, SND_BOUNCE); for (int k = 0; k < NP; k++) { cue(T.tSink + k * G, SND_BUBBLE); cue(T.tSink + k * G + SL_SINK, SND_PLOP); } cue(T.tOff, SND_BOUNCE); cue(T.tHome, SND_SPARKLE);
+  cue(T.tUp, SND_P_SLOSH_UP); for (int k = 0; k < NP; k++) { cue(T.tSink + k * G, SND_P_SLOSH_SINK); cue(T.tSink + k * G + SL_SINK, SND_P_SLOSH_PLOP); } cue(T.tOff, SND_P_SLOSH_OFF); cue(T.tHome, SND_P_SLOSH_DONE);
   // where he is, how far over he's rolled, where his liquid is, at any moment of the trip
   const D endX = sloshEnd(X0), d1 = SL_HOP - X0, d2 = endX - SL_OFF;
   auto pose = [&](D tt, D& x, D& y, D& turn, D& q) {
@@ -956,7 +956,7 @@ void accordion(D cx, D bottom, int w, int h, D lean, bool shut) {
 }
 void wobbles(D t) {
   const D tGo = 2.3, tBack = 2.8 + EX(), T1 = 0.6, T2 = 1.9;
-  cue(T1, SND_BOING); cue(T2 - 0.2, SND_BOUNCE); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack, SND_BOING); cue(tBack + 1.3, SND_BOUNCE); cue(tBack + 1.7, SND_SPARKLE);
+  cue(0.05, SND_P_WOB_WHEEZE); cue(T1, SND_P_WOB_SPRING); cue(T2 - 0.15, SND_P_WOB_LAND); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_WOB_PLOP); cue(tBack, SND_P_WOB_BACK); cue(tBack + 1.3, SND_P_WOB_LAND); cue(tBack + 1.7, SND_P_WOB_DONE);
   box(BEFORE + (t >= tBack ? NP : 0));
   open();
   constexpr D xBox = BX_WIDE + 8;         // the middle of the box (a big one for him: see render)
@@ -994,7 +994,7 @@ void wobbles(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void mallow(D t) {
   const D tStick = 0.4, tUp = 1.0, tOver = 1.8, tGo = 2.1, tBack = 2.6 + EX(), tDown = tBack + 0.8, tOut = tDown + 0.5;
-  cue(tStick + 0.3, SND_NOPE); cue(tUp, SND_WHOOSH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack, SND_WHOOSH); cue(tDown, SND_BOUNCE); cue(tOut + 0.3, SND_SPARKLE);
+  cue(tStick + 0.3, SND_P_MALLOW_EEK); cue(tUp, SND_P_MALLOW_LIFT); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_MALLOW_PLOP); cue(tBack, SND_P_MALLOW_BACK); cue(tDown, SND_P_MALLOW_DOWN); cue(tOut + 0.3, SND_P_MALLOW_DONE);
   D x = X0, lift = 0, stickY = -12;
   if (t < tStick) stickY = -12;
   else if (t < tUp) { stickY = lerp(-12, FL - 14, ez(pr(t, tStick, tStick + 0.4))); }
@@ -1022,8 +1022,8 @@ void mallow(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void toasty(D t) {
   const D tPop = 1.0, P = 0.8;
-  for (int k = 0; k < NP; k++) { cue(tPop + k * P, SND_BOING); cue(tPop + k * P + 0.7, SND_PLOP); }
-  const D tEnd = tPop + NP * P + 0.2; cue(tEnd, SND_SPARKLE);
+  for (int k = 0; k < NP; k++) { cue(tPop + k * P, SND_P_TOAST_POP); cue(tPop + k * P + 0.7, SND_P_TOAST_PLOP); }
+  const D tEnd = tPop + NP * P + 0.2; cue(tEnd, SND_P_TOAST_DONE);
   D x = 14, y = FL - 8;
   if (t < tPop - 0.2) { x = jr(lerp(X0, 14, pr(t, 0, tPop - 0.3))); y -= stepBob(t) * (t < tPop - 0.3); }
   else if (t > tEnd) x = jr(lerp(14, X0, pr(t, tEnd, tEnd + 0.9)));
@@ -1062,14 +1062,14 @@ bool mbAt(D x0, int k, D s, D& px, D& py, int& hit, D* hitT = nullptr) {
 D mbFlight(D x0) { D h[MB_N]; D px, py; int hit; mbAt(x0, 0, 0, px, py, hit, h); return h[MB_N - 1]; }
 void marshy(D t) {
   const D x = X0, tGo = 1.0, tFlip = 1.6 + EX(), FLT = mbFlight(x);
-  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
+  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_MARSHY_DROP);
   for (int k = 0; k < NP; k++) {
     const D t0 = tFlip + k * MB_LAUNCH; D h[MB_N], px, py; int hit; mbAt(x, k, 0, px, py, hit, h);
-    cue(t0, SND_BOING);
-    for (int i = 1; i < MB_N; i++) cue(t0 + h[i], i == 3 ? SND_BOING : SND_BOUNCE);
-    cue(t0 + FLT + 0.4, SND_PLOP);
+    cue(t0, SND_P_MARSHY_FLIP);
+    for (int i = 1; i < MB_N; i++) cue(t0 + h[i], i == 3 ? SND_P_MARSHY_BONK : SND_P_MARSHY_PING);
+    cue(t0 + FLT + 0.4, SND_P_MARSHY_PLOP);
   }
-  const D tEnd = tFlip + (NP - 1) * MB_LAUNCH + FLT + 0.6; cue(tEnd, SND_SPARKLE);
+  const D tEnd = tFlip + (NP - 1) * MB_LAUNCH + FLT + 0.6; cue(tEnd, SND_P_MARSHY_DONE);
   int landed = 0; bool bonk = false, flip = false;
   for (int k = 0; k < NP; k++) {
     const D t0 = tFlip + k * MB_LAUNCH;
@@ -1111,7 +1111,7 @@ void marshy(D t) {
 D boopRnd(int i) { const D s = sin((FROM.seed % 10007 + i * 31) * 12.9898 + 4.1) * 43758.5453; return s - floor(s); }
 void boop(D t) {
   const D tCork = 0.8, tB = 1.3, BD = 1.4, tShut = tB + BD + EX() + 0.1;
-  cue(tCork, SND_POOF); for (int k = 0; k < NP; k++) { cue(tB + k * G, SND_BUBBLE); cue(tB + k * G + BD, SND_POOF); cue(tB + k * G + BD + 0.25, SND_PLOP); } cue(tShut, SND_LOCK); cue(tShut + 0.6, SND_SPARKLE);
+  cue(tCork, SND_P_BOOP_CORK); for (int k = 0; k < NP; k++) { cue(tB + k * G, SND_P_BOOP_BUBBLE); cue(tB + k * G + BD, SND_P_BOOP_POP); cue(tB + k * G + BD + 0.25, SND_P_BOOP_PLOP); } cue(tShut, SND_P_BOOP_SHUT); cue(tShut + 0.6, SND_P_BOOP_DONE);
   const D x = jr(lerp(X0, 10, pr(t, 0, 0.6))), y0 = FL - 13;
   D cork = 0;
   if (t >= tCork && t < tShut) cork = jr(ez(pr(t, tCork, tCork + 0.2)) * 7);
@@ -1154,8 +1154,8 @@ void grain(D k, D x0, D y0, D x1, D y1, D up, int v) {
 }
 void fubz(D t) {
   const D tIn = 1.1, tDig = 1.2, tTurn = 2.5, tGo = 2.95, tCover = 3.35 + EX(), tOut = tCover + 1.35, tHome = tOut + 1.2;
-  cue(tIn - 0.3, SND_BOUNCE); for (int i = 0; i < 3; i++) cue(tDig + i * 0.4, SND_SCRATCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP);
-  for (int i = 0; i < 3; i++) cue(tCover + i * 0.4, SND_SCRATCH); cue(tOut, SND_BOUNCE); cue(tHome, SND_SPARKLE);
+  cue(tIn - 0.3, SND_P_FUBZ_UP); for (int i = 0; i < 3; i++) cue(tDig + i * 0.4, SND_P_FUBZ_DIG); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_FUBZ_PLOP);
+  for (int i = 0; i < 3; i++) cue(tCover + i * 0.4, SND_P_FUBZ_BURY); cue(tOut, SND_P_FUBZ_DOWN); cue(tHome, SND_P_FUBZ_DONE);
   // on top: his feet up on the rim of the box (its walls are 3 high)
   const D xTop = BX + (BWD - 17) / 2, yTop = FL - 12 - 4;   // (over the middle of the box: for him it's a big one, see render)
   D x = X0, y = FL - 12; bool flip = false;
@@ -1207,7 +1207,7 @@ void fubz(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void nimbus(D t) {
   const D tUp = 1.4, tGo = 1.8, tBack = 2.4 + EX(), tHome = tBack + 1.4;
-  cue(0.3, SND_WHOOSH); cue(tUp, SND_BUBBLE); for (int k = 0; k < NP; k++) cue(tGo + k * G + 0.45, SND_PLOP); cue(tBack, SND_WHOOSH); cue(tHome, SND_SPARKLE);
+  cue(0.3, SND_P_NIMBUS_RISE); cue(tUp, SND_P_NIMBUS_RAIN); for (int k = 0; k < NP; k++) cue(tGo + k * G + 0.45, SND_P_NIMBUS_HAIL); cue(tBack, SND_P_NIMBUS_HOME); cue(tHome, SND_P_NIMBUS_DONE);
   D x = X0, by = FL - 11;
   const D hover = jr(sin(t * 3) * (1 - pr(t, tHome - 0.4, tHome)));   // (the bobbing dies away as he gets home: he ends where home floats him)
   const D xOver = BX + (BWD - 17) / 2;   // (over the middle of the box)
@@ -1232,7 +1232,7 @@ void nimbus(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void ballboi(D t) {
   const D tUp = 1.2, tHatch = 1.6, tGo = 1.8, tOff = 2.3 + EX(), tHome = tOff + 1.3;
-  cue(0.2, SND_WHOOSH); cue(tUp, SND_BOUNCE); cue(tHatch, SND_UNLOCK); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tOff - 0.2, SND_LOCK); cue(tOff, SND_BOUNCE); cue(tHome, SND_SPARKLE);
+  cue(0.2, SND_P_BALL_ROLL); cue(tUp, SND_P_BALL_HOPON); cue(tHatch, SND_P_BALL_HATCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_BALL_PLOP); cue(tOff - 0.2, SND_P_BALL_SHUT); cue(tOff, SND_P_BALL_HOPOFF); cue(tHome, SND_P_BALL_DONE);
   D x = X0, y = FL - 14;
   const D xOn = BX + (BWD - 17) / 2;   // (on the middle of the box)
   if (t < 0.9) x = jr(lerp(X0, 14, ez(pr(t, 0, 0.9))));
@@ -1258,7 +1258,7 @@ void ballboi(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void bigBlobbert(D t) {
   const D tSq = 0.8, tArm = 1.2, tGo = 2.3, tBack = 2.7 + EX(), tUn = tBack + 0.9;
-  cue(0.2, SND_STRETCH); cue(tArm, SND_STRETCH); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tBack, SND_STRETCH); cue(tUn + 0.4, SND_BOING); cue(tUn + 1.0, SND_SPARKLE);
+  cue(0.2, SND_P_BIGBBT_SQUISH); cue(tArm, SND_P_BIGBBT_ARM); for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_BIGBBT_PLOP); cue(tBack, SND_P_BIGBBT_RETRACT); cue(tUn + 0.4, SND_P_BIGBBT_BOING); cue(tUn + 1.0, SND_P_BIGBBT_DONE);
   D w = 36, h = 25;
   D sq = 0;
   if (t < tSq) sq = ez(pr(t, 0, tSq)); else if (t < tUn) sq = 1; else sq = 1 - ez(pr(t, tUn, tUn + 0.5));
@@ -1302,8 +1302,8 @@ void bigBlobbert(D t) {
 // ---------------------------------------------------------------------------------------------------------
 void bigBallboi(D t) {
   const D tRoll = 0.9, tFire = 1.5, F = 0.8;
-  cue(0.2, SND_WHOOSH); cue(tFire - 0.3, SND_UNLOCK); for (int k = 0; k < NP; k++) { cue(tFire + k * F, SND_POOF); cue(tFire + k * F + 0.65, SND_PLOP); }
-  const D tEnd = tFire + NP * F; cue(tEnd, SND_LOCK); cue(tEnd + 0.8, SND_SPARKLE);
+  cue(0.2, SND_P_BIGBALL_ROLL); cue(tFire - 0.3, SND_P_BIGBALL_HATCH); for (int k = 0; k < NP; k++) { cue(tFire + k * F, SND_P_BIGBALL_FIRE); cue(tFire + k * F + 0.65, SND_P_BIGBALL_PLOP); }
+  const D tEnd = tFire + NP * F; cue(tEnd, SND_P_BIGBALL_SHUT); cue(tEnd + 0.8, SND_P_BIGBALL_DONE);
   D x = 6;
   if (t < tRoll) x = jr(lerp(6, 0, ez(pr(t, 0, tRoll))));
   else if (t < tEnd + 0.2) x = 0;
@@ -1327,8 +1327,8 @@ void bigBallboi(D t) {
 constexpr D BEAM = 1.4;   // as long as SND_BEAM
 void alien(D t) {
   const D tGo = 0.6, tGun = 1.4 + EX(), tBeam = tGun + 0.4, tPop = tBeam + BEAM, tAway = tPop + 0.8;
-  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_PLOP); cue(tGun, SND_KEY); cue(tBeam, SND_BEAM); cue(tPop, SND_POOF);
-  for (int k = 0; k < NP; k++) cue(tPop + 0.3 + k * 0.1, SND_PLOP); cue(tAway, SND_SPARKLE);
+  for (int k = 0; k < NP; k++) cue(tGo + k * G, SND_P_ALIEN_PLOP); cue(tGun, SND_P_ALIEN_GUN); cue(tBeam, SND_BEAM); cue(tPop, SND_P_ALIEN_POP);
+  for (int k = 0; k < NP; k++) cue(tPop + 0.3 + k * 0.1, SND_P_ALIEN_DROP); cue(tAway, SND_P_ALIEN_DONE);
   const D x = 3, y = 3;
   // the pile where he went: just right of him; then carried in a bubble over the box
   const D px0 = 22, py0 = FL - 1;
@@ -1361,36 +1361,36 @@ void alien(D t) {
   if (t >= tAway - 0.2 && t < tAway + 0.3) spark(gx + 1, gy - 3);
 }
 
-struct Entry { void (*fn)(D); D base; D perExtra; const char* title; };
+struct Entry { void (*fn)(D); D base; D perExtra; const char* title; Sound plop; };
 // base: the length of a one-poop trip; perExtra: added for each poop after the first
 const Entry TABLE[] = {
-  {nullptr, 0, 0, ""},
-  {blob, 3.6, G, "Squeeze in"},
-  {blobbert, 6.2, G, "Hop in"},
-  {mochi, 5.0, G, "Boxed up"},
-  {cheeks, 4.9, G, "Balloon cheeks"},
-  {bean, 3.5, 0.8, "Leap and drop"},
-  {bun, 3.9, G, "Tumble bun"},
-  {curly, 3.8, G, "I'm a little teapot"},
-  {dapper, 9.0, 1.0, "The gentleman's toilet"},   // (a page turned for every poop, then he flushes)
-  {loaf, 4.6, G, "Long loaf"},
-  {puddle, 5.2, G, "Over the wall"},   // (in over the wall, go, and back out the same way)
-  {jelly, 4.9, G, "Jellyfish swim"},
-  {sprout, 4.7, G, "Helicopter leaf"},
-  {spiky, 5.1, G, "Ceiling cactus, pot hat"},
-  {puff, 3.9, G, "Let-go balloon"},
-  {slosh, 4.0, G, "Lava lamp"},   // (his length is sloshTimes': it goes by how far he rolls)
-  {wobbles, 5.0, G, "Squeezebox"},
-  {mallow, 4.2, G, "Toasting stick"},
-  {toasty, 2.9, 0.8, "Pop-up toaster"},
-  {marshy, 4.6, G + 0.7, "Pinball"},   // (1.6 + flight ~2.4 + 0.6)
-  {boop, 3.5, G, "Magic bubbles"},
-  {fubz, 6.2, G, "Proper cat"},
-  {nimbus, 4.1, G, "Hailstorm"},
-  {ballboi, 4.0, G, "Ball hatch"},
-  {bigBlobbert, 4.8, G, "Goo arm"},
-  {bigBallboi, 3.6, 0.8, "Pellet cannon"},
-  {alien, 4.6, G, "Gravity gun"},
+  {nullptr, 0, 0, "", SND_PLOP},
+  {blob, 3.6, G, "Squeeze in", SND_P_BLOB_PLOP},
+  {blobbert, 6.2, G, "Hop in", SND_P_BBT_PLOP},
+  {mochi, 5.0, G, "Boxed up", SND_P_MOCHI_PLOP},
+  {cheeks, 4.9, G, "Balloon cheeks", SND_P_CHEEK_PLOP},
+  {bean, 3.5, 0.8, "Leap and drop", SND_P_BEAN_PLOP},
+  {bun, 3.9, G, "Tumble bun", SND_P_BUN_PLOP},
+  {neti, 3.8, G, "I'm a little teapot", SND_P_NETI_PLOP},
+  {dapper, 9.0, 1.0, "The gentleman's toilet", SND_P_DAP_PLOP},   // (a page turned for every poop, then he flushes)
+  {loaf, 4.6, G, "Long loaf", SND_P_LOAF_PLOP},
+  {puddle, 5.2, G, "Over the wall", SND_P_PUDDLE_PLOP},   // (in over the wall, go, and back out the same way)
+  {jelly, 4.9, G, "Jellyfish swim", SND_P_JELLY_PLOP},
+  {sprout, 4.7, G, "Helicopter leaf", SND_P_SPROUT_PLOP},
+  {spiky, 5.1, G, "Ceiling cactus, pot hat", SND_P_SPIKY_PLOP},
+  {puff, 3.9, G, "Let-go balloon", SND_P_PUFF_PLOP},
+  {slosh, 4.0, G, "Lava lamp", SND_P_SLOSH_PLOP},   // (his length is sloshTimes': it goes by how far he rolls)
+  {wobbles, 5.0, G, "Squeezebox", SND_P_WOB_PLOP},
+  {mallow, 4.2, G, "Toasting stick", SND_P_MALLOW_PLOP},
+  {toasty, 2.9, 0.8, "Pop-up toaster", SND_P_TOAST_PLOP},
+  {marshy, 4.6, G + 0.7, "Pinball", SND_P_MARSHY_PLOP},   // (1.6 + flight ~2.4 + 0.6)
+  {boop, 3.5, G, "Magic bubbles", SND_P_BOOP_PLOP},
+  {fubz, 6.2, G, "Proper cat", SND_P_FUBZ_PLOP},
+  {nimbus, 4.1, G, "Hailstorm", SND_P_NIMBUS_HAIL},
+  {ballboi, 4.0, G, "Ball hatch", SND_P_BALL_PLOP},
+  {bigBlobbert, 4.8, G, "Goo arm", SND_P_BIGBBT_PLOP},
+  {bigBallboi, 3.6, 0.8, "Pellet cannon", SND_P_BIGBALL_PLOP},
+  {alien, 4.6, G, "Gravity gun", SND_P_ALIEN_DROP},
 };
 static_assert(sizeof(TABLE) / sizeof(TABLE[0]) == P_COUNT, "one routine per look");
 
@@ -1461,6 +1461,8 @@ int endX(int r, int x0) {
     default: return start;
   }
 }
+
+Sound plop(int r) { return r > P_NONE && r < P_COUNT ? TABLE[r].plop : SND_PLOP; }
 
 const char* title(int r) { return r > P_NONE && r < P_COUNT ? TABLE[r].title : ""; }
 

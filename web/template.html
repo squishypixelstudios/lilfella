@@ -183,7 +183,7 @@ const WASM_B64 = "__WASM__";
   }
   function play(code) {
     if (!ac || !sound) return;
-    const id = code & 255, vol = (code >> 8) || 4;
+    const id = (code & 255) | ((code >> 16) << 8), vol = ((code >> 8) & 255) || 4;
     const b = take(id); if (!b) return;
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = b; g.gain.value = [0, .03, .065, .125, .25, .45][vol > 5 ? 5 : vol];
@@ -214,8 +214,9 @@ const WASM_B64 = "__WASM__";
     const h = +b.dataset.age;
     if (h === 0) X.debug_act(8); else X.set_age_hours(h);
   }));
-  { const names = 'Tap,Coo soft,Coo,Coo loud,Pet,Eat,Gift,Scoop,Blow,Boing,Win,Lose,Sad,Melt,Scratch,Yawn,Poof,Grumble,Key,Menu,Back,Page,Nope,Light on,Light off,Sick,Gulp,Medicine,Heart,Plop,Scrub,Bubble,Splat,Sparkle,Bounce,Stretch,Whoosh,Lock,Unlock,Level up,Yum,Beam,Pet Blobbert,Pet Mochi,Pet Cheeks,Pet Bean,Pet Bun,Pet Curly,Pet Sprout,Pet Slosh,Pet Wobbles,Pet Mallow,Pet Toasty,Pet Dapper,Pet Loaf,Pet Puddle,Pet Jelly,Pet SpikyBoi,Pet Puff,Pet Marshy,Pet Boop,Pet Fubz,Pet Nimbus,Pet Ballboi,Pet Big Blobbert,Pet Big Ballboi,Pet Alien Cat,Title 1,Title 2,Title 3,Title 4,Title 5,Title 6,Title 7,Title 8'.split(','), board = document.getElementById('sndboard');
-    names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.addEventListener('click', () => { audioOn(); const was = sound; sound = true; play(i | 3 << 8); sound = was; }); board.appendChild(b); }); }
+  { const names = 'Tap,Coo soft,Coo,Coo loud,Pet,Eat,Gift,Scoop,Blow,Boing,Win,Lose,Sad,Melt,Scratch,Yawn,Poof,Grumble,Key,Menu,Back,Page,Nope,Light on,Light off,Sick,Gulp,Medicine,Heart,Plop,Scrub,Bubble,Splat,Sparkle,Bounce,Stretch,Whoosh,Lock,Unlock,Level up,Yum,Beam,Pet Blobbert,Pet Mochi,Pet Cheeks,Pet Bean,Pet Bun,Pet Neti,Pet Sprout,Pet Slosh,Pet Wobbles,Pet Mallow,Pet Toasty,Pet Dapper,Pet Loaf,Pet Puddle,Pet Jelly,Pet SpikyBoi,Pet Puff,Pet Marshy,Pet Boop,Pet Fubz,Pet Nimbus,Pet Ballboi,Pet Big Blobbert,Pet Big Ballboi,Pet Alien Cat,Title 1,Title 2,Title 3,Title 4,Title 5,Title 6,Title 7,Title 8'.split(','), board = document.getElementById('sndboard');
+    for (let id = X.snd_first(); id < X.snd_count(); id++) { const m = new Uint8Array(X.memory.buffer); let p = X.snd_name(id), s = ''; while (m[p]) s += String.fromCharCode(m[p++]); names.push(s); }
+    names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.addEventListener('click', () => { audioOn(); const was = sound; sound = true; play((i & 255) | 3 << 8 | (i >> 8) << 16); sound = was; }); board.appendChild(b); }); }
   document.querySelectorAll('[data-dbg]').forEach(b => b.addEventListener('click', () => X.debug_act(+b.dataset.dbg)));
   document.getElementById('speed').addEventListener('change', e => X.timescale(+e.target.value));
   const sndBtn = document.getElementById('snd');

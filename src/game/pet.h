@@ -73,6 +73,8 @@ constexpr float PET_WINDOW = 30 * 60.0f;
 constexpr float WAKE_COST_FIRST = 6.0f;
 constexpr float WAKE_COST_STEP = 8.0f;
 constexpr float WAKE_COST_CAP = 85.0f;
+// Upset: trust below 1 heart (more than this much of the 100 lost). It ends once trust is back to 1 heart.
+constexpr float UPSET_RESENT = 75.0f;
 constexpr float WAKE_LOST_FRAC = 0.05f;   // of their night (half an hour of a Lil Fella's 10 hours): 3 = the light sickness's 15%
 constexpr float WAKE_UP_SECS = 30.0f;   // up this long on the home screen after a wake-up (kept up while you feed or play), then back to sleep
 constexpr int WAKE_CLOCK_AT = 3;        // this many in a night: the clock blinks 12:00, and the next morning they ask CLOCK?

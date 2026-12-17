@@ -5,7 +5,7 @@
 
 namespace lf {
 
-enum Sound : uint8_t {
+enum Sound : uint16_t {
   SND_TAP, SND_COO_SOFT, SND_COO, SND_COO_LOUD, SND_PET, SND_EAT, SND_COIN,
   SND_SCOOP, SND_BLOW, SND_BOING, SND_WIN, SND_LOSE, SND_SAD, SND_MELT,
   SND_SCRATCH, SND_YAWN, SND_POOF, SND_GRUMBLE,
@@ -15,11 +15,20 @@ enum Sound : uint8_t {
   SND_WHOOSH, SND_LOCK, SND_UNLOCK, SND_LEVEL, SND_YUM, SND_BEAM,
   // petting: each look's own happy noise (SND_PET above is Lil Blob's; Game::petSound picks)
   SND_PET_BLOBBERT, SND_PET_MOCHI, SND_PET_CHEEKS,
-  SND_PET_BEAN, SND_PET_BUN, SND_PET_CURLY, SND_PET_SPROUT, SND_PET_SLOSH, SND_PET_WOBBLES, SND_PET_MALLOW, SND_PET_TOASTY,
+  SND_PET_BEAN, SND_PET_BUN, SND_PET_NETI, SND_PET_SPROUT, SND_PET_SLOSH, SND_PET_WOBBLES, SND_PET_MALLOW, SND_PET_TOASTY,
   SND_PET_DAPPER, SND_PET_LOAF, SND_PET_PUDDLE, SND_PET_JELLY, SND_PET_SPIKY, SND_PET_PUFF,
   SND_PET_MARSHY, SND_PET_BOOP, SND_PET_FUBZ, SND_PET_NIMBUS, SND_PET_BALLBOI,
   SND_PET_BIG_BLOBBERT, SND_PET_BIG_BALLBOI, SND_PET_ALIEN_CAT,
-  SND_TITLE1, SND_TITLE2, SND_TITLE3, SND_TITLE4, SND_TITLE5, SND_TITLE6, SND_TITLE7, SND_TITLE8, SND_COUNT   // (what each one sounds like: synth.cpp)
+  SND_TITLE1, SND_TITLE2, SND_TITLE3, SND_TITLE4, SND_TITLE5, SND_TITLE6, SND_TITLE7, SND_TITLE8,   // (what each one sounds like: synth.cpp)
+  // every look's own meal, trip to the box, YEET set and the secret looks' voices (names and notes: scene_sounds.inc)
+#define X1(name, ...) SND_##name,
+#define X2(name, ...) SND_##name,
+#define XP(name, ...) SND_##name,
+#include "scene_sounds.inc"
+#undef X1
+#undef X2
+#undef XP
+  SND_COUNT
 };
 
 struct DateTime {
@@ -38,7 +47,7 @@ class Platform {
   // True once per press of the device's PWR or BOOT button (screen on/off).
   virtual bool powerButton() { return false; }
   // The device's battery: charge left in percent (0..100), or -1 if it can't be read / there is none.
-  // Power check (Settings > About > POWER): how the device has been looking after its battery since it started.
+  // Power check (Settings > Battery): how the device has been looking after its battery since it started.
   struct PowerStats {
     uint32_t upS = 0, asleepS = 0;          // seconds since start; of those, seconds the processor was asleep
     uint32_t naps = 0, napsTouch = 0, napsButton = 0;   // times it slept (screen off); woken early by a touch / BOOT
@@ -57,6 +66,8 @@ class Platform {
   virtual bool powerStats(PowerStats& s) { (void)s; return false; }   // false: nothing to show (the simulator, the web)
   virtual int batteryPercent() { return -1; }
   virtual bool batteryCharging() { return false; }
+  // Is power coming in over USB right now (charging or already full)? Read fresh: see the plug-in guard in Game::frame.
+  virtual bool usbPower() { return false; }
   // Battery-backed clock. Returns false if the clock lost power / was never set.
   virtual bool rtcGet(DateTime& dt) = 0;
   virtual void rtcSet(const DateTime& dt) = 0;

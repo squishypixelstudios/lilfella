@@ -12,7 +12,7 @@ namespace pottyfx {
 // one routine per look, in the same order as the game's Form enum (F_BABY = 1 ... F_BB_ALIEN = 26)
 enum Routine : uint8_t {
   P_NONE,
-  P_BLOB, P_BLOBBERT, P_MOCHI, P_CHEEKS, P_BEAN, P_BUN, P_CURLY, P_DAPPER, P_LOAF, P_PUDDLE, P_JELLY, P_SPROUT,
+  P_BLOB, P_BLOBBERT, P_MOCHI, P_CHEEKS, P_BEAN, P_BUN, P_NETI, P_DAPPER, P_LOAF, P_PUDDLE, P_JELLY, P_SPROUT,
   P_SPIKY, P_PUFF, P_SLOSH, P_WOBBLES, P_MALLOW, P_TOASTY, P_MARSHY, P_BOOP, P_FUBZ, P_NIMBUS, P_BALLBOI,
   P_BIG_BLOBBERT, P_BIG_BALLBOI, P_ALIEN,
   P_COUNT
@@ -42,6 +42,8 @@ int endX(int r, int x0);
 // does routine r start from where the fella stood, on home's own row, however far right that is? (Else a fella
 // standing well to the right is slid over to its mark first, and it draws them a row lower than home does.)
 bool startsInPlace(int r);
+// the sound of one landing, this routine's own
+Sound plop(int r);
 // the routine's name for previews ("Squeeze in", "Hop in", ...)
 const char* title(int r);
 

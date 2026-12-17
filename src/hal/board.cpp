@@ -722,6 +722,13 @@ bool EspPlatform::powerStats(lf::Platform::PowerStats& s) {
   return true;
 }
 bool EspPlatform::batteryCharging() { battPoll(); return battChg; }
+// AXP2101 status 1, bit 5: power is coming in over USB. A read that fails keeps the last good answer.
+bool EspPlatform::usbPower() {
+  static bool was = false;
+  uint8_t st = 0;
+  if (haveAxp && rd(ADDR_AXP2101, 0x00, &st, 1)) was = (st & 0x20) != 0;
+  return was;
+}
 
 static Preferences prefs;
 

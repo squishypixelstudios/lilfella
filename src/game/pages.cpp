@@ -268,14 +268,14 @@ void Game::leaveSettings() {
 }
 
 void Game::pageSettings(Frame& f) {
-  // (The developer options, Speed, Stage select, Battery and LEVEL UP, are on a page of their own: see pageDev.)
+  // (The developer options, Speed, Stage select and LEVEL UP, are on a page of their own: see pageDev.)
   // three short pages of four tall rows, so each one is easy to hit with a finger; the two that wipe things are on
-  // their own page. Under the rows, on every page, the BACK and MORE buttons sit side by side.
-  enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_ABOUT };
+  // the last page, with Battery under them. Under the rows, on every page, the BACK and MORE buttons sit side by side.
+  enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_BATTERY, A_ABOUT };
   static const Act pages[3][SETTINGS_ROWS] = {
     {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF},
     {A_FRIENDS, A_JOURNAL, A_CLOCK, A_ABOUT},
-    {A_NEWBLOB, A_ERASE, A_NONE, A_NONE}};
+    {A_NEWBLOB, A_ERASE, A_BATTERY, A_NONE}};
   static const char* const vol[6] = {"0 OFF", "1", "2", "3", "4", "5 MAX"};
   if (setPage_ < 0 || setPage_ > 2) setPage_ = 0;
   const Act* acts = pages[setPage_];
@@ -300,6 +300,11 @@ void Game::pageSettings(Frame& f) {
       case A_CLOCK: lab = "Clock"; snprintf(val, sizeof val, plat->clockFromHost() ? "%02d:%02d AUTO" : "%02d:%02d", hour, minute); break;
       case A_NEWBLOB: lab = "New blob"; break;
       case A_ERASE: lab = "Erase everything"; break;
+      case A_BATTERY: {   // the level, when there is one to read; it opens the page of battery-use numbers
+        const int pc = plat->batteryPercent(); lab = "Battery";
+        if (pc >= 0) snprintf(val, sizeof val, "%d%% >", pc > 100 ? 100 : pc); else snprintf(val, sizeof val, ">");
+        break;
+      }
       case A_ABOUT: lab = "About"; snprintf(val, sizeof val, ">"); break;
       case A_NONE: break;
     }
@@ -330,6 +335,7 @@ void Game::pageSettings(Frame& f) {
       }
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
       case A_ERASE: confirm_ = CF_ERASE; setScreen(S_CONFIRM); return;
+      case A_BATTERY: setScreen(S_POWER); return;
       case A_ABOUT: setScreen(S_ABOUT); return;
       case A_NONE: break;
     }
@@ -360,9 +366,9 @@ void Game::pageAbout(Frame& f) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The developer options, four buttons in a square, on a page of their own. The way in: Game::devHook, run before
+// The developer options, two buttons side by side and a wide one under them, on a page of their own. The way in: Game::devHook, run before
 // every page is drawn (a 3 s hold on the version number).
-// Speed: timeScale. Stage select: stageSelect_ and Game::debugSetLook. Battery: the power page, pagePower.
+// Speed: timeScale. Stage select: stageSelect_ and Game::debugSetLook.
 // LEVEL UP: Game::debugNextLevel, Game::debugLevelUp and devLevelUp_.
 // ---------------------------------------------------------------------------------------------
 void Game::pageDev(Frame& f) {
@@ -376,13 +382,9 @@ void Game::pageDev(Frame& f) {
   if (pageButton(f, x0, y0, ABOUT_BTN_W, ABOUT_BTN_H, b)) { int k = 3; for (int j = 0; j < 4; j++) if (speeds[j] == timeScale) k = j; timeScale = speeds[(k + 1) % 4]; }
   // Stage select: the Journal's grid with every look shown; a tap makes the fella that look
   if (pageButton(f, x1, y0, ABOUT_BTN_W, ABOUT_BTN_H, "Stage select")) { stageSelect_ = true; journalSel_ = sv.hasBlob ? (int)form() : -1; setScreen(S_JOURNAL); return; }
-  // Battery: the level (when there is one to read), and the page of battery-use numbers
-  const int pc = plat->batteryPercent();
-  if (pc >= 0) snprintf(b, sizeof b, "Battery %d%%", pc > 100 ? 100 : pc); else snprintf(b, sizeof b, "Battery");
-  if (pageButton(f, x0, y1, ABOUT_BTN_W, ABOUT_BTN_H, b)) { setScreen(S_POWER); return; }
   // LEVEL UP: grow up now, from the look they are: home, and the picker opens with what comes next
   const int next = debugNextLevel();
-  if (pageButton(f, x1, y1, ABOUT_BTN_W, ABOUT_BTN_H, "LEVEL UP", next != 0) && debugLevelUp()) { setFrom_ = S_MAIN; setScreen(S_MAIN); return; }
+  if (pageButton(f, x0, y1, x1 + ABOUT_BTN_W - x0, ABOUT_BTN_H, "LEVEL UP", next != 0) && debugLevelUp()) { setFrom_ = S_MAIN; setScreen(S_MAIN); return; }
   static const char* const kNext[5] = {"", "Level up: Lil Blub", "Level up: Lil Blunkus", "Level up: Lil Fella", "Level up: Big Blorbus"};
   f.textCenter(W / 2, y1 + ABOUT_BTN_H + 6, next ? kNext[next] : !sv.hasBlob ? "Level up: no fella yet" : locked() ? "Level up: unlock first" : pet.d.age < DROP_AGE ? "Level up: in the dropper" : "Level up: fully grown", SH_FAINT);
   if (pageButton(f, ABOUT_BACK_X, ABOUT_BACK_Y, ABOUT_BACK_W, ABOUT_BTN_H, "BACK", true, 10)) setScreen(devFrom_ == S_SETTINGS ? S_SETTINGS : S_ABOUT);
@@ -399,7 +401,7 @@ void Game::devHook() {
   if (scr == S_ABOUT) { y0 = 128; y1 = 156; }   // (pageAbout: v1.x.y at y 136, scale 2)
   else if (scr == S_SETTINGS) {
     // (pageSettings: shown only where the page has room under its rows, at the same place it is drawn)
-    static const int rows[3] = {4, 4, 2};   // rows on each Settings page (pageSettings' table)
+    static const int rows[3] = {4, 4, 3};   // rows on each Settings page (pageSettings' table)
     const int pg = setPage_ < 0 || setPage_ > 2 ? 0 : setPage_;
     const int n = rows[pg];
     if (n >= SETTINGS_ROWS) return;
@@ -415,7 +417,7 @@ void Game::devHook() {
   swallow_ = true;      // ... and is not seen at all until it lifts
 }
 
-// The Battery page (a developer option: pageDev): is the processor really sleeping with the screen off, and how fast is the battery going? (For
+// The Battery page (Settings page 3): is the processor really sleeping with the screen off, and how fast is the battery going? (For
 // tracking down battery drain on the device: leave it a few hours, then look.) Numbers since the device started.
 void Game::pagePower(Frame& f) {
   f.textCenter(W / 2, 8, "BATTERY", SH_INK);
@@ -454,7 +456,7 @@ void Game::pagePower(Frame& f) {
       } else line(" (rate after 30 min)", SH_MID);
     } else line("Battery: not read", SH_MID);
   }
-  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_DEV);
+  if (pageButton(f, 62, 196, 60, 26, "BACK", true, 10)) setScreen(S_SETTINGS);
 }
 
 // ---------------------------------------------------------------------------------------------

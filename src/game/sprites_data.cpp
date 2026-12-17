@@ -209,7 +209,7 @@ static const uint8_t px_TN_BUN[] = {
   0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,  // .X...........X.
   0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,  // ..XXXXXXXXXXX..
 };
-// new: Curly: round blob, curly tail and a silly curl on top
+// new: Neti: round blob, curly tail and a silly curl on top
 static const uint8_t px_TN_CURL[] = {
   0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,  // ....XXX.........
   0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,  // ...X...X........

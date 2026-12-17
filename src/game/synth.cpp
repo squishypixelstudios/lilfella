@@ -99,9 +99,9 @@ T(B_PET_BEAN) {{SQSH, 1200, 1600, 440, 0.25f, 9}};
 // Bun: a warm puff of steam, then a soft pillowy "mmm~" that sinks in like a squeezed bao and puffs back up
 T(A_PET_BUN) {{PUFF, 0.25f, 0.45f, 130, 0.35f, 0}, {COO, 600, 490, 240, 0.52f, 0.015f}, {COO, 490, 640, 320, 0.52f, 0.02f}};
 T(B_PET_BUN) {{REST, 0, 0, 130, 0, 0}, {SQSH, 500, 300, 240, 0.30f, 1}, {REST, 0, 0, 120, 0, 0}, {PUFF, 0.4f, 0.1f, 200, 0.22f, 0}};
-// Curly: a little teapot simmer, then a happy kettle whistle that wobbles as it peaks
-T(A_PET_CURLY) {{BUB, 450, 750, 220, 0.30f, 24}, {SINE, 640, 860, 200, 0.38f, 0.01f}, {SINE, 860, 820, 260, 0.38f, 0.035f}};
-T(B_PET_CURLY) {{REST, 0, 0, 200, 0, 0}, {PUFF, 0.35f, 0.75f, 300, 0.25f, 0}, {PUFF, 0.75f, 0.3f, 180, 0.18f, 0}};
+// Neti: a little teapot simmer, then a happy kettle whistle that wobbles as it peaks
+T(A_PET_NETI) {{BUB, 450, 750, 220, 0.30f, 24}, {SINE, 640, 860, 200, 0.38f, 0.01f}, {SINE, 860, 820, 260, 0.38f, 0.035f}};
+T(B_PET_NETI) {{REST, 0, 0, 200, 0, 0}, {PUFF, 0.35f, 0.75f, 300, 0.25f, 0}, {PUFF, 0.75f, 0.3f, 180, 0.18f, 0}};
 // Sprout: a long "sproing" of a coo growing up and up, then a little bloom that pops into petals
 T(A_PET_SPROUT) {{COO, 430, 860, 380, 0.52f, 0.015f}, {DROP, 760, 1150, 120, 0.42f, 0}};
 T(B_PET_SPROUT) {{SQSH, 400, 900, 380, 0.18f, 2}, {REST, 0, 0, 40, 0, 0}, {BUB, 1200, 1800, 220, 0.13f, 30}};
@@ -229,7 +229,26 @@ T(B_TITLE8) {R(625), L(146.8, 625, 0.40f), L(98.0, 625, 0.42f), {SQSH, 900, 300,
 #undef R
 #undef T
 
-struct SoundDef { const SynthNote* a; uint8_t na; const SynthNote* b; uint8_t nb; };
+// ---- every look's own sounds (scene_sounds.inc) ----
+#define Nd(f0, f1, ms, a) {DROP, f0, f1, ms, a, 0}
+#define Ns(f0, f1, ms, a, v) {SINE, f0, f1, ms, a, v}
+#define Nc(f0, f1, ms, a, v) {COO, f0, f1, ms, a, v}
+#define Nq(f0, f1, ms, a, v) {SQSH, f0, f1, ms, a, v}
+#define Nb(f0, f1, ms, a, v) {BUB, f0, f1, ms, a, v}
+#define Np(f0, f1, ms, a) {PUFF, f0, f1, ms, a, 0}
+#define Nm(f0, f1, ms, a) {PURR, f0, f1, ms, a, 0}
+#define Nr(ms) {REST, 0, 0, ms, 0, 0}
+#define UNP(...) __VA_ARGS__
+#define X1(name, ...) static const SynthNote name##_a[] = {__VA_ARGS__};
+#define X2(name, a, b) static const SynthNote name##_a[] = {UNP a}; static const SynthNote name##_b[] = {UNP b};
+#define XP(name, base, pitch)
+#include "scene_sounds.inc"
+#undef X1
+#undef X2
+#undef XP
+
+// like, pitch: another sound's notes, played this much lower (XP)
+struct SoundDef { const SynthNote* a; uint8_t na; const SynthNote* b; uint8_t nb; uint16_t like = 0; float pitch = 1.0f; };
 #define ONE(a) {a, (uint8_t)(sizeof(a) / sizeof(a[0])), nullptr, 0}
 #define TWO(a, b) {a, (uint8_t)(sizeof(a) / sizeof(a[0])), b, (uint8_t)(sizeof(b) / sizeof(b[0]))}
 // (same order as enum Sound in platform.h)
@@ -242,19 +261,29 @@ static const SoundDef kSounds[] = {
   TWO(A_BUBBLE, B_BUBBLE), TWO(A_SPLAT, B_SPLAT), TWO(A_SPARKLE, B_SPARKLE), TWO(A_BOUNCE, B_BOUNCE), ONE(A_STRETCH),
   TWO(A_WHOOSH, B_WHOOSH), TWO(A_LOCK, B_LOCK), TWO(A_UNLOCK, B_UNLOCK), TWO(A_LEVEL, B_LEVEL), TWO(A_YUM, B_YUM), TWO(A_BEAM, B_BEAM),
   TWO(A_PET_BLOBBERT, B_PET_BLOBBERT), TWO(A_PET_MOCHI, B_PET_MOCHI), TWO(A_PET_CHEEKS, B_PET_CHEEKS),
-  TWO(A_PET_BEAN, B_PET_BEAN), TWO(A_PET_BUN, B_PET_BUN), TWO(A_PET_CURLY, B_PET_CURLY), TWO(A_PET_SPROUT, B_PET_SPROUT), TWO(A_PET_SLOSH, B_PET_SLOSH), TWO(A_PET_WOBBLES, B_PET_WOBBLES), TWO(A_PET_MALLOW, B_PET_MALLOW), TWO(A_PET_TOASTY, B_PET_TOASTY),
+  TWO(A_PET_BEAN, B_PET_BEAN), TWO(A_PET_BUN, B_PET_BUN), TWO(A_PET_NETI, B_PET_NETI), TWO(A_PET_SPROUT, B_PET_SPROUT), TWO(A_PET_SLOSH, B_PET_SLOSH), TWO(A_PET_WOBBLES, B_PET_WOBBLES), TWO(A_PET_MALLOW, B_PET_MALLOW), TWO(A_PET_TOASTY, B_PET_TOASTY),
   TWO(A_PET_DAPPER, B_PET_DAPPER), TWO(A_PET_LOAF, B_PET_LOAF), TWO(A_PET_PUDDLE, B_PET_PUDDLE), TWO(A_PET_JELLY, B_PET_JELLY), TWO(A_PET_SPIKY, B_PET_SPIKY), TWO(A_PET_PUFF, B_PET_PUFF),
   TWO(A_PET_MARSHY, B_PET_MARSHY), TWO(A_PET_BOOP, B_PET_BOOP), TWO(A_PET_FUBZ, B_PET_FUBZ), TWO(A_PET_NIMBUS, B_PET_NIMBUS), TWO(A_PET_BALLBOI, B_PET_BALLBOI),
   TWO(A_PET_BIG_BLOBBERT, B_PET_BIG_BLOBBERT), TWO(A_PET_BIG_BALLBOI, B_PET_BIG_BALLBOI), TWO(A_PET_ALIEN_CAT, B_PET_ALIEN_CAT),
   TWO(A_TITLE1, B_TITLE1), TWO(A_TITLE2, B_TITLE2), TWO(A_TITLE3, B_TITLE3), TWO(A_TITLE4, B_TITLE4),
-  TWO(A_TITLE5, B_TITLE5), TWO(A_TITLE6, B_TITLE6), TWO(A_TITLE7, B_TITLE7), TWO(A_TITLE8, B_TITLE8)};
+  TWO(A_TITLE5, B_TITLE5), TWO(A_TITLE6, B_TITLE6), TWO(A_TITLE7, B_TITLE7), TWO(A_TITLE8, B_TITLE8),
+#define X1(name, ...) ONE(name##_a),
+#define X2(name, a, b) TWO(name##_a, name##_b),
+#define XP(name, base, pitch) {nullptr, 0, nullptr, 0, base, pitch},
+#include "scene_sounds.inc"
+#undef X1
+#undef X2
+#undef XP
+};
+// the notes a sound plays (its own, or those it is a pitched-down copy of)
+static const SoundDef& notesOf(int s) { return kSounds[s].like ? kSounds[kSounds[s].like] : kSounds[s]; }
 static_assert(sizeof kSounds / sizeof kSounds[0] == SND_COUNT, "one sound definition per enum Sound entry, in its order");
 
 static constexpr float REF_SR = 16000.0f;   // the sample rate the filter coefficients below were tuned at (scaled to the real rate)
 
 int synthMillis(Sound s) {
   if (s >= SND_COUNT) return 0;
-  const SoundDef& d = kSounds[s];
+  const SoundDef& d = notesOf(s);
   int a = 0, b = 0;
   for (int i = 0; i < d.na; i++) a += d.a[i].ms;
   for (int i = 0; i < d.nb; i++) b += d.b[i].ms;
@@ -279,7 +308,9 @@ void SynthVoice::start(Sound s, int sampleRate, uint32_t seed) {
   noise(); noise();
   tune_ = 1.0f + 0.05f * noise();   // never quite the same twice
   if (s >= SND_TITLE1 && s <= SND_TITLE8) tune_ = 1.0f;   // (music stays in tune)
-  const SoundDef& d = kSounds[s];
+  pitch_ = kSounds[s].pitch;
+  tune_ *= pitch_;
+  const SoundDef& d = notesOf(s);
   a_.notes = d.a; a_.n = d.na; b_.notes = d.b; b_.n = d.nb;
   begin(a_); begin(b_);
 }
@@ -353,7 +384,7 @@ float SynthVoice::run(Track& t) {
       break;
     }
     case PUFF: {
-      const float c = n.f0 + (n.f1 - n.f0) * u;
+      const float c = (n.f0 + (n.f1 - n.f0) * u) * pitch_;
       t.lp += (noise() - t.lp) * (0.04f + 0.5f * c) * (REF_SR * inv);
       const float env = (u < 0.1f ? u / 0.1f : 1.0f) * (1.0f - u);
       s = t.lp * 1.6f * env;
@@ -361,7 +392,7 @@ float SynthVoice::run(Track& t) {
     }
     default: {   // PURR
       t.lp += (noise() - t.lp) * 0.07f * (REF_SR * inv);
-      t.phase += n.f0 * 0.4f * inv; if (t.phase >= 1) t.phase -= 1;
+      t.phase += n.f0 * 0.4f * pitch_ * inv; if (t.phase >= 1) t.phase -= 1;
       const float chop = 0.3f + 0.7f * (0.5f + 0.5f * sinf(TAU_F * t.phase));
       const float env = (u < 0.1f ? u / 0.1f : 1.0f) * (u > 0.8f ? (1.0f - u) / 0.2f : 1.0f);
       s = (t.lp * 3.0f + 0.5f * sinf(TAU_F * t.phase * 2.5f)) * chop * env;

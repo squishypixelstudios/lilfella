@@ -218,7 +218,7 @@ float Pet::scoop(int n) {
 void Pet::poop() {
   // A content fella always uses the box, even a dirty one. Only a really grumpy fella protests on the floor.
   // A trip leaves 1-3 poops in the box; a protest is one pile on the floor.
-  const bool protest = (d.resent >= 60.0f && d.droppings >= 2) || d.resent >= 85.0f;
+  const bool protest = (d.resent > UPSET_RESENT && d.droppings >= 2) || d.resent >= 85.0f;
   const int n = poopsPerTrip(d.age, rndf());
   if (!protest && d.droppings >= BOX_MAX && rndf() < BOX_FULL_SICK) getSick(SICK_BUG);   // a full box: it can make them sick
   if (!protest) { d.droppings += n; if (d.droppings > BOX_MAX) d.droppings = BOX_MAX; push(EV_POOP, 1, n); }
@@ -409,7 +409,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
   // ---- warnings & endings ----
   if (d.resent < 50) lastWarn = 0;
   if (d.resent >= 85 && lastWarn < 2) { lastWarn = 2; push(EV_WARN, 2); }
-  else if (d.resent >= 60 && lastWarn < 1) { lastWarn = 1; push(EV_WARN, 1); }
+  else if (d.resent > UPSET_RESENT && lastWarn < 1) { lastWarn = 1; push(EV_WARN, 1); }
 
   if (cx.locked) {   // LOCK: nothing ends their life (it all still weighs on them, just never to the end)
     if (d.resent > 99) d.resent = 99;

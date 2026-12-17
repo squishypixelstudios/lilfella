@@ -5,6 +5,8 @@
 //   ./sim flows             taps through settings / menus and checks where it ends up
 #include "../src/game/game.h"
 #include "../src/game/synth.h"
+#include "../src/game/eatfx.h"
+#include "../src/game/pottyfx.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,6 +34,10 @@ struct SimPlat : Platform {
   void playSound(Sound s, uint8_t) override { soundCount[s]++; }
   int batt = -1;   // battery percent (-1: none fitted)
   int batteryPercent() override { return batt; }
+  bool charging = false;
+  bool usbPower() override { return usb; }
+  bool usb = false;
+  bool batteryCharging() override { return charging; }
   uint32_t seed = 0xC0FFEE;
   uint32_t randomSeed() override { return seed; }
   void setClock(int h, int m) { DateTime d = fromEpoch((uint32_t)(epochOffset + ms / 1000)); d.hour = h; d.minute = m; d.second = 0; rtcSet(d); }
@@ -207,7 +213,7 @@ static int cmdShots() {
   tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); run(g, p, 0.2f); shot(g, "about");   // About: who made it, and the version
   g.devFrom_ = S_ABOUT; g.setScreen(S_DEV); run(g, p, 0.2f); shot(g, "developer"); g.setScreen(S_ABOUT); run(g, p, 0.2f);   // (the developer page)
   tap(g, p, 92, ABOUT_BACK_Y + 17); run(g, p, 0.2f);
-  setMore(g, p); run(g, p, 0.2f); shot(g, "settings_page3"); setBack(g, p); run(g, p, 0.2f);
+  setMore(g, p); run(g, p, 0.2f); shot(g, "settings_page3"); p.batt = 87; run(g, p, 0.2f); shot(g, "settings_page3_batt"); p.batt = -1; setBack(g, p); run(g, p, 0.2f);
   setBack(g, p); run(g, p, 0.2f);   // page 2 Back -> page 1
   setBack(g, p); run(g, p, 0.3f); shot(g, "main_night");
   g.sv.eq[0] = 0;
@@ -269,7 +275,7 @@ static int cmdShots() {
   {
     struct L { float age; uint8_t pad; const char* nm; } looks[] = {
       {600, 0, "baby"}, {BABY_END + 60, 1, "round"}, {BABY_END + 60, 2, "mochi"}, {BABY_END + 60, 3, "cheeks"},
-      {CHILD_END + 60, 3 | 1 << 2, "bean"}, {CHILD_END + 60, 1 | 2 << 2, "bun"}, {CHILD_END + 60, 1 | 3 << 2, "curly"},
+      {CHILD_END + 60, 3 | 1 << 2, "bean"}, {CHILD_END + 60, 1 | 2 << 2, "bun"}, {CHILD_END + 60, 1 | 3 << 2, "neti"},
       {TEEN_END + 60, 41, "puddle"}, {TEEN_END + 60, 37, "jelly"}, {TEEN_END + 60, 39, "dapper_adult"},
       {CHILD_END + 60, 5, "sprout"}, {TEEN_END + 60, 69, "dango"}, {TEEN_END + 60, 105, "puff"},
       {TEEN_END + 60, 42, "loaf"}};
@@ -386,9 +392,9 @@ static int cmdFlows() {
       hold(W / 2, 142, 3.2f);
       expect(S_DEV, "dev: a 3 s hold on the version opens the developer page");
       if (g.devFrom_ != S_ABOUT) { printf("FAIL dev: opened from About, devFrom_ %d\n", (int)g.devFrom_); bad++; }
-      // the finger still down slides onto Battery and lets go: that is not a tap on Battery
-      hold(ABOUT_X0 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17, 1.0f); step(g, p); step(g, p);
-      expect(S_DEV, "dev: the held finger's release doesn't press Battery");
+      // the finger still down slides onto Stage select and lets go: that is not a tap on it
+      hold(ABOUT_X1 + 40, ABOUT_DEV_Y + 17, 1.0f); step(g, p); step(g, p);
+      expect(S_DEV, "dev: the held finger's release doesn't press Stage select");
       // ... and staying put and letting go presses nothing either (Speed unchanged)
       const int ts1 = g.timeScale;
       g.setScreen(S_ABOUT); run(g, p, 0.1f);
@@ -396,12 +402,12 @@ static int cmdFlows() {
       expect(S_DEV, "dev: opened again");
       if (g.timeScale != ts1) { printf("FAIL dev: the held finger changed Speed\n"); bad++; }
       // once it has lifted, a fresh tap works
-      tap(g, p, ABOUT_X0 + 40, ABOUT_DEV_Y + ABOUT_BTN_H + ABOUT_GAP + 17); expect(S_POWER, "dev: a fresh tap after the release presses Battery");
-      tap(g, p, 92, 209); expect(S_DEV, "dev: battery back");
+      tap(g, p, ABOUT_X1 + 40, ABOUT_DEV_Y + 17); expect(S_JOURNAL, "dev: a fresh tap after the release presses Stage select");
+      tap(g, p, 92, 209); expect(S_DEV, "dev: Stage select back");
       tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_ABOUT, "dev: back to About");
       // Settings page 3 shows the version too: a hold there opens it, and BACK goes to Settings
       g.setPage_ = 2; g.setScreen(S_SETTINGS); run(g, p, 0.1f);
-      const int vy = (SETTINGS_Y0 + 2 * SETTINGS_STEP + SETTINGS_NAV_Y - 7) / 2 + 3;
+      const int vy = (SETTINGS_Y0 + 3 * SETTINGS_STEP + SETTINGS_NAV_Y - 7) / 2 + 3;
       hold(W / 2, vy, 3.2f); expect(S_DEV, "dev: a 3 s hold on Settings' version opens it");
       step(g, p); step(g, p); expect(S_DEV, "dev: (Settings) the release presses nothing");
       if (g.devFrom_ != S_SETTINGS) { printf("FAIL dev: opened from Settings, devFrom_ %d\n", (int)g.devFrom_); bad++; }
@@ -409,15 +415,14 @@ static int cmdFlows() {
       g.setPage_ = 1; g.setScreen(S_ABOUT); run(g, p, 0.1f);
     }
     g.devFrom_ = S_ABOUT; g.setScreen(S_DEV); run(g, p, 0.1f);
-    // the developer page: Speed goes 1, 5, 100, 1000 and round; Stage select and Battery open their pages and come back
+    // the developer page: Speed goes 1, 5, 100, 1000 and round; Stage select opens its page and comes back
     // here; LEVEL UP is off in the dropper
     int sp[4]; g.timeScale = 1; for (int i = 0; i < 4; i++) { tap(g, p, bx0, by0); sp[i] = g.timeScale; }
     if (sp[0] != 5 || sp[1] != 100 || sp[2] != 1000 || sp[3] != 1) { printf("FAIL Speed steps: %d %d %d %d\n", sp[0], sp[1], sp[2], sp[3]); bad++; }
     g.timeScale = ts0;
     tap(g, p, bx1, by0); expect(S_JOURNAL, "developer page: Stage select");
     tap(g, p, 92, 209); expect(S_DEV, "Stage select back (to the developer page)");
-    tap(g, p, bx0, by1); expect(S_POWER, "developer page: Battery");
-    tap(g, p, 92, 209); expect(S_DEV, "battery page back (to the developer page)");
+    tap(g, p, bx0, by1); expect(S_DEV, "developer page: no Battery where it was");
     tap(g, p, bx1, by1); expect(S_DEV, "developer page: LEVEL UP does nothing in the dropper");
     tap(g, p, 92, ABOUT_BACK_Y + 17); expect(S_ABOUT, "developer page back (to About, where it was opened)");
     g.setPage_ = 2; g.devFrom_ = S_SETTINGS; g.setScreen(S_DEV); run(g, p, 0.1f);
@@ -432,7 +437,10 @@ static int cmdFlows() {
   tap(g, p, 92, SETTINGS_Y0 + 1 * SETTINGS_STEP + 12); expect(S_CONFIRM, "erase everything row");
   tap(g, p, 50, 124); expect(S_SETTINGS, "erase everything no");
   if (!g.sv.hasBlob) { printf("FAIL erase NO still erased\n"); bad++; }
-  tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3: nothing under the two rows");
+  tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_POWER, "battery row");
+  tap(g, p, 92, 209); expect(S_SETTINGS, "battery back");
+  if (g.settingsPage() != 2) { printf("FAIL battery back: Settings page %d\n", g.settingsPage() + 1); bad++; }
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3: nothing under the three rows");
   if (g.settingsPage() != 2) { printf("FAIL page 3: a tap on the empty part changed the page\n"); bad++; }
   setBack(g, p); expect(S_SETTINGS, "page 3 back");
   setBack(g, p); expect(S_SETTINGS, "page 2 back");
@@ -2080,6 +2088,34 @@ static constexpr int FLOOR_ROW = MH - 1;
 struct NewTests {
   int fails = 0;
   void check(bool ok, const char* what) { printf("  %-62s %s\n", what, ok ? "ok" : "FAIL"); if (!ok) fails++; }
+  void upsetAndBattery() {
+    SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 60, 37);
+    PetData& d = g.pet.d; g.scr = S_MAIN;
+    d.resent = 75; check(g.callReason() != CR_UPSET, "1 heart of trust: not upset");
+    d.resent = 75.5f; check(g.callReason() == CR_UPSET, "under 1 heart: upset");
+    d.resent = 0;
+    auto scrolling = [&]() { return g.longMsg_ == kLowBatt; };
+    auto quiet = [&]() { g.longMsg_ = nullptr; g.msgT_ = 0; g.clockShowT_ = 0; };
+    quiet(); p.batt = 15; run(g, p, 1); check(!scrolling(), "15%: nothing yet");
+    for (int pct : {14, 9, 4}) {
+      p.batt = pct; run(g, p, 0.5f); check(scrolling(), "a step down: LOW BATTERY scrolls");
+      run(g, p, 8); check(!scrolling(), "...once across");
+      run(g, p, 8); check(!scrolling(), "...and not again");
+    }
+    p.charging = true; run(g, p, 0.5f); p.charging = false; run(g, p, 0.5f); check(scrolling(), "after charging it warns afresh");
+    g.say("HI", 1.0f); run(g, p, 2); check(scrolling(), "talked over: it scrolls again");
+  }
+  void plugIn() {
+    SimPlat p; Game g(&p); g.begin(); grown(g, p, TEEN_END + 60, 37);
+    g.scr = S_MAIN;
+    auto timedOut = [&]() { g.screenOn_ = false; g.idleSec = 100; g.offByButton_ = false; run(g, p, 1); };
+    timedOut(); p.usb = true; step(g, p, true, 92, 100); check(!g.screenOn_, "a touch as the charger goes in: stays dark");
+    run(g, p, 1); step(g, p, true, 92, 100); step(g, p); check(!g.screenOn_, "...and for a few seconds after");
+    run(g, p, 5); step(g, p, true, 92, 100); step(g, p); check(g.screenOn_, "a tap later wakes it, still plugged in");
+    timedOut(); step(g, p, true, 92, 100); step(g, p); check(g.screenOn_, "...and again, with no new plugging");
+    p.usb = false; timedOut(); step(g, p, true, 92, 100); p.usb = true; step(g, p); check(!g.screenOn_, "touch seen before the power: goes dark again");
+    run(g, p, 6); p.usb = false; timedOut(); step(g, p, true, 92, 100); run(g, p, 0.3f); step(g, p, true, 92, 100); p.usb = true; run(g, p, 0.3f); check(g.screenOn_, "tapped again first: stays lit");
+  }
   static void hatch(Game& g, SimPlat& p) { tap(g, p, 92, 195); tap(g, p, 92, 100); tap(g, p, 92, 182); tapDot(g, p, 20, 14); run(g, p, SQUEEZE_SECS + 0.2f); }
   static void grown(Game& g, SimPlat& p, float age, uint8_t looks) {
     hatch(g, p); g.simulate(70, false); run(g, p, 3);
@@ -2686,7 +2722,7 @@ struct NewTests {
         int n = 0; double pk = 0, e = 0; bool nan = false;
         while (!v.done() && n < sr * 4) { const float x = v.next(); if (!(x == x)) nan = true; if (fabsf(x) > pk) pk = fabsf(x); e += x * x; n++; }
         const double ms = n * 1000.0 / sr, rms = sqrt(e / (n ? n : 1));
-        if (nan || pk < 0.15 || pk > 1.6 || rms < 0.03 || fabs(ms - synthMillis((Sound)s)) > 3 || ms > (s >= SND_TITLE1 ? 2600 : 1700)) { bad++; printf("    sound %d at %d Hz: %.0f ms, peak %.2f, rms %.3f%s\n", s, sr, ms, pk, rms, nan ? " NaN" : ""); }
+        if (nan || pk < 0.15 || pk > 1.6 || rms < 0.03 || fabs(ms - synthMillis((Sound)s)) > 3 || ms > (s >= SND_TITLE1 && s <= SND_TITLE8 ? 2600 : 1700)) { bad++; printf("    sound %d at %d Hz: %.0f ms, peak %.2f, rms %.3f%s\n", s, sr, ms, pk, rms, nan ? " NaN" : ""); }
       }
       check(!bad, "every sound renders cleanly at 16 kHz (device) and 32 kHz (web)"); }
     // petting: every look has a noise of its own (a pet sound, none shared)
@@ -2695,6 +2731,33 @@ struct NewTests {
         if (sa != SND_PET && (sa < SND_PET_BLOBBERT || sa > SND_PET_ALIEN_CAT)) own = false;
         for (int b = a + 1; b < F_COUNT; b++) if (Game::petSound(b) == sa) { own = false; printf("    %s and %s share a pet sound\n", Game::lookName(a), Game::lookName(b)); } }
       check(own, "every look has its own pet sound"); }
+    // meals and trips to the box: every look's sounds are its own (no other look plays them, and none are the game's)
+    { std::vector<int> owner(SND_COUNT, 0); bool own = true;
+      auto claim = [&](int f, Sound s) { if (s == SND_BEAM) return; if (s <= SND_TITLE8 || (owner[s] && owner[s] != f)) { own = false; printf("    %s: sound %d is not its own\n", Game::lookName(f), (int)s); } owner[s] = f; };
+      SimPlat q; Game h(&q); h.begin(); grown(h, q, CHILD_END + 60, Game::packLooks(1, 1, 0));
+      for (int f = F_BABY; f < F_COUNT; f++) {
+        pottyfx::Cue pc[64]; const int np = pottyfx::cues(f, 3, 0, pc, 64);
+        if (!np || np >= 64) { own = false; printf("    %s: %d potty cues\n", Game::lookName(f), np); }
+        for (int i = 0; i < np; i++) claim(f, pc[i].s);
+        if (f == F_BABY) { claim(f, SND_E_BLOB_GULP); claim(f, SND_E_BLOB_DIGEST); claim(f, SND_E_BLOB_YUM); continue; }
+        if (!setLook(h, (Form)f)) continue;
+        const int r = h.eatRoutine(); int ne = 0; const eatfx::Cue* ec = eatfx::cues(r, ne);
+        if (!r || !ne) { own = false; printf("    %s: no meal sounds\n", Game::lookName(f)); continue; }
+        for (int i = 0; i < ne; i++) { claim(f, ec[i].s); if (ec[i].t >= eatfx::duration(r)) { own = false; printf("    %s: a meal sound after the meal\n", Game::lookName(f)); } }
+        claim(f, eatfx::yum(r));
+      }
+      check(own, "every look's meal and trip to the box have sounds of their own"); }
+    // YEET: a set per stage, the secret looks one each
+    { bool ok = true; const int looks[] = {F_BABY, F_S0, F_TN_BEAN, F_S1C, F_BB_BLOBBERT, F_BB_BALLBOI, F_BB_ALIEN};
+      for (int a = 0; a < 7; a++) for (int b = a + 1; b < 7; b++) for (int k = 0; k < Game::YS_PUFF; k++) if (Game::yeetSound(looks[a], k) == Game::yeetSound(looks[b], k)) ok = false;
+      check(ok && Game::yeetSound(F_S0C, Game::YS_LAUNCH) == Game::yeetSound(F_S0, Game::YS_LAUNCH), "YEET: a set of sounds per stage, and one for each secret look"); }
+    // the secret looks' voices
+    { SimPlat q; Game h(&q); h.begin(); grown(h, q, CHILD_END + 60, Game::packLooks(1, 1, 0)); h.sv.volume = 2;
+      bool ok = true; int tried = 0;
+      for (int f = F_BB_BLOBBERT; f < F_COUNT; f++) { if (!setLook(h, (Form)f)) continue; tried++;
+        for (Sound s : {SND_COO_SOFT, SND_COO, SND_YAWN, SND_SAD, SND_GRUMBLE, SND_SICK}) { const int n = q.soundCount[s]; h.sound(s); if (q.soundCount[s] != n) ok = false; }
+        const int n = q.soundCount[SND_MENU]; h.sound(SND_MENU); if (q.soundCount[SND_MENU] != n + 1) ok = false; }
+      check(ok && tried == 3, "the secret looks have voices of their own (menus sound as ever)"); }
     SimPlat p; Game g(&p); g.begin(); grown(g, p, CHILD_END + 60, Game::packLooks(1, 1, 0));
     PetData& d = g.pet.d; d.digestTimer = 1e6f; d.droppings = 0; d.floorMess = 0; d.giftOnFloor = 0; g.sv.volume = 2;
     auto snap = [&](int* c) { memcpy(c, p.soundCount, sizeof p.soundCount); };
@@ -2720,7 +2783,8 @@ struct NewTests {
       d.hunger = METER_FULL; g.pet.feed(FOOD_FISH, o);
       check(under && o, "overfeeding starts exactly at four full hunger hearts"); }
     g.setScreen(S_MAIN); d.hunger = 30; snap(c); tapIcon(g, p, IC_FEED); run(g, p, 12.0f);
-    check(got(c, SND_SCOOP) == 1 && got(c, SND_EAT) + got(c, SND_GULP) >= 1, "a meal: served, then eating sounds");
+    { int ate = 0; if (const int r = g.eatRoutine()) { int n = 0; const eatfx::Cue* cs = eatfx::cues(r, n); for (int i = 0; i < n; i++) ate += got(c, cs[i].s); } else ate = got(c, SND_E_BLOB_GULP);
+      check(got(c, SND_SCOOP) == 1 && ate >= 1, "a meal: served, then eating sounds"); }
     g.setScreen(S_MAIN); snap(c); tapIcon(g, p, IC_MEDS); run(g, p, 2.0f);
     check(got(c, SND_NOPE) == 1, "medicine when well: the refusal sound");
     g.setScreen(S_MAIN); g.pet.getSick(SICK_HUNGER); d.hunger = 80; snap(c); tapIcon(g, p, IC_MEDS); run(g, p, MEDS_SECS + 0.5f);
@@ -2739,13 +2803,14 @@ struct NewTests {
     run(g, p, 2.0f); d.droppings = 2; run(g, p, 0.3f); snap(c); tapIcon(g, p, IC_LITTER); run(g, p, 0.2f); scrubSolve(g, p); run(g, p, 2.6f);
     check(got(c, SND_SCRUB) >= 3 && got(c, SND_BUBBLE) == 2 && got(c, SND_SPARKLE) == 1, "scrubbing: wet rubs, a pop per poop, the sparkle at the end");
     g.setScreen(S_MAIN); g.pottyPending_ = 1; g.pottyN_ = 1; d.droppings = 1; snap(c); run(g, p, 10.0f);
-    check(g.scr == S_MAIN && got(c, SND_PLOP) >= 1, "going potty: the look's own trip to the box, with a plop");
+    check(g.scr == S_MAIN && got(c, pottyfx::plop((int)g.form())) >= 1, "going potty: the look's own trip to the box, with a plop");
     d.droppings = 0; g.setScreen(S_MAIN); run(g, p, 0.3f);
     snap(c); g.startYeet(); g.yt_.phase = 1; run(g, p, 0.1f);
     g.yeetLaunch(-0.8f * Game::YEET_PULL, 0.5f * Game::YEET_PULL);
     for (int t = 0; t < 30 * 30 && g.yt_.phase < 4; t++) step(g, p);
-    if (getenv("DBGS")) printf("   whoosh %d splat %d bounce %d phase %d\n", got(c, SND_WHOOSH), got(c, SND_SPLAT), got(c, SND_BOUNCE), g.yt_.phase);
-    check(got(c, SND_WHOOSH) == 1 && got(c, SND_SPLAT) == 1, "YEET: a whoosh off the sling, one splat where they land");
+    const Sound yl = Game::yeetSound(g.form(), Game::YS_LAUNCH), ys = Game::yeetSound(g.form(), Game::YS_SPLAT);
+    if (getenv("DBGS")) printf("   whoosh %d splat %d phase %d\n", got(c, yl), got(c, ys), g.yt_.phase);
+    check(got(c, yl) == 1 && got(c, ys) == 1, "YEET: a whoosh off the sling, one splat where they land");
     // volume off: silence
     g.setScreen(S_MAIN); g.sv.volume = 0; snap(c); tapIcon(g, p, IC_PLAY); run(g, p, 0.3f); tapDot(g, p, 10, 4); run(g, p, 1.0f);
     check(total(c) == 0, "sound off: nothing plays");
@@ -2776,11 +2841,11 @@ struct NewTests {
         for (int n = 1; n <= 3; n++) for (int x0 : {0, 14}) {
           g.scr = S_MAIN; g.an_ = AN_NONE; g.pet.sleeping = false; d.exploring = 0; d.floorMess = 0; d.hunger = d.fun = 80; d.digestTimer = 1e6f;
           d.droppings = (uint8_t)n; g.blobX_ = g.blobTx_ = (float)x0; g.pottyPending_ = 1; g.pottyN_ = n;
-          const int plops0 = p.soundCount[SND_PLOP];
+          const Sound plop = pottyfx::plop(f); const int plops0 = p.soundCount[plop];
           int frames = 0; step(g, p);
           const bool started = g.an_ == AN_POTTY;
           while (g.an_ == AN_POTTY && frames < 30 * 15) { step(g, p); frames++; }
-          const int plops = p.soundCount[SND_PLOP] - plops0;
+          const int plops = p.soundCount[plop] - plops0;
           ran++;
           if (!started || g.an_ == AN_POTTY || plops < n || d.droppings != (f == F_S1C ? 0 : n)) {   /* (Dapper flushes: his box is left empty) */ badTrip++; printf("    look %d, %d poops, from x %d: started %d frames %d plops %d droppings %d\n", f, n, x0, (int)started, frames, plops, (int)d.droppings); }
         }
@@ -2935,7 +3000,7 @@ struct NewTests {
 }  // namespace lf
 static int cmdNew() {
   lf::NewTests t;
-  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.yeetSolid(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake();
+  t.sickness(); t.box(); t.meds(); t.timeout(); t.scrub(); t.yeet(); t.yeetClip(); t.yeetSolid(); t.lock(); t.chaos(); t.clockCheats(); t.sounds(); t.petting(); t.nightWake(); t.upsetAndBattery(); t.plugIn();
   return t.fails ? (printf("new: %d FAILED\n", t.fails), 1) : (printf("new: all ok\n"), 0);
 }
 

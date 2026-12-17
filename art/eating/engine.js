@@ -360,10 +360,10 @@ function boop(t) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// CURLY: a little teapot. The lid hops, the food drops in; he heats up, shaking and whistling steam out of
+// NETI: a little teapot. The lid hops, the food drops in; he heats up, shaking and whistling steam out of
 // the spout; the lid rattles, then one big steam blast.
 // ---------------------------------------------------------------------------------------------
-function curly(t) {
+function neti(t) {
   const x = 3, y0 = 15;
   if (t < 1.8) { if (t < 0.4) food(30, dropY(t, 0, 0.4, 23), 0); else if (t < 0.9) food(30, 23, 0); else { const k = pr(t, 0.9, 1.7); const fx = lerp(30, x + 7, ez(k)), fy = lerp(23, 2, Math.sin(k * Math.PI / 2)) + (k > 0.8 ? (k - 0.8) / 0.2 * 6 : 0); const ww = Math.max(3, Math.round(lerp(FD().w, 3, k))); warp(FD().n[0], Math.round(fx - ww / 2), Math.round(fy), ww, Math.max(3, Math.round(lerp(5, 3, k))), {}); } }
   let lid = 0;
@@ -1326,7 +1326,7 @@ const ANIMS = [
     blurb: 'The food falls from the sky, bounces off his head, bonks the side wall and ricochets straight into his open mouth. Three squishy marshmallow chews.' },
   { id: 'boop', name: 'Boop', stage: 'Lil Fella', spr: 'AD_BOOP', dur: 7.2, fn: boop, tag: 'Potion flask',
     blurb: 'Cork pops off, the food is flicked up and plops down the neck. The "liquid" rises and fizzes as it dissolves. Cork pops back on with a steam puff.' },
-  { id: 'curly', name: 'Curly', stage: 'Lil Blunkus', spr: 'TN_CURL', dur: 6.8, fn: curly, tag: 'Teapot',
+  { id: 'neti', name: 'Neti', stage: 'Lil Blunkus', spr: 'TN_CURL', dur: 6.8, fn: neti, tag: 'Teapot',
     blurb: 'The lid hops, the food drops in. He heats up, shaking, whistling steam out of the spout, lid rattling, then one big steam blast.' },
   { id: 'puff', name: 'Puff', stage: 'Lil Fella', spr: 'AD_PUFF', dur: 6.6, fn: puff, tag: 'Vacuum & balloon',
     blurb: 'Inhales the food across the floor with suction lines while puffing up like a balloon. A squeaky hiccup, then he leaks air, whizzing puffs, drifting down.' },

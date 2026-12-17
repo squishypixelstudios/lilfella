@@ -317,7 +317,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_BALLOON, TR_BUBBLE, LD_PFFT, "MMPH!"},    // F_S0C: Cheeks: cheeks blown up like balloons, PFFT when he's down
   {FL_FLIP, TR_CRUMB, LD_FACE, "BEAN!"},        // F_TN_BEAN: Bean: somersaults, lands with a thud (on his head, if that's how he came down)
   {FL_SPINB, TR_SPARK, LD_SPLAT, "BUN!"},       // F_TN_BUN: Bun
-  {FL_ROLL, TR_LINES, LD_DIZZY, "CURL!"},       // F_TN_CURL: Curly: rolls like a wheel
+  {FL_ROLL, TR_LINES, LD_DIZZY, "NETI!"},       // F_TN_CURL: Neti: rolls like a wheel
   {FL_SPIN, TR_LINES, LD_POSE, "HUZZAH!"},      // F_S1C: Dapper: cartwheels head over heels (forwards: he faces the way he flies), then a bow
   {FL_STIFF, TR_CRUMB, LD_HOP, "BREAD!"},       // F_AD_LOAF: Loaf
   {FL_FLAT, TR_GOO, LD_PUDDLE, "SPLOOSH"},      // F_AD_PUDDLE: Puddle
@@ -402,6 +402,22 @@ void Game::startYeet() {
   setScreen(S_YEET);
 }
 
+// The flier's own noises: a set for each stage, the secret looks one each (scene_sounds.inc). (The things out there
+// sound the same whoever hits them.) Only Lil Blub and Lil Blunkus have looks with a flourish.
+Sound Game::yeetSound(int form, int which) {
+  static const Sound SET[7][YS_COUNT] = {   // STRETCH, LAUNCH, BOUNCE, SPLAT, PUFF, GLINT
+    {SND_Y_BLOB_STRETCH, SND_Y_BLOB_LAUNCH, SND_Y_BLOB_BOUNCE, SND_Y_BLOB_SPLAT, SND_BLOW, SND_SPARKLE},
+    {SND_Y_BLUB_STRETCH, SND_Y_BLUB_LAUNCH, SND_Y_BLUB_BOUNCE, SND_Y_BLUB_SPLAT, SND_Y_BLUB_PUFF, SND_Y_BLUB_GLINT},
+    {SND_Y_BLUNK_STRETCH, SND_Y_BLUNK_LAUNCH, SND_Y_BLUNK_BOUNCE, SND_Y_BLUNK_SPLAT, SND_BLOW, SND_Y_BLUNK_GLINT},
+    {SND_Y_FELLA_STRETCH, SND_Y_FELLA_LAUNCH, SND_Y_FELLA_BOUNCE, SND_Y_FELLA_SPLAT, SND_BLOW, SND_SPARKLE},
+    {SND_Y_BIGBBT_STRETCH, SND_Y_BIGBBT_LAUNCH, SND_Y_BIGBBT_BOUNCE, SND_Y_BIGBBT_SPLAT, SND_BLOW, SND_SPARKLE},
+    {SND_Y_BIGBALL_STRETCH, SND_Y_BIGBALL_LAUNCH, SND_Y_BIGBALL_BOUNCE, SND_Y_BIGBALL_SPLAT, SND_BLOW, SND_SPARKLE},
+    {SND_Y_ALIEN_STRETCH, SND_Y_ALIEN_LAUNCH, SND_Y_ALIEN_BOUNCE, SND_Y_ALIEN_SPLAT, SND_BLOW, SND_SPARKLE},
+  };
+  const int stage = stageOfForm((Form)form);
+  return SET[stage < 4 ? stage : form == F_BB_BALLBOI ? 5 : form == F_BB_ALIEN ? 6 : 4][which];
+}
+
 void Game::yeetLaunch(float pullX, float pullY) {
   Yeet& Y = yt_;
   const YeetPhys& P = PHYS[stageOfForm(form())];
@@ -415,7 +431,7 @@ void Game::yeetLaunch(float pullX, float pullY) {
   Y.x = seatX(spriteW(id)) + pullX; Y.y = sy + pullY;
   Y.vx = -pullX * P.k; Y.vy = -pullY * P.k;
   Y.phase = 2; Y.t = 0; Y.aiming = false; Y.splatDone = false; Y.touched = false; Y.air = 1;
-  sound(SND_WHOOSH);
+  sound(yeetSound(form(), YS_LAUNCH));
 }
 
 // the fella drawn turned (rot: quarter turns clockwise) and stretched (sx, sy), centred on (cx, cy) in screen dots
@@ -643,13 +659,13 @@ void Game::yeetStep(float dtReal) {
     if (Y.y + hy >= GY) {
       Y.y = GY - hy; Y.touched = true;
       if (Y.vy > 10.0f && !Y.inMud) {
-        Y.vy = -Y.vy * P.rest; Y.squash = 0.15f; sound(SND_BOUNCE);
+        Y.vy = -Y.vy * P.rest; Y.squash = 0.15f; sound(yeetSound(form(), YS_BOUNCE));
         if (cheeks && Y.air > 0) {   // a puff of air squeezed out of each cheek
           Y.air -= CHEEKS_PUFF;
           for (int side = -1, k = 0; side <= 1 && k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) { Y.pt[k] = {Y.x + side * 4.0f, Y.y, side * 9.0f, -5.0f, 0.45f, TR_PUFF}; side += 2; }
         }
       }
-      else if (Y.vy >= 0) { if (!Y.splatDone) { Y.splatDone = true; sound(SND_SPLAT); } Y.vy = 0; Y.onGround = true; }   // (on their way up off the ground: leave them be)
+      else if (Y.vy >= 0) { if (!Y.splatDone) { Y.splatDone = true; sound(yeetSound(form(), YS_SPLAT)); } Y.vy = 0; Y.onGround = true; }   // (on their way up off the ground: leave them be)
     }
     if (Y.onGround) {   // rolling to a stop (mud stops them dead)
       const float dec = P.fric * (Y.inMud ? 9.0f : 1.0f) * h;
@@ -775,7 +791,7 @@ void Game::screenYeet() {
       const float len = sqrtf(pxv * pxv + pyv * pyv);
       if (len > YEET_PULL) { pxv *= YEET_PULL / len; pyv *= YEET_PULL / len; }
       if (rY + pyv + sh * 0.5f > GY) pyv = GY - sh * 0.5f - rY;   // (not down through the ground)
-      if ((int)(sqrtf(pxv * pxv + pyv * pyv) / 3.0f) != (int)(sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) / 3.0f)) sound(SND_STRETCH);   // the band creaks as it gives
+      if ((int)(sqrtf(pxv * pxv + pyv * pyv) / 3.0f) != (int)(sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) / 3.0f)) sound(yeetSound(form(), YS_STRETCH));   // the band creaks as it gives
       Y.pullX = pxv; Y.pullY = pyv;
     }
     if (Y.aiming && !in.down) {   // let go
@@ -900,7 +916,7 @@ void Game::screenYeet() {
     // (Not Slosh: he is never scaled. His squash is a single row, see drawYeetSlosh.)
     if (Y.squash > 0 && st.fly != FL_SLOSH) { if (rot & 1) { sxs *= 0.7f; sys *= 1.3f; } else { sxs *= 1.3f; sys *= 0.7f; } }
     // Turned a quarter on the ground (rolling, or touching down), the body's box is the other way round: its bottom
-    // stays on what it's on. (Turned about its middle, a box getting shorter left them in the air: Curly, 16 by 13,
+    // stays on what it's on. (Turned about its middle, a box getting shorter left them in the air: Neti, 16 by 13,
     // hopped a dot and a half off the ground and fell back every other quarter turn as he rolled along.)
     if (((rot ^ Y.rot) & 1) && boxTurns(f)) {
       const float was = ((Y.rot & 1) ? sw : sh) * 0.5f, now = ((rot & 1) ? sw : sh) * 0.5f;
@@ -926,17 +942,17 @@ void Game::screenYeet() {
       case LD_HOP: bob = -fabsf(sinf(t * 9.0f)) * 2.5f * clampFloat(1 - t / 1.5f, 0, 1); break;
       case LD_PFFT:   // Cheeks lets the air out (the jet is drawn after him) and it scoots him back; then a happy hop
         fx -= 2.0f * clampFloat((t - 0.1f) / 0.4f, 0, 1);
-        if (t >= 0.1f && t - dt < 0.1f) sound(SND_BLOW);
+        if (t >= 0.1f && t - dt < 0.1f) sound(yeetSound(form(), YS_PUFF));
         if (t >= CHEEKS_PFFT) {
           const float u = t - CHEEKS_PFFT;
-          if (u - dt < 0) sound(SND_SPARKLE);
+          if (u - dt < 0) sound(yeetSound(form(), YS_GLINT));
           bob = -fabsf(sinf(u * 8.0f)) * 2.0f * clampFloat(1 - u / 0.8f, 0, 1);
           if ((int)(u * 5) & 1) m_.sprite(SXo(fx + hw), SYo(fy - hh - 2), SPR_SPARK);
         }
         break;
       case LD_HERO: {   // the superhero landing: a big squash, then he springs up straight and holds it, stock still, a glint off his crust
         if (t < 0.3f) { const float k = 1 - t / 0.3f; sxs = 1 + 0.35f * k; sys = 1 - 0.38f * k; }   // (no stretch after: a taller toast doubled his eyes)
-        if (t >= 0.3f && t - dt < 0.3f) sound(SND_SPARKLE);
+        if (t >= 0.3f && t - dt < 0.3f) sound(yeetSound(form(), YS_GLINT));
         if (t > 0.45f && t < 1.15f && ((int)(t * 8) & 1)) m_.sprite(SXo(fx + hw - 1), SYo(fy - hh - 3), SPR_SPARK);
         break;
       }
@@ -953,7 +969,7 @@ void Game::screenYeet() {
   if (st.fly == FL_BALLOON) {
     if (Y.phase == 1) { if (sqrtf(Y.pullX * Y.pullX + Y.pullY * Y.pullY) >= YEET_PULL * CHEEKS_STUFF_AT) pic = SPR_Y_CHEEKS_STUFF; }
     else if (Y.phase == 2) {
-      if (Y.t >= CHEEKS_BLOW_AT && Y.t - dt < CHEEKS_BLOW_AT) sound(SND_BLOW);
+      if (Y.t >= CHEEKS_BLOW_AT && Y.t - dt < CHEEKS_BLOW_AT) sound(yeetSound(form(), YS_PUFF));
       pic = Y.t < CHEEKS_BLOW_AT ? SPR_Y_CHEEKS_STUFF : Y.air > 0.5f ? SPR_Y_CHEEKS_BALLOON : Y.air > 0 ? SPR_Y_CHEEKS_STUFF : -1;
     } else if (Y.phase == 3 && Y.landT < CHEEKS_PFFT) pic = SPR_Y_CHEEKS_BLOW;
   }

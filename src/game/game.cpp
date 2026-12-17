@@ -32,13 +32,13 @@ constexpr int kNameCount = sizeof(kNames) / sizeof(kNames[0]);
 // ---------------------------------------------------------------------------------------------
 #define EC(f, n) {f, n}
 static const EvoChoice EVO_CHILD[3] = {EC(F_S0, "BLOBBERT"), EC(F_S0B, "MOCHI"), EC(F_S0C, "CHEEKS")};
-static const EvoChoice TEEN_BLOBBERT[4] = {EC(F_TN_SPROUT, "SPROUT"), EC(F_TN_BUN, "BUN"), EC(F_TN_CURL, "CURLY"), EC(F_TN_SLOSH, "SLOSH")};
+static const EvoChoice TEEN_BLOBBERT[4] = {EC(F_TN_SPROUT, "SPROUT"), EC(F_TN_BUN, "BUN"), EC(F_TN_CURL, "NETI"), EC(F_TN_SLOSH, "SLOSH")};
 static const EvoChoice TEEN_MOCHI[3] = {EC(F_TN_WOBBLES, "WOBBLES"), EC(F_TN_MALLOW, "MALLOW"), EC(F_TN_TOASTY, "TOASTY")};
 static const EvoChoice TEEN_CHEEKS[3] = {EC(F_TN_BEAN, "BEAN"), EC(F_TN_BUN, "BUN"), EC(F_TN_SLOSH, "SLOSH")};
 // final forms, by the Lil Blunkus (and for Bun and Slosh, which Lil Blub it came from)
 static const EvoChoice FIN_SPROUT[3] = {EC(F_AD_JELLY, "JELLY"), EC(F_AD_DANGO, "SPIKYBOI"), EC(F_AD_MARSHY, "MARSHY")};
 static const EvoChoice FIN_BUN_B[3] = {EC(F_AD_PUDDLE, "PUDDLE"), EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUFF, "PUFF")};
-static const EvoChoice FIN_CURLY[3] = {EC(F_AD_FUBZ, "FUBZ"), EC(F_AD_BOOP, "BOOP"), EC(F_AD_DANGO, "SPIKYBOI")};
+static const EvoChoice FIN_NETI[3] = {EC(F_AD_FUBZ, "FUBZ"), EC(F_AD_BOOP, "BOOP"), EC(F_AD_DANGO, "SPIKYBOI")};
 static const EvoChoice FIN_SLOSH_B[3] = {EC(F_AD_NIMBUS, "NIMBUS"), EC(F_AD_BOOP, "BOOP"), EC(F_AD_BALLBOI, "BALLBOI")};
 static const EvoChoice FIN_WOBBLES[3] = {EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUDDLE, "PUDDLE"), EC(F_AD_NIMBUS, "NIMBUS")};
 static const EvoChoice FIN_MALLOW[3] = {EC(F_AD_LOAF, "LOAF"), EC(F_AD_PUFF, "PUFF"), EC(F_AD_BOOP, "BOOP")};
@@ -58,7 +58,7 @@ static EvoList finalList(int childPick, Form teen) {
   switch (teen) {
     case F_TN_SPROUT: return LIST(FIN_SPROUT);
     case F_TN_BUN: return cheeks ? LIST(FIN_BUN_C) : LIST(FIN_BUN_B);
-    case F_TN_CURL: return LIST(FIN_CURLY);
+    case F_TN_CURL: return LIST(FIN_NETI);
     case F_TN_SLOSH: return cheeks ? LIST(FIN_SLOSH_C) : LIST(FIN_SLOSH_B);
     case F_TN_WOBBLES: return LIST(FIN_WOBBLES);
     case F_TN_MALLOW: return LIST(FIN_MALLOW);
@@ -313,6 +313,22 @@ void Game::platformDefaults() {
   sv.fixes |= FIX_NIGHT;
 }
 
+// Low battery: a line scrolls across the home screen at 14%, again at 9% and again at 4%. One that was never seen
+// whole (something else was said over it, or the screen was left) is scrolled again. Charging starts them afresh.
+const char kLowBatt[] = "LOW BATTERY";
+constexpr float PLUG_GUARD = 4.0f, PLUG_LATE = 1.5f;
+void Game::battTick() {
+  const int pct = plat->batteryPercent();
+  const bool low = pct >= 0 && pct <= 15 && !plat->batteryCharging();
+  const bool visible = screenOn_ && scr == S_MAIN && !lightOff();
+  if (longMsg_ == kLowBatt && (!low || !visible)) longMsg_ = nullptr;
+  if (!low) { if (pct > 15 || plat->batteryCharging()) battSaid_ = 0; return; }
+  const int due = pct <= 4 ? 3 : pct <= 9 ? 2 : pct <= 14 ? 1 : 0;
+  if (due <= battSaid_ || !visible || longMsg_ || msgT_ > 0 || clockShowT_ > 0) return;
+  battDue_ = due;
+  sayLong(kLowBatt);
+}
+
 void Game::sayLong(const char* s) { longMsg_ = s; longT_ = 0; msgT_ = 0; }
 
 void Game::say(const char* s, float secs) {
@@ -448,7 +464,7 @@ CallReason Game::callReason() const {
   if (d.floorMess || d.droppings >= 3) return CR_MESS;
   if (pet.sleeping && !lightOff()) return CR_LIGHT;   // asleep with the light on: they want it off
   if ((sv.nightFlags & NF_CLOCK_ASK) && !pet.sleeping) return CR_CLOCK;   // the morning after 3+ wake-ups: was the clock wrong? (before UPSET: the wake-ups are likely why, and this mends it)
-  if (d.resent >= 60) return CR_UPSET;
+  if (d.resent > UPSET_RESENT) return CR_UPSET;
   // a first-hour lesson (real needs above come first, so a lesson never hides one)
   if (tutWant_ >= 0 && lessonsOn() && !(d.pad2 & (1u << tutWant_))) {
     static const CallReason lesson[IC_COUNT] = {CR_HUNGRY, CR_LIGHT, CR_BORED, CR_SICK, CR_MESS, CR_CHECK, CR_NONE, CR_HELLO};
@@ -468,7 +484,7 @@ uint16_t Game::needIcons() const {
   if (pet.sick()) m |= 1u << IC_MEDS;
   if (d.floorMess || d.droppings >= 3) m |= 1u << IC_LITTER;
   if (pet.sleeping && !lightOff()) m |= 1u << IC_LIGHT;
-  if (d.resent >= 60 && !pet.sleeping) m |= 1u << IC_PLAY;   // upset: time together wins them back
+  if (d.resent > UPSET_RESENT && !pet.sleeping) m |= 1u << IC_PLAY;   // upset: time together wins them back
   if (tutWant_ >= 0 && tutWant_ != IC_CALL && lessonsOn() && !(d.pad2 & (1u << tutWant_))) m |= 1u << tutWant_;
   return m;
 }
@@ -826,12 +842,29 @@ void Game::updateSim() {
   if (saveT_ > 180.0f) autosave(false);
 }
 
+// The secret looks have voices of their own: the two big ones the small ones' voice pitched down, the Alien Cat a
+// meow (scene_sounds.inc). Everything that isn't their voice stays as it is.
+static Sound voiceOf(Sound s, Form f) {
+  if (f != F_BB_BLOBBERT && f != F_BB_BALLBOI && f != F_BB_ALIEN) return s;
+  const int who = f == F_BB_BLOBBERT ? 0 : f == F_BB_BALLBOI ? 1 : 2;
+  static const Sound VOICE[][4] = {   // the shared one, then Big Blobbert's, Big Ballboi's, the Alien Cat's
+    {SND_COO_SOFT, SND_V_BIGBBT_COO_SOFT, SND_V_BIGBALL_COO_SOFT, SND_V_ALIEN_COO_SOFT},
+    {SND_COO, SND_V_BIGBBT_COO, SND_V_BIGBALL_COO, SND_V_ALIEN_COO},
+    {SND_YAWN, SND_V_BIGBBT_YAWN, SND_V_BIGBALL_YAWN, SND_V_ALIEN_YAWN},
+    {SND_SAD, SND_V_BIGBBT_SAD, SND_V_BIGBALL_SAD, SND_V_ALIEN_SAD},
+    {SND_GRUMBLE, SND_V_BIGBBT_GRUMBLE, SND_V_BIGBALL_GRUMBLE, SND_V_ALIEN_GRUMBLE},
+    {SND_SICK, SND_V_BIGBBT_SICK, SND_V_BIGBALL_SICK, SND_V_ALIEN_SICK},
+  };
+  for (const auto& v : VOICE) if (v[0] == s) return v[1 + who];
+  return s;
+}
+
 // A plain tap's bloop waits a frame: if the tap did something with a sound of its own (a menu opening, a
 // refusal, a pop), that sound plays instead of both on top of each other.
 void Game::sound(Sound s) {
   if (s == SND_TAP) { tapPending_ = true; return; }
   tapPending_ = false;
-  if (sv.volume > 0 && timeScale == 1) plat->playSound(s, sv.volume);
+  if (sv.volume > 0 && timeScale == 1) plat->playSound(sv.hasBlob ? voiceOf(s, form()) : s, sv.volume);
 }
 
 // A trip to the box that happened but won't be shown. Slosh's lump went with it: taken out of him now, unless he is
@@ -922,6 +955,7 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
     if (longMsg_) longT_ += dt;
   }
   chatTick();
+  battTick();
   if (petCd_ > 0) petCd_ -= dt;
 
   // PWR / BOOT button: screen off / on
@@ -935,10 +969,27 @@ bool Game::frame(Frame& f, bool touchDown, int physX, int physY) {
       autosave(true, true);
     } else { wake(); swallow_ = true; }
   }
+  // Plugging in the charger can make the touch chip report a finger that isn't there. So with the screen off, a touch
+  // as USB power arrives (and for PLUG_GUARD seconds after) doesn't wake it: the screen stays as it was. The touch can
+  // get in first, before the power chip has noticed: so for PLUG_LATE seconds after a touch lights the screen, power
+  // arriving (with no press since) puts it out again.
+  if (plugT_ > 0) plugT_ -= dt;
+  usbLookT_ -= dt;
+  if (!screenOn_ || darkWakeT_ > 0 || usbLookT_ <= 0) {   // screen off or just lit: every frame, so it's a fresh look
+    usbLookT_ = 1.0f;
+    const bool usb = plat->usbPower();
+    if (usb && usbWas_ == 0) {
+      plugT_ = PLUG_GUARD;
+      if (darkWakeT_ > 0 && screenOn_) { screenOn_ = false; idleSec = 200.0f; swallow_ = touchDown; darkWakeT_ = 0; }
+    }
+    usbWas_ = usb;
+  }
+  if (darkWakeT_ > 0) darkWakeT_ = touchDown && !swallow_ ? 0 : darkWakeT_ - dt;   // (a new press: someone is there)
+  if (!screenOn_ && plugT_ > 0 && touchDown) swallow_ = true;   // (ignored until it lets go)
   // the touch that wakes the screen only wakes it (it doesn't also press whatever is under the finger)
   // (Put out with the button, the screen stays out whatever touches it, in a pocket say: only a button brings it back.
   // Gone out by itself, a touch does.)
-  if (!justOff && !screenOn_ && touchDown && !in.down && !offByButton_) { wake(); swallow_ = true; }
+  if (!justOff && !screenOn_ && touchDown && !in.down && !offByButton_ && !swallow_) { wake(); swallow_ = true; darkWakeT_ = PLUG_LATE; }
   if (!screenOn_ && offByButton_) touchDown = false;   // (and a touch then does nothing at all)
   if (swallow_) { if (!touchDown) swallow_ = false; touchDown = false; }
   updateInput(touchDown, physX / 2, physY / 2);

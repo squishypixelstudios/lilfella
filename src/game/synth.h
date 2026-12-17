@@ -27,6 +27,7 @@ class SynthVoice {
   Track a_, b_;
   int sr_ = 16000;
   float tune_ = 1.0f;
+  float pitch_ = 1.0f;   // below 1: a pitched-down copy (the big secret looks)
   uint32_t rng_ = 1;
 };
 

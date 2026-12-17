@@ -19,7 +19,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.7";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.1.8";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -34,7 +34,7 @@ constexpr int SETTINGS_ROW_H = 37;     // row height: 74 physical px, about 6 mm
 constexpr int SETTINGS_ROWS = 4;       // rows on a page; under them one more row holds the Back and More buttons, side by side
 constexpr int SETTINGS_NAV_Y = SETTINGS_Y0 + SETTINGS_ROWS * SETTINGS_STEP;   // y of that row (it is SETTINGS_ROW_H tall)
 constexpr int SETTINGS_BACK_X = 16, SETTINGS_MORE_X = 94, SETTINGS_NAV_W = 74;   // Back on the left, More on the right (a page with no More: Back takes the whole row)
-// The developer page: its buttons, two by two (34 tall), and BACK under them. The About page's BACK is in the same place.
+// The developer page: its buttons (34 tall; two side by side, a wide one below), and BACK under them. The About page's BACK is in the same place.
 constexpr int ABOUT_X0 = 6, ABOUT_X1 = 94, ABOUT_BTN_W = 84, ABOUT_BTN_H = 34, ABOUT_GAP = 4, ABOUT_DEV_Y = 78;
 constexpr int ABOUT_BACK_X = 52, ABOUT_BACK_Y = 180, ABOUT_BACK_W = 80;
 constexpr uint32_t AUTO_OFF_MS[5] = {5000, 0, 15000, 30000, 60000};   // untouched this long: the screen turns off
@@ -128,6 +128,8 @@ int stageOfForm(Form f);   // 0 Lil Blob (and the dropper), 1 Lil Blub, 2 Lil Bl
 // why the attention icon is lit (highest priority first)
 enum CallReason : uint8_t { CR_NONE, CR_HUNGRY, CR_BORED, CR_SICK, CR_MESS, CR_LIGHT, CR_UPSET, CR_HELLO, CR_CHECK, CR_CLOCK };   // CR_CLOCK: CLOCK? (the morning after a night of wake-ups)
 
+extern const char kLowBatt[];   // the line that scrolls when the battery is low (Game::battTick)
+
 class Game {
  public:
   explicit Game(Platform* plat);
@@ -193,6 +195,9 @@ class Game {
   float simAccum_ = 0, clockT_ = 0, saveT_ = 0, saveCool_ = 0;
   uint32_t turboOffset_ = 0;
   bool screenOn_ = true;
+  int usbWas_ = -1;           // USB power at the last look (-1: not looked yet)
+  float usbLookT_ = 0, plugT_ = 0;   // until the next look with the screen on; how long a touch is still ignored after plugging in
+  float darkWakeT_ = 0;       // just lit by a touch: power arriving now means the touch was the charger's
   bool offByButton_ = false;   // the screen was put out with PWR / BOOT: only a button turns it back on (a timeout: a touch does too)
   uint8_t bright_ = 200;
   float anim_ = 0, scrT_ = 0;
@@ -226,6 +231,8 @@ class Game {
   int selIcon_ = -1;          // icon highlighted (the menu/action in use)
   char msg_[12] = ""; float msgT_ = 0;
   const char* longMsg_ = nullptr; float longT_ = 0;   // a line scrolling across the top of the LCD (sayLong), and how long it has been
+  int battSaid_ = 0, battDue_ = 0;     // low battery warnings (battTick): how many have scrolled by, and which one is scrolling now
+  void battTick();
   float chatAge_ = 0;                  // how long the waiting saying has been lit (it goes out after 15 minutes)
   bool chatTip_ = false; float tipWait_ = 0;   // the waiting saying is the Settings tip; seconds until it's offered again (left unread)
   bool chatReady_ = false; float chatWait_ = 0; int chatLast_ = -1;   // something to say when all is well (chatTick)
@@ -537,6 +544,8 @@ public:
   const char* lifeStageTitle() const;   // "LIL BLOB STAGE" etc.: the line announced on reaching a stage
   static const char* lookName(int form);   // "Lil Blob", "Mochi", ...
   static Sound petSound(int form);         // the happy noise a look makes when you pet it
+  enum YeetSnd { YS_STRETCH, YS_LAUNCH, YS_BOUNCE, YS_SPLAT, YS_PUFF, YS_GLINT, YS_COUNT };
+  static Sound yeetSound(int form, int which);   // YEET: a set per stage, and one each for the secret looks
 private:
   int lookSprite(int form) const;          // a look's standing sprite
   void updateBlobWalk();
@@ -552,7 +561,7 @@ private:
   void pageAbout(Frame& f);
   void pageDev(Frame& f);     // the developer options
   void devHook();             // the way in to that page (pages.cpp): a 3 s hold on the version number
-  void pagePower(Frame& f);   // the developer page > Battery: how the battery is being looked after
+  void pagePower(Frame& f);   // Settings > Battery: how the battery is being looked after
   void eraseAll();            // Settings → Erase everything
   bool pageButton(Frame& f, int x, int y, int w, int h, const char* label, bool enabled = true, int reach = 0);   // reach: extra px around it that still count (a lone button; one near the bottom edge also takes everything under it)
   bool tapIn(int x, int y, int w, int h) const;
