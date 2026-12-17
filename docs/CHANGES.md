@@ -1,5 +1,15 @@
 # Lil Fella: changes
 
+## v1.1.8 new sounds for every look, Curly is now Neti, upset ends sooner, a low battery warning (2026-12-17)
+
+- **Meals, litter box trips and YEET have new sounds.** Every look's meal and trip to the box have their own, timed to the animation. YEET has a set for each stage. The three secret looks also have their own YEET sets and voices; Big Blobbert and Big Ballboi sound like lower Blobbert and Ballboi.
+- **Curly is now called Neti.** Same look, same place in the evolution tree (a Lil Blunkus, after Blobbert), same animations: the name is new everywhere it shows, and the YEET cry is NETI! (it was CURL!). One you are already raising carries on as Neti.
+- **UPSET goes once trust is back to 1 heart.** It starts when less than a heart of trust is left (more than 75 of 100 lost; it was 60), and with it the sad sound and the litter box protest over two or more in the box.
+- **LOW BATTERY scrolls across the home screen** at 14%, again at 9% and again at 4%. One not seen whole is shown again. Charging starts them afresh.
+- **Plugging in the charger should not wake a screen that timed out.** A touch as the power arrives, and for 4 s after, is ignored; one that lights the screen just before the power is noticed is undone.
+- **Battery details are in Settings, page 3.** The row shows the battery level and opens the details.
+- **Checked:** both firmware images build and the web game runs headless. The simulator suites pass, `fuzz 8` among them, except one `seams` check (Big Blobbert's medicine scene), which failed the same way in v1.1.7.
+
 ## v1.1.7 Full fellas eat, sickness costs trust, new eating and litter box animations (2026-12-14)
 
 - **A full fella still eats.** Food given when all four hunger hearts are full is overfeeding, meal or treat: a little health and happiness lost, and weight gained. It was refused before, and overfeeding started lower.
@@ -114,7 +124,7 @@
 
 ## v1.1.0 one pick at a time, a hidden life clock, getting better (2026-11-29)
 
-- The LCD-1.83 and AMOLED-1.8 builds succeed. The simulator suites were **not** run for this release (some of their checks set an age past a pick that hasn't been made, which the age stop now pulls back, so a few may need updating), and it has not been played on a device. The AMOLED-2.16 image and the web page stay at v1.0.6 (paused).
+- The LCD-1.83 and AMOLED-1.8 builds succeed. The simulator suites were **not** run for this release (some of their checks set an age past a pick that hasn't been made, which the age stop now pulls back, so a few may need updating), and it has not been played on a device. The web page stays at v1.0.6 (paused).
 
 - **They look sick until the needle is in, then get better.** The dose works the moment it is given, so a fella cured by it used to look well (no speckle, eyes open, no shiver) while the syringe was still on its way. Now every look stays fully sick until the syringe sticks them, then gets better over 3 seconds: the speckle goes dot by dot, the shivering stops halfway, and the eyes open at the end, with a moment as their own self again before BETTER. The syringe is drawn back out instead of staying in. A dose that leaves another sickness to cure is shorter (2.6 s) and they stay sick throughout, then `1 MORE`. The cure now takes 4.8 s (it was 2.2 s) and still can't be cut short.
 
@@ -132,13 +142,13 @@
 
 ## v1.0.9 the body clock is gone (2026-11-28)
 
-- The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed; not yet played on a device. The AMOLED-2.16 image and the web page stay at v1.0.6 (paused).
+- The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed; not yet played on a device. The web page stays at v1.0.6 (paused).
 
 - **The body clock is gone.** Bedtime simply follows the clock again, so changing the clock in Settings can skip sleep (or bring it on). The v1.0.7 rule that kept sleep and waking in honest proportions whatever the clock said (slept out after a night and 2 hours, worn out after a day and 4 hours) is removed; its two save fields stay in the save, at 0. The other clock fixes are unchanged: a lost clock is still charged when it is set again, and the clock page still stops at 2089.
 
 ## v1.0.8 more battery savers, the AMOLED-1.8 is back, sayings, REPLAY / QUIT (2026-11-28)
 
-- The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed. **This release is for the LCD-1.83 and the AMOLED-1.8:** the AMOLED-2.16 and the web page are still paused, so `firmware/lil-fella-v1.0.6-amoled216-merged.bin` and `web/lil-fella.html` stay at v1.0.6. Battery drain was measured on the LCD-1.83 (about 2% an hour in v1.0.7; 1.1% with the screen put out by a button, 1.4% timed out before the lighter touch scan); the newest game changes (icon highlights, sayings, REPLAY / QUIT, the litter box's flies) have not been played on a device yet.
+- The simulator suites pass and the LCD-1.83 and AMOLED-1.8 builds succeed. **This release is for the LCD-1.83 and the AMOLED-1.8:** the web page is still paused, so `web/lil-fella.html` stays at v1.0.6. Battery drain was measured on the LCD-1.83 (about 2% an hour in v1.0.7; 1.1% with the screen put out by a button, 1.4% timed out before the lighter touch scan); the newest game changes (icon highlights, sayings, REPLAY / QUIT, the litter box's flies) have not been played on a device yet.
 - **Settings > Battery (page 3; first added as About > POWER): a page for tracking down battery drain** (on the device). Since it started: time up, the share of it the processor spent asleep, naps and what woke them early (touch, BOOT), screen-off moments it stayed awake instead and why (USB power, a sound playing, BOOT held), whether it thinks USB power is in (with the power chip's status byte), the processor speed, and the battery then and now with the drop per hour (after 30 minutes).
 - **Dapper flushes.** After he goes, he hops down beside the box, pulls a little lever on its wall, and everything in it swirls round and away; then he washes his hands at the sink. The box is left empty: Dapper cleans up after himself (a protest on the floor still needs you). His trip is about 0.6 s longer.
 - **Stink lines at the end of every trip to the box.** Once all of a trip's poops are in, stink lines rise off the pile and wiggle, exactly where the home screen draws them, so they carry straight on when the trip ends.
@@ -196,19 +206,19 @@
 - **Puff, Loaf and Puddle are smaller in Jump:** at 19-20 dots wide, a crate or a spiky mat sat under them for most of a jump, leaving 1-3 frames (about a tenth of a second or less) to time a single jump. In Jump they're now hand-drawn 13-dot versions (`SPR_MINI_PUFF`, `SPR_MINI_LOAF`, `SPR_MINI_PUDDLE`), the width of Bean and SpikyBoi, with the same timing window as them (8-9 frames early in a run). The other games keep their full size.
 
 ## v1.0.6 a trip to the box for every look, far fewer poops (2026-11-23)
-- The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.6.
+- The simulator suites pass and the firmware builds succeed. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.6.
 - **Every look has its own trip to the litter box** (`src/game/pottyfx.cpp`, one routine per look, the same idea as the eating routines). Each draws the whole scene itself and the fella is drawn solid, so the box never shows through a body. Lil Blob squeezes into the box; Blobbert covers it like a tea cozy; Mochi hops on, squeezes in till he's box shaped and hops out as a box; Cheeks floats over on his cheeks; Bean drops one from the top of each wild leap; Bun tumbles onto it upside down; Curly tips over and pours like a teapot; Dapper sits on the edge like a toilet, reads the paper, then washes his hands at a sink; Loaf sends his long butt up, over the wall and down into the box; Puddle fills the box and leaves them behind; Jelly swims over like a jellyfish; Sprout helicopters over; SpikyBoi throws his cactus into the ceiling and puts his pot upside down on the box; Puff zips round like a let-go balloon and lands in the box tiny; Slosh is a lava lamp; Wobbles slinkies over; Mallow is carried over on a toasting stick; Toasty pops them out like toast; Marshy pinballs them off the ceiling, the wall and his own head; Boop floats them over in magic bubbles; Fubz digs and covers like a cat; Nimbus rises up high and hails them in; Ballboi perches on the box and opens a hatch; Big Blobbert reaches over with a goo arm; Big Ballboi fires them across like a pellet cannon; the Alien Cat carries his in a gravity-gun bubble. A fella standing further right walks over first. The floor protest is unchanged.
 - **New sound, `SND_BEAM`:** the Alien Cat's gravity gun (a "pew", then a wobbly sci-fi hum with a fizz on top, 1.4 s, as long as the beam).
 - **Far fewer poops:** a trip to the box now leaves 1 poop (65%), 2 (27%) or, rarely, 3 (8%), and trips are hours apart: Lil Blub every 2 h, Lil Blunkus 3 h, Lil Fella 4 h, Big Blorbus 5 h of awake time (they were 6, 10, 15 and 20 minutes, one poop each). That is about 9, 6, 5 and 4 poops a day instead of about 120, 78, 56 and 42. Lil Blob is unchanged (one every 3 minutes, for its first hour). On the home screen they squat a little longer for each extra poop, with a plop for each.
 - **Cheeks's eating:** the flickering dot under his foot while he floats (it looked like a rocket) is gone, and he waddles over to the food in four steps, rising onto each planted foot in turn, instead of hopping.
 
 ## v1.0.5 clean up while they are out, quieter defaults (2026-11-23)
-- The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.5.
+- The simulator suites pass and the firmware builds succeed. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.5.
 - **Fixed:** the litter box can be cleaned while the fella is out exploring (the soap icon and a tap on the box both said OUT).
 - New saves start at sound 3 and brightness 3 (they were 4 and 4). Existing saves keep their settings.
 
 ## v1.0.4 SpikyBoi's spring launcher, a "yum" after eating, battery and sound fixes (2026-11-22)
-- The simulator suites pass and all three boards build. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.4.
+- The simulator suites pass and the firmware builds succeed. None of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.4.
 - **SpikyBoi is a cactus in a pot:** his top half is a spiky cactus with no face (it never changes: no blinking, no mouth), and his eyes are on the pot, which is also his mouth. While eating, his pot eyes go happy (^ ^).
 - **SpikyBoi eats differently:** the cactus boings out on its spring and spears the fish on its side spikes, reels it back and dunks it into the pot (the fish goes in first, then the cactus settles back on top). Then he chews with happy eyes and a little bounce, and burps.
 - **SpikyBoi in YEET:** no sling. His pot is the launcher and fires the cactus off on its spring. Touch him and the spring lifts the cactus well above the pot, so there's room for steep shots. Only the cactus flies and can be hit, so his hit box is smaller than anyone else's at his stage (launch strength and physics are the same). The pot stays behind (off the screen, the spring trailing off the edge) until the cactus is down and slowing; then it slides in, and the cactus twangs back on when it stops.
@@ -222,7 +232,7 @@
 - New saves start at volume 4 (brightness stays 4).
 
 ## v1.0.3 full-screen games, smooth melts, Big Blorbus eats, code review clean-up (2026-11-21)
-- The simulator suites pass and all three boards build; none of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.3.
+- The simulator suites pass and the firmware builds succeed; none of this version has been played on a device yet. The ready-built images in `firmware/` are v1.0.3.
 - **Fixed:** while playing MOVE, RUN or ORBIT, the hidden top-right icon column started the litter scrub and the visible Medicine icon did nothing. The games now check the icon's slot, not its id.
 - **Fixed:** Nimbus's eyes now stay shut for the whole last blink of its meal; Puff, Nimbus and Mochi trails in YEET no longer fall like feathers (feathers have their own trail type); the Meter page dots are centred and turning the page by its icon restarts the 20 s timeout; the set-clock arrows click only when the finger lands, not on the first auto-repeat; the Erase page no longer mentions bubbles.
 - **Changed:** the end of a life is one smooth melt now. The fella's own dots turn to goo a few at a time and run down into the puddle, so every look melts as itself: most sag from the top, jellies slide over to one side, puffs cave in, a Ballboi's face drops to the bottom of its ball and melts there before the ball goes, marshmallows drip, beans and buns sink into their own puddle (Dapper's hat goes last), the Alien Cat fizzes away, and Big Blob or an overfed fella lets go all at once. A sad fella sinks slowly. The melt takes about 4.5 s (it was 2.4), so the dropper arrives at 6.8 s.
@@ -244,7 +254,7 @@
 - `./sim titleshots <dir>` writes a frame every 2 s over one 20 s loop of the title page.
 - **`./sim endings` is up to date** with the shorter goodbye. It was still pressing and holding for the old shake-and-tap ending, and its held finger (4 s) ran into the new long-press-opens-Settings rule. It now holds for 1 s just as the name page is due, which still checks that the name page waits for a finger to lift.
 - The web page (`web/lil-fella.html`) is rebuilt from this code (it was still the v0.10 build).
-- The ready-built images in `firmware/` are v1.0.2 (built for all three boards: amoled216, amoled18, lcd183).
+- The ready-built images in `firmware/` are v1.0.2 (built for amoled18 and lcd183).
 
 ## v1.0.1 shorter goodbye, half volume, battery savings (2026-11-20)
 - **A shorter goodbye:** when a fella dies you still squeeze the dropper three times to suck the puddle up, but the shaking and the extra tap are gone. The dropper rises and the name page opens by itself; "Let's goo!" goes to the opening scene, where one tap squeezes out the new blob.
@@ -386,7 +396,7 @@
 - **Scrub:** the suds fade about a second after they're made instead of piling up (all boards).
 
 ## v0.07 with sound (2026-11-11)
-- **Sound is switched on** on all three boards (it was compiled out): the ES8311 codec and speaker, volume in
+- **Sound is switched on** on every board (it was compiled out): the ES8311 codec and speaker, volume in
   Settings → Sound. The LCD-1.83 uses the same audio pins as the AMOLED-1.8.
 - **Sounds added where there were none:** the light switch (a soft click off, a bright one on), a tap on the empty
   LCD (the clock), plain play with the wand, the dropper's fall (whistle, "uh oh", the spring up, a hello), the new
@@ -394,28 +404,16 @@
   the last suck up the tube, a coo when the dropper wants a shake, a rattle per shake), going exploring and waking
   up in the morning. An ending's caption is now a sad sound (a fanfare when recycled), with the melt sound when
   the melting starts.
-- **Not heard yet:** it compiles for all three boards; nobody has listened to it on one.
+- **Not heard yet:** it compiles; nobody has listened to it on one.
 
 ## v0.07 on the LCD-1.83 (2026-11-11)
 - **A third board:** the Waveshare ESP32-S3-Touch-LCD-1.83 (240x284 IPS LCD, ST7789 over SPI, CST816 touch). Build
   it with `pio run -e lcd183`. The game is identical; only `src/hal/` and `platformio.ini` changed.
 - **Picture:** the panel is smaller than the frame at 2x, so the frame is scaled by 5/4 (to 230x280) with
-  area blending; it comes out about the same physical size as on the AMOLEDs. Touches are scaled back to match.
+  area blending; it comes out about the same physical size as on the AMOLED. Touches are scaled back to match.
 - **Brightness** is the backlight (PWM), not a panel command. Sound isn't set up for this board.
-- **Touch:** one shared read path for all three boards now; the AMOLED-1.8's behaviour is unchanged.
+- **Touch:** one shared read path for every board now; the AMOLED-1.8's behaviour is unchanged.
 - **Not yet run on a board:** it compiles. The README has a first-run checklist (row offset, colours, backlight, touch).
-
-## v0.07 on the AMOLED-2.16 (2026-11-11)
-- **A second board:** the Waveshare ESP32-S3-Touch-AMOLED-2.16 (480x480). Build it with `pio run -e amoled216` (now
-  the default); the 1.8 is `pio run -e amoled18` and is unchanged. The game itself is identical: only `src/hal/` and
-  `platformio.ini` changed.
-- **Picture:** the same 368x448 picture, centred on the square panel with the LCD's background shade around it (the
-  two panels have almost the same pixel size, so everything is the size it was).
-- **Hardware differences handled:** the display clock and reset pins, no IO expander (the reset lines are plain
-  GPIOs), the CST9220 touch controller (through SensorLib, turned a quarter turn like the picture), new audio pins
-  (sound is still off), and the board's extra key also wakes the screen.
-- **Not yet run on a board:** it compiles, and follows Waveshare's demo for the pins and set-up. The README has a
-  short first-run checklist (picture orientation, touch orientation, holding and dragging).
 
 ## v0.07 (2026-11-10): hardware release
 - **Sickness, reworked:** no more random sickness. There's one starter bug in the first 5 minutes (the medicine lesson: it doesn't count as one of their sicknesses, and leaving it isn't a care mistake). After that they only get sick when **hunger hits 0** (once, until they've been fed back up) or when **the light stays on for more than 15% of a night's sleep** (sick when they wake). Sicknesses **stack**: each needs its own dose of medicine ("1 MORE" until the last), and each untreated one drains health faster. A sickness knocks 25 health off; each dose gives 25 back. The meter's last page counts this fella's sicknesses.

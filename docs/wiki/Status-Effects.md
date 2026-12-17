@@ -1,7 +1,7 @@
 # Status effects
 
 Everything that can be "up" with a Lil Fella: what it looks like, what causes it, what it does to them, and how to
-clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.7. Every picture is the real
+clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.8. Every picture is the real
 game, set up in that state and photographed by the simulator (`./sim wikishots`).
 
 **Quick finder**
@@ -218,7 +218,7 @@ hour.
   A **full box** (12) drains trust fastest, and can give them a bug.
 - **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddle pours itself over the wall and back...). A protest on the floor is a grumpy squat where they stand.
 - **Floor mess older than 20 minutes:** health and trust drain, faster with more of it.
-- A content fella always uses the box. One that's upset (trust lost past 60 with two or more already in the box, or
+- A content fella always uses the box. One that's upset (trust lost past 75 with two or more already in the box, or
   past 85 whatever the box) goes on the floor in protest, with a grumble.
 - **Every poop stays in the box until it's cleaned**, up to 12. Past six the pile becomes a swaying tower, with a
   flag on top at 10. Even one poop smells and draws a fly: 2 stink lines for 1-2 poops, 3 for 3-4, 4 from 5; 1 fly for 1-2 poops, 2 for 3-5, 3 for 6-8, 4 for 9-10 and 5 from 11. More poop is more scrubbing: about 2 s for one, and a
@@ -245,7 +245,7 @@ Each new sickness also takes a whole heart at once (not the starter bug).
 
 | Trust lost | What happens |
 | --- | --- |
-| 60% | A sad sound; the attention icon says `UPSET`; they may poop on the floor |
+| Over 75% (less than 1 heart left) | A sad sound; the attention icon says `UPSET`; they may poop on the floor |
 | 85% | Another sad sound; they always poop on the floor |
 | 100% | The life ends: **Lost trust** |
 

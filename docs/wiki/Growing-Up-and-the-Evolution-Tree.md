@@ -26,7 +26,7 @@ Each pick limits the next. The picks run in order: Lil Blub, then Lil Blunkus, t
 
 ### Lil Blunkus: depends on the Lil Blub
 
-- After **Blobbert**: Sprout, Bun, Curly or Slosh.
+- After **Blobbert**: Sprout, Bun, Neti or Slosh.
 - After **Mochi**: Wobbles, Mallow or Toasty.
 - After **Cheeks**: Bean, Bun or Slosh.
 
@@ -35,7 +35,7 @@ Each pick limits the next. The picks run in order: Lil Blub, then Lil Blunkus, t
 - **Sprout** (from any Lil Blub): Jelly, SpikyBoi or Marshy.
 - **Bun**, after Blobbert or Mochi: Puddle, Jelly or Puff.
 - **Bun**, after Cheeks: Dapper, Puff or Fubz.
-- **Curly**: Fubz, Boop or SpikyBoi.
+- **Neti**: Fubz, Boop or SpikyBoi.
 - **Slosh**, after Blobbert or Mochi: Nimbus, Boop or Ballboi.
 - **Slosh**, after Cheeks: Nimbus, Boop, Ballboi, Dapper or Fubz.
 - **Wobbles**: Jelly, Puddle or Nimbus.

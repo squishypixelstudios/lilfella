@@ -25,7 +25,7 @@ Tap an empty spot on the screen. It works in the dark too.
 Hold the screen for about one second.
 
 **Does the device have to be picked up to wake it?**
-No. Tap the screen or press the PWR or BOOT button. If you turned the screen off with a button, only a button turns it back on; a tap does nothing. Picking the device up does not wake it.
+No. Tap the screen or press the PWR or BOOT button. If you turned the screen off with a button, only a button turns it back on; a tap does nothing. Picking the device up does not wake it, and neither should plugging in the charger.
 
 **Does turning the device off end my fella's life?**
 Not by itself, but time keeps passing while the device is off, and a fella left without care can die while you are away (a healthy one lasts under two days with no care). The ending waits for you: it plays when you next switch the device on. To go away for longer, use the [LOCK](LOCK.md): a locked fella does not age or die.

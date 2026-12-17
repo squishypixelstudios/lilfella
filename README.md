@@ -1,4 +1,4 @@
-# Lil Fella (v1.1.7)
+# Lil Fella (v1.1.8)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-1.8 (V2)** and
 **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -31,7 +31,7 @@ pictures and [POP](docs/wiki/POP.md), the bubble shooter.
 | | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- |
 | PlatformIO environment | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.1.7-amoled18-merged.bin` | `lil-fella-v1.1.7-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.1.8-amoled18-merged.bin` | `lil-fella-v1.1.8-lcd183-merged.bin` |
 | panel | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST816 (V2) / FT3168 | CST816 |
@@ -68,9 +68,10 @@ already playing on, use the website.
   (max 4 lines a second). Settings → **Touch: DEBUG** draws a ring where the controller says your finger is.
 - Optional tweaks at the top of `src/hal/board.cpp`, for the 1.8: `TOUCH_KEEP_AWAKE` (disable CST816 auto-sleep +
   continuous reporting) and `TOUCH_RELEASE_DEBOUNCE` (ignore up to 2 dropped samples).
-- Sound is on (`-DLF_AUDIO=1` in `platformio.ini`; with `0` the audio code isn't even compiled in): 40 synthesised
-  sounds (wet bloops, squelches and bubbles, no beeps; all defined in `src/game/synth.cpp`, shared with the web page) for
-  every tap, menu, refusal, meal, poop, scrub, game and their voice. Up to four play at once. They go through the ES8311 codec and the speaker header, on both boards. Settings → **Sound** sets the volume
+- Sound is on (`-DLF_AUDIO=1` in `platformio.ini`; with `0` the audio code isn't even compiled in): over 400 synthesised
+  sounds (wet bloops, squelches and bubbles, no beeps; defined in `src/game/synth.cpp` and `src/game/scene_sounds.inc`,
+  shared with the web page) for every tap, menu, refusal, scrub, game and their voice; every look has its own for
+  petting, meals and trips to the box. Up to four play at once. They go through the ES8311 codec and the speaker header, on both boards. Settings → **Sound** sets the volume
   (0 = off up to 5 = max, default 2; it is quiet on purpose). The boot log says `[audio] ok`, or what failed.
 
 ## Motion sensor

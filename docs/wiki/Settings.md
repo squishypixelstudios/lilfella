@@ -26,5 +26,6 @@ Open Settings by holding the screen for about one second. This works on the home
 | --- | --- |
 | **New blob** | Starts a new blob (after a confirm). Your old fella is gone. |
 | **Erase everything** | Removes every fella, your old friends and all settings, and starts over from the first-start clock (after a confirm). |
+| **Battery** | Shows the battery level, where it can be read. Tap it for details since the device started: how long it has been on, how much of that it spent asleep, and how fast the battery is going down. On the web page there are no details to show. |
 
-The two options that wipe things (New blob and Erase everything) are on their own page so they are harder to hit by mistake. The version number is shown under them.
+The two options that wipe things (New blob and Erase everything) are on the last page so they are harder to hit by mistake. The version number is shown under the rows.
