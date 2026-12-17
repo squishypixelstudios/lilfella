@@ -91,7 +91,7 @@ advertises or connects. `hal::begin()` makes sure of it at every boot and the bo
 | `src/game/sprites_data.cpp` | generated from `art/sprites.js` (one character per dot) |
 | `src/hal/` | board support for both boards: display, touch, IMU, RTC, NVS, audio (`board.h`: the two pin maps) |
 | `sim/` | PC simulator: `make`, then `./sim shots <dir>`, `flows`, `endings`, `lessons`, `life`, `fuzz [seeds]`, `touch`, `touchmap`, `pop`, `v010` (the v0.10 fixes), `blub` (how soon a Lil Blob grows up), `wikishots <dir>` and `popshots <dir>` (the wiki's pictures), `growth`, `eat`, `tree`, `blorbus`, `journal`, `new` (sickness, medicine, scrub, YEET), `sessions <dir>` and `games <dir>` (balance playthroughs; `make simfast` builds a quicker binary for these) |
-| `web/` | browser build (needs wasi-sdk): `./build.sh` makes `lil-fella.html`, a test page with developer controls (download it and open it in a browser). The game on https://squishypixelstudios.com is this build |
+| `web/` | browser build (needs wasi-sdk): `./build.sh` makes `lil-fella.html`, the game in one file (download it and open it in a browser), and a local `lil-fella-dev.html` with developer controls. The game on https://squishypixelstudios.com is this build |
 | `docs/wiki/` | the player's guide (17 pages), with pictures made by the simulator |
 
 Rendering: a 184x224 frame of shades (1 byte each), expanded 2x to RGB565 through a small DMA strip; the palette

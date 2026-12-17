@@ -77,48 +77,6 @@ ul.how b { color: var(--fg); font-weight: 700; }
       </ul>
     </div>
 
-    <div class="card">
-      <h2>Time</h2>
-      <div class="row">
-        <span class="mono">Skip ahead</span>
-        <button data-ff="10">+10 min</button><button data-ff="60">+1 h</button><button data-ff="360">+6 h</button>
-      </div>
-      <div class="row">
-        <label class="mono" for="speed">Speed</label>
-        <select id="speed"><option value="1">1x</option><option value="60">60x</option><option value="600">600x</option></select>
-        <span class="mono" id="clock">--:--</span>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Jump to a stage</h2>
-      <p>Sets their age so you can see each drawing. Each new stage opens the evolution picker.</p>
-      <div class="row">
-        <button data-age="0">Squeeze</button><button data-age="2">Lil Blub</button><button data-age="25">Lil Blunkus</button><button data-age="73">Lil Fella</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Developer: try the games</h2>
-      <p>Starts a game right now on the current fella (needs a blob out of the dropper).</p>
-      <div class="row">
-        <button data-dbg="5">Move</button><button data-dbg="11">Jump</button><button data-dbg="12">Orbit</button><button data-dbg="13">Pop</button><button data-dbg="14">Yeet</button><button data-dbg="2">Clean</button><button data-dbg="-1">Home</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Developer: sickness and medicine</h2>
-      <p>Make sick adds one sickness each press (press it twice to see a dose that leaves one more to cure). Medicine gives a dose, the same as the icon.</p>
-      <div class="row">
-        <button data-dbg="4">Make sick</button><button data-dbg="3">Medicine</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Developer: hear the sounds</h2>
-      <p>Every sound in the game. Each press is a slightly different take, as in play.</p>
-      <div class="row" id="sndboard"></div>
-    </div>
 
     <div class="card">
       <h2>Device</h2>
@@ -191,7 +149,6 @@ const WASM_B64 = "AGFzbQEAAAABzARPYAF/AX9gA39/fwF/YAJ/fwF/YAN/f38AYAJ/fwBgAXwAYA
   }
 
   const t0 = performance.now();
-  const clockEl = document.getElementById('clock');
   function frame() {
     const ms = Math.floor(performance.now() - t0);
     const r = X.tick(ms, (down || pressed) ? 1 : 0, px, py);
@@ -207,18 +164,6 @@ const WASM_B64 = "AGFzbQEAAAABzARPYAF/AX9gA39/fwF/YAJ/fwF/YAN/f38AYAJ/fwBgAXwAYA
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  setInterval(() => { const d = new Date(); clockEl.textContent = 'Real time ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, 1000);
-
-  document.querySelectorAll('[data-ff]').forEach(b => b.addEventListener('click', () => X.fast_forward(+b.dataset.ff)));
-  document.querySelectorAll('[data-age]').forEach(b => b.addEventListener('click', () => {
-    const h = +b.dataset.age;
-    if (h === 0) X.debug_act(8); else X.set_age_hours(h);
-  }));
-  { const names = 'Tap,Coo soft,Coo,Coo loud,Pet,Eat,Gift,Scoop,Blow,Boing,Win,Lose,Sad,Melt,Scratch,Yawn,Poof,Grumble,Key,Menu,Back,Page,Nope,Light on,Light off,Sick,Gulp,Medicine,Heart,Plop,Scrub,Bubble,Splat,Sparkle,Bounce,Stretch,Whoosh,Lock,Unlock,Level up,Yum,Beam,Pet Blobbert,Pet Mochi,Pet Cheeks,Pet Bean,Pet Bun,Pet Neti,Pet Sprout,Pet Slosh,Pet Wobbles,Pet Mallow,Pet Toasty,Pet Dapper,Pet Loaf,Pet Puddle,Pet Jelly,Pet SpikyBoi,Pet Puff,Pet Marshy,Pet Boop,Pet Fubz,Pet Nimbus,Pet Ballboi,Pet Big Blobbert,Pet Big Ballboi,Pet Alien Cat,Title 1,Title 2,Title 3,Title 4,Title 5,Title 6,Title 7,Title 8'.split(','), board = document.getElementById('sndboard');
-    for (let id = X.snd_first(); id < X.snd_count(); id++) { const m = new Uint8Array(X.memory.buffer); let p = X.snd_name(id), s = ''; while (m[p]) s += String.fromCharCode(m[p++]); names.push(s); }
-    names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.addEventListener('click', () => { audioOn(); const was = sound; sound = true; play((i & 255) | 3 << 8 | (i >> 8) << 16); sound = was; }); board.appendChild(b); }); }
-  document.querySelectorAll('[data-dbg]').forEach(b => b.addEventListener('click', () => X.debug_act(+b.dataset.dbg)));
-  document.getElementById('speed').addEventListener('change', e => X.timescale(+e.target.value));
   const sndBtn = document.getElementById('snd');
   sndBtn.addEventListener('click', () => { audioOn(); sound = !sound; sndBtn.classList.toggle('on', sound); sndBtn.textContent = sound ? 'Sound on' : 'Sound off'; });
   const msg = document.getElementById('msg'), rs = document.getElementById('reset'), ry = document.getElementById('resetYes');
