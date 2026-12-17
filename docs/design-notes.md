@@ -11,7 +11,7 @@
   padlock (locked and open).
 - **Stages:** Dropper (push it) → Lil Blob → Lil Blub (1 hour) → Lil Blunkus (1 day) → Lil Fella (3 days); the player picks
   the look at every stage. Lil Blob must try the 7 care icons first (Gen 2-style lessons). Upkeep eases off with age.
-- **Endings:** every life ends as a puddle the player sucks back up with the dropper (press = squeeze, let go = suck): Recycled (~1 month), Too chonky, Too sick (health 0), Too sad (12 awake hours at zero happiness), Lost trust (they used to run away; now they dissolve like the rest). Health and sadness only build while awake; offline never ends a life. Old friends (Settings) logs the last 8.
+- **Endings:** every life ends as a puddle the player sucks back up with the dropper (press = squeeze, let go = suck): Recycled (~1 month), Too chonky, Too sick (health 0), Too sad (12 awake hours at zero happiness), Lost trust (they used to run away; now they dissolve like the rest). Health and sadness only build while awake; offline never ends a life. Old friends (Settings) logs the last 10.
 - **Eating:** Lil Blob absorbs its food; every other look has its own silly eating routine (`eatfx.cpp`, a port of the
   Eating Lab previews in `art/eating/`). A routine draws the whole 40x28 scene for a time t; the lab and the game share the
   maths and rounding so they match frame for frame. Big Blorbus only eats as the reward for a good ORBIT CATCH round.

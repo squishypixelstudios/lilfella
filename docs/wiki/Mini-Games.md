@@ -14,7 +14,7 @@ A side-scroller. Tap to jump, and tap again in the air for a double jump. A card
 
 ## YEET
 
-Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. YEET has the whole screen, so high lobs stay in view and the camera follows them up. Trampolines, springs, bumpers and gusts help. Rocks, tall walls, birds and clouds (from just off the ground to high in the sky) and mud do not. Your score is in metres, and your best is saved. SpikyBoi has no sling: his pot is the launcher and fires his cactus off on its spring. Touch him and the cactus lifts up high, so you can aim steeply. Only the cactus flies, so his hit box is smaller than anyone else's at his stage.
+Press anywhere and drag back to stretch the sling. A dotted line shows the way. Let go and fling your fella. YEET has the whole screen, so high lobs stay in view and the camera follows them up. Trampolines, springs, bumpers and gusts help. So do clouds: fall into one and you float gently across it, then drop from there and bounce as high as ever. Rocks, tall walls, birds and mud do not. Birds and clouds turn up anywhere from just off the ground to high in the sky. Your score is in metres, and your best is saved. SpikyBoi has no sling: his pot is the launcher and fires his cactus off on its spring. Touch him and the cactus lifts up high, so you can aim steeply. Only the cactus flies, so his hit box is smaller than anyone else's at his stage.
 
 ## POP
 

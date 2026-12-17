@@ -4,7 +4,7 @@ Your fella has a few needs. When one needs something, the **Attention** icon lig
 
 ## Hunger
 
-Your fella gets hungry over time. Tap **Feed** to serve a meal. A full fella still eats, but food given when all four hunger hearts are full is overfeeding. A hungry fella wakes up for food even if asleep.
+Your fella gets hungry over time. Tap **Feed** to serve a meal. Food given when all four hunger hearts are full is overfeeding. A full fella will eat two extra meals, and after the second the screen says `FULL`. A third makes them sick, and after that they refuse food while they're full. The count starts again once they drop below three hunger hearts. A hungry fella wakes up for food even if asleep.
 
 If the belly runs completely empty, your fella gets sick (see below).
 
@@ -30,9 +30,10 @@ Your fella gets sick when:
 
 - the belly runs completely empty, or
 - the light stays on through their night's sleep (see below), or
-- they use a full litter box (a 1 in 10 chance each time).
+- they use a full litter box (a 1 in 10 chance each time), or
+- they're fed a third extra meal when already full.
 
-Apart from the starter bug, each new sickness costs a heart of trust.
+Apart from the starter bug, each new sickness costs a heart of trust (half a heart when a Lil Blob is overfed).
 
 A sick fella looks speckled and droopy, with an icon by the head for each kind of sickness (germ, crossed-out bowl, lit bulb). A number appears when there is more than one.
 

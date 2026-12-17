@@ -1,4 +1,4 @@
-# Lil Fella (v1.1.8)
+# Lil Fella (v1.1.9)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-1.8 (V2)** and
 **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
@@ -31,7 +31,7 @@ pictures and [POP](docs/wiki/POP.md), the bubble shooter.
 | | AMOLED-1.8 | LCD-1.83 |
 | --- | --- | --- |
 | PlatformIO environment | `amoled18` | `lcd183` |
-| ready-built image (in `firmware/`) | `lil-fella-v1.1.8-amoled18-merged.bin` | `lil-fella-v1.1.8-lcd183-merged.bin` |
+| ready-built image (in `firmware/`) | `lil-fella-v1.1.9-amoled18-merged.bin` | `lil-fella-v1.1.9-lcd183-merged.bin` |
 | panel | 368x448 AMOLED | 240x284 IPS LCD (ST7789) |
 | the game's picture | the whole panel | scaled to 230x280 (5 panel pixels for every 4 of the frame's, smoothed), a thin border around it |
 | touch | CST816 (V2) / FT3168 | CST816 |

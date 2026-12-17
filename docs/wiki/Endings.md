@@ -10,7 +10,7 @@ A well-kept Lil Fella, after about a month. Poor care ages a fella faster, so th
 
 ### Overfed
 
-Fed far too much for far too long. There is a hidden limit. Feed only when the HUNGRY call comes: a full fella still eats, and that is what overfeeds them.
+Fed far too much for far too long. There is a hidden limit. Feed only when the HUNGRY call comes: extra meals given to a full fella are what overfeed them. `FULL` on the screen means stop: one more makes them sick.
 
 ### Too sick
 

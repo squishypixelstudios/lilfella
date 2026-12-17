@@ -1,5 +1,16 @@
 # Lil Fella: changes
 
+## v1.1.9 A full fella stops eating, clouds help in YEET, ten old friends (2026-12-17)
+
+- **Overfeeding has a limit.** A fella with all four hunger hearts full eats two extra meals, and after the second the screen says FULL. A third makes them sick once it's eaten. After that they refuse food while they're full, and say FULL again. The count starts again at the first meal after they drop below three hearts. The sickness is a bug like any other: one dose of medicine, and a heart of trust (half a heart for a Lil Blob).
+- **YEET: clouds help.** Fall into one and you float gently across it, then drop from there and bounce as high as ever. They used to slow you down.
+- **YEET: squashed and stretched fellas keep their whole outline.** Rows and columns used to be skipped, which left gaps. Sprout has a bounce picture of his own.
+- **YEET: some looks move differently.** Mallow tumbles over lazily and stops any side up, Toasty throws crumbs at every bounce and when he lands, and Neti no longer stops balanced on his tail.
+- **YEET: the rock is solid where it's drawn.** Its low shoulders were hit, and stood on, as if they were as high as its top.
+- **Old friends remembers ten fellas** (it was eight), and shows how many gifts each one found. Saves carry over.
+- **Small Cheeks is redrawn** for the mini-games.
+- **Checked:** both firmware images build and the web game runs headless. The simulator suites pass, `fuzz 8` among them, except one `seams` check (Big Blobbert's medicine scene), which failed the same way in v1.1.8.
+
 ## v1.1.8 new sounds for every look, Curly is now Neti, upset ends sooner, a low battery warning (2026-12-17)
 
 - **Meals, litter box trips and YEET have new sounds.** Every look's meal and trip to the box have their own, timed to the animation. YEET has a set for each stage. The three secret looks also have their own YEET sets and voices; Big Blobbert and Big Ballboi sound like lower Blobbert and Ballboi.

@@ -4,12 +4,13 @@ Both are in [Settings](Settings.md) on page 2.
 
 ## Old Friends
 
-The **Old friends** list remembers the last eight fellas that made it out of the dropper. Newest first, each entry shows:
+The **Old friends** list remembers the last ten fellas that made it out of the dropper. Newest first, each entry shows:
 
 - their look,
 - their name,
 - how their life ended (see [Endings](Endings.md)),
-- how old they were.
+- how old they were,
+- how many gifts they found.
 
 Four entries show per page. A fella who ended before the drop was complete is not recorded.
 

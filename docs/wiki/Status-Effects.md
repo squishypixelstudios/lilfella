@@ -1,7 +1,7 @@
 # Status effects
 
 Everything that can be "up" with a Lil Fella: what it looks like, what causes it, what it does to them, and how to
-clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.8. Every picture is the real
+clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.9. Every picture is the real
 game, set up in that state and photographed by the simulator (`./sim wikishots`).
 
 **Quick finder**
@@ -25,8 +25,9 @@ For comparison, a fella with nothing wrong: clear body, eyes open, no icons lit.
 ## Sick
 
 There are three sicknesses. They **stack**: a fella can have several at once (up to 9), and each one needs its own
-dose of medicine. There are the causes below, and one more: each time they use a **full** litter box (12 poops) there
-is a 1 in 10 chance they catch a bug. That one counts on the SICK total and costs trust like the others.
+dose of medicine. There are the causes below, and two more. Each time they use a **full** litter box (12 poops) there
+is a 1 in 10 chance they catch a bug. And a third extra meal given to a full fella brings one on (see
+[Hungry](#hungry)). Both show the germ, count on the SICK total and cost trust like the others.
 
 | | Starter bug | Hunger sickness | Light sickness |
 | --- | --- | --- | --- |
@@ -45,7 +46,7 @@ tapping it says `SICK`, or `SICK X3`.
 **What it does**
 
 - The moment a sickness starts: **-25 health** (it never finishes them off on the spot: health stops at 1) and **a
-  heart of trust** (25). The starter bug costs no trust.
+  heart of trust** (25). The starter bug costs no trust, and a Lil Blob sick from overfeeding loses half a heart.
 - Each untreated sickness: **-2.5 health per awake hour**. One alone takes about 30 awake hours to end a life; stacked
   ones are faster, and a dirty floor or box adds to it (up to 3.5 an hour per sickness in all).
 - While sick, good care **doesn't** restore health. Only medicine does.
@@ -195,8 +196,10 @@ hour.
 
 - **At zero:** [hunger sickness](#sick), trust drains fast, and they lose weight.
 - **Under 20%:** trust drains, and they age 35% faster.
-- A full fella still eats. Food given when all four hunger hearts are already full is overfeeding, meal or treat: a
-  little health and happiness lost each time, and weight gained (see [Overfed](#overfed-hidden)).
+- Food given when all four hunger hearts are already full is overfeeding: a little health and happiness lost each time,
+  and weight gained (see [Overfed](#overfed-hidden)). They eat two extra meals, and the screen says `FULL` after the
+  second. A third makes them [sick](#sick). After that they refuse food (`FULL` again) while all four hearts are full.
+  The count starts again at the first meal after they drop below three hearts.
 
 ### Bored, and sad
 
