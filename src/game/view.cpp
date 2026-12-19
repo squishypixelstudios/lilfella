@@ -157,7 +157,7 @@ const char* Game::lookName(int f) {
     case F_TN_CURL: return "Lil Blunkus Neti";
     case F_S1C: return "Lil Fella Dapper";
     case F_AD_LOAF: return "Lil Fella Loaf";
-    case F_AD_PUDDLE: return "Lil Fella Puddle";
+    case F_AD_PUDDLE: return "Lil Fella Puddles";
     case F_AD_JELLY: return "Lil Fella Jelly";
     case F_TN_SPROUT: return "Lil Blunkus Sprout";
     case F_AD_DANGO: return "Lil Fella SpikyBoi";
@@ -275,16 +275,18 @@ void Game::drawBlob(int x, int y, bool flip, int mode, bool alt) {
     n ^= n >> 15;
     if (n % 3 == 0 && fmodf(anim_, 40.0f) < 12.0f) idle = SPR_S1C_MONO;
   }
+  int shiver = 0;   // (a sick fella's shiver: a dot either way)
   if (sk) {
     if (mode == 0) mode = 1;                                         // too poorly to open their eyes properly
-    if (mode != 3 && sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) x += ((int)(anim_ * 18) & 1) ? 1 : -1;   // a shiver (it stops halfway through getting better)
+    if (mode != 3 && sickLook() > 0.5f && ((int)(anim_ * 9) % 7) == 0) { shiver = ((int)(anim_ * 18) & 1) ? 1 : -1; x += shiver; }   // a shiver (it stops halfway through getting better)
   }
   if (f == F_BB_BALLBOI) { drawBallboi(x, y - (alt && mode != 3 ? 1 : 0), mode == 3); return; }
   if (f == F_BB_BLOBBERT) {   // pushed against a side of the screen it squashes: narrower and taller
     const int w = spriteW(idle), h = spriteH(idle);
-    const int ov = (x < 0 ? -x : 0) + (x + w > MW ? x + w - MW : 0);
+    const int x0 = x - shiver;   // (the squash goes by where they stand: a shiver moves the squashed fella, it never changes the squash)
+    const int ov = (x0 < 0 ? -x0 : 0) + (x0 + w > MW ? x0 + w - MW : 0);
     if (ov) {
-      const int nx = x < 0 ? 0 : x, nw = w - ov, nh = h + (ov > 2 ? 2 : (ov + 1) / 2);
+      const int nx = (x0 < 0 ? 0 : x0) + shiver, nw = w - ov, nh = h + (ov > 2 ? 2 : (ov + 1) / 2);
       drawSquish(nx, y + h - nh, idle, nw, nh, flip, sk);
       return;
     }
@@ -388,7 +390,7 @@ void Game::drawJumpFella(int x, int y, int mode, bool alt) {
   const Form f = form();
   const int sp = jumpSprite();
   if (stageOfForm(f) != 4) {
-    if (sp != gameSprite()) m_.sprite(x, y - (alt ? 1 : 0), sp, f == F_AD_LOAF, mode);   // (a smaller Puff, Loaf or Puddle; Loaf turned to face the way he runs)
+    if (sp != gameSprite()) m_.sprite(x, y - (alt ? 1 : 0), sp, f == F_AD_LOAF, mode);   // (a smaller Puff, Loaf or Puddles; Loaf turned to face the way he runs)
     else drawGameBlob(x, y, false, mode, alt);
     return;
   }
@@ -651,7 +653,7 @@ void Game::updateBlobWalk() {
   else if (pet.rndf() < 0.15f) faceLeft_ = !faceLeft_;
 }
 
-// Puddle has no feet: it slides. A glide over to the far side of the floor (speeding up, then easing to a stop), a
+// Puddles has no feet: it slides. A glide over to the far side of the floor (speeding up, then easing to a stop), a
 // rest of a second or two, and back the other way. Sick, it goes slowly.
 void Game::slidePuddle(int xmin, int xmax) {
   stepPhase_ = 0;
@@ -870,7 +872,7 @@ void Game::drawBread() {
   }
 }
 
-// Puddle at speed v (dots a second): stretched out along the floor and flattened as it goes faster, the top
+// Puddles at speed v (dots a second): stretched out along the floor and flattened as it goes faster, the top
 // leaning ahead, a ripple running through it; with a wet streak on the floor behind (streak). Drawn by its shape, so
 // the outline never breaks. x: where its own (unstretched) picture's left column would be.
 void Game::drawPuddle(float x, int floorY, bool flip, int mode, float v, bool streak) {

@@ -33,17 +33,17 @@ Each pick limits the next. The picks run in order: Lil Blub, then Lil Blunkus, t
 ### Lil Fella: depends on the Lil Blunkus
 
 - **Sprout** (from any Lil Blub): Jelly, SpikyBoi or Marshy.
-- **Bun**, after Blobbert or Mochi: Puddle, Jelly or Puff.
+- **Bun**, after Blobbert or Mochi: Puddles, Jelly or Puff.
 - **Bun**, after Cheeks: Dapper, Puff or Fubz.
 - **Neti**: Fubz, Boop or SpikyBoi.
 - **Slosh**, after Blobbert or Mochi: Nimbus, Boop or Ballboi.
 - **Slosh**, after Cheeks: Nimbus, Boop, Ballboi, Dapper or Fubz.
-- **Wobbles**: Jelly, Puddle or Nimbus.
+- **Wobbles**: Jelly, Puddles or Nimbus.
 - **Mallow**: Loaf, Puff or Boop.
 - **Toasty**: Loaf or Marshy.
 - **Bean** (only after Cheeks): Dapper, SpikyBoi, Marshy or Fubz.
 
-So the eleven Lil Fella looks are: Dapper, Loaf, Puddle, Jelly, SpikyBoi, Puff, Marshy, Boop, Fubz, Nimbus and Ballboi.
+So the eleven Lil Fella looks are: Dapper, Loaf, Puddles, Jelly, SpikyBoi, Puff, Marshy, Boop, Fubz, Nimbus and Ballboi.
 
 ### Big Blorbus
 

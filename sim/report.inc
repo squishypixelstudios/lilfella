@@ -285,7 +285,7 @@ static int cmdGames(const char* dir, int n) {
   struct FL { const char* nm; float age; uint8_t pad; } fl[] = {
     {"Lil Blob", 600, 0}, {"Blobbert", BABY_END + 60, 1}, {"Mochi", BABY_END + 60, 2}, {"Cheeks", BABY_END + 60, 3},
     {"Bean", CHILD_END + 60, 3 | 1 << 2}, {"Bun", CHILD_END + 60, 1 | 2 << 2}, {"Neti", CHILD_END + 60, 1 | 3 << 2},
-    {"Puddle", TEEN_END + 60, 41}, {"Jelly", TEEN_END + 60, 37}, {"Dapper", TEEN_END + 60, 39}, {"Sprout", CHILD_END + 60, 5},
+    {"Puddles", TEEN_END + 60, 41}, {"Jelly", TEEN_END + 60, 37}, {"Dapper", TEEN_END + 60, 39}, {"Sprout", CHILD_END + 60, 5},
     {"Dango", TEEN_END + 60, 69}, {"Puff", TEEN_END + 60, 105}, {"Loaf", TEEN_END + 60, 42}};
   for (auto& L : fl) for (int sk = 0; sk < 2; sk++) {
     std::vector<float> sc; int w = 0;

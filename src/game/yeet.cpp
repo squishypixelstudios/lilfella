@@ -327,7 +327,7 @@ const Style STYLE[F_COUNT] = {   // one row per Form, in enum order (the comment
   {FL_ROLL, TR_LINES, LD_DIZZY, "NETI!"},       // F_TN_CURL: Neti: rolls like a wheel
   {FL_SPIN, TR_LINES, LD_POSE, "HUZZAH!"},      // F_S1C: Dapper: cartwheels head over heels (forwards: he faces the way he flies), then a bow
   {FL_STIFF, TR_CRUMB, LD_HOP, "BREAD!"},       // F_AD_LOAF: Loaf
-  {FL_FLAT, TR_GOO, LD_PUDDLE, "SPLOOSH"},      // F_AD_PUDDLE: Puddle
+  {FL_FLAT, TR_GOO, LD_PUDDLE, "SPLOOSH"},      // F_AD_PUDDLE: Puddles
   {FL_WOBBLE, TR_BUBBLE, LD_HOP, "WIBBLE"},     // F_AD_JELLY: Jelly
   {FL_FLAIL, TR_LEAF, LD_FACE, "SPROING"},      // F_TN_SPROUT: Sprout: leaves everywhere
   {FL_STIFF, TR_LINES, LD_HOP, "BOING!"},       // F_AD_DANGO: SpikyBoi (drawn his own way: his head on its spring)
@@ -550,7 +550,7 @@ void Game::drawYeetFella(float cx, float cy, int rot, float sx, float sy, bool f
   int W2, H2; yeetSize(sp, sx, sy, W2, H2);
   if (id == SPR_BB_BLOBBERT && H2 < 5) H2 = 5;   // (Big Blob, drawn by his shape below: no flatter than this)
   rot &= 3;
-  // Puddle is all outline and thin: squashed flat (FLAT flight, the SPLOOSH landing) folding rows leaves
+  // Puddles is all outline and thin: squashed flat (FLAT flight, the SPLOOSH landing) folding rows leaves
   // him a solid line. He is scaled by his shape instead (shapeScale), which keeps every bit of it. So is Big Blob: shrunk to
   // his Lil Fella's size, there would be little left of him. (He's never drawn under 5 dots tall, see
   // above: flatter than that, a SPLAT with his eyes shut, his eyes sit in the outline and the shut ones leave holes.)
@@ -1143,7 +1143,7 @@ void Game::screenYeet() {
   if (spk) { sxs = sys = 1; }   // (only his cactus flies, and it's drawn as it is: see below)
   // Where the picture goes. Squashed, stretched or puffed up, it's drawn about their feet: the bottom of the body the
   // physics knows about. (Drawn about its middle, a bounce's squash left them hanging two dots over the ground the
-  // moment they hit it, and dropped them back when it ended; Mochi and Puddle, flattened in flight, never seemed to
+  // moment they hit it, and dropped them back when it ended; Mochi and Puddles, flattened in flight, never seemed to
   // touch down before they bounced; on a rock's top a splat floated.) Turning, in the air, is about their middle.
   // On the ground they stand on it, and a hop (bob) lifts them off it. Never drawn into the ground: turned on its
   // side, stretched or puffed up, the picture can be taller than the body (that cut their bottom rows off).

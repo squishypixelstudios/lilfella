@@ -23,7 +23,7 @@ static const char* const kNames[] = {   // a new blob's random name (11 characte
   "Pickles", "Pumpkin", "Muffin", "Tofu", "Ziggy", "Olive", "Bean", "Mochi",
   "Nugget", "Sprout", "Clover", "Peanut", "Misty", "Gizmo", "Luna", "Squeegee",
   "Wunkus", "Fluffy", "Pip", "Bleeb", "Blorp", "Blippy", "Squishface", "Mushy",
-  "Puddles", "Blotto", "Yurp", "Manny", "Plinky", "Blinky", "Spraynard"};
+  "Goober", "Blotto", "Yurp", "Manny", "Plinky", "Blinky", "Spraynard"};
 constexpr int kNameCount = sizeof(kNames) / sizeof(kNames[0]);
 
 // ---------------------------------------------------------------------------------------------
@@ -37,10 +37,10 @@ static const EvoChoice TEEN_MOCHI[3] = {EC(F_TN_WOBBLES, "WOBBLES"), EC(F_TN_MAL
 static const EvoChoice TEEN_CHEEKS[3] = {EC(F_TN_BEAN, "BEAN"), EC(F_TN_BUN, "BUN"), EC(F_TN_SLOSH, "SLOSH")};
 // final forms, by the Lil Blunkus (and for Bun and Slosh, which Lil Blub it came from)
 static const EvoChoice FIN_SPROUT[3] = {EC(F_AD_JELLY, "JELLY"), EC(F_AD_DANGO, "SPIKYBOI"), EC(F_AD_MARSHY, "MARSHY")};
-static const EvoChoice FIN_BUN_B[3] = {EC(F_AD_PUDDLE, "PUDDLE"), EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUFF, "PUFF")};
+static const EvoChoice FIN_BUN_B[3] = {EC(F_AD_PUDDLE, "PUDDLES"), EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUFF, "PUFF")};
 static const EvoChoice FIN_NETI[3] = {EC(F_AD_FUBZ, "FUBZ"), EC(F_AD_BOOP, "BOOP"), EC(F_AD_DANGO, "SPIKYBOI")};
 static const EvoChoice FIN_SLOSH_B[3] = {EC(F_AD_NIMBUS, "NIMBUS"), EC(F_AD_BOOP, "BOOP"), EC(F_AD_BALLBOI, "BALLBOI")};
-static const EvoChoice FIN_WOBBLES[3] = {EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUDDLE, "PUDDLE"), EC(F_AD_NIMBUS, "NIMBUS")};
+static const EvoChoice FIN_WOBBLES[3] = {EC(F_AD_JELLY, "JELLY"), EC(F_AD_PUDDLE, "PUDDLES"), EC(F_AD_NIMBUS, "NIMBUS")};
 static const EvoChoice FIN_MALLOW[3] = {EC(F_AD_LOAF, "LOAF"), EC(F_AD_PUFF, "PUFF"), EC(F_AD_BOOP, "BOOP")};
 static const EvoChoice FIN_TOASTY[2] = {EC(F_AD_LOAF, "LOAF"), EC(F_AD_MARSHY, "MARSHY")};
 static const EvoChoice FIN_BEAN[4] = {EC(F_S1C, "DAPPER"), EC(F_AD_DANGO, "SPIKYBOI"), EC(F_AD_MARSHY, "MARSHY"), EC(F_AD_FUBZ, "FUBZ")};

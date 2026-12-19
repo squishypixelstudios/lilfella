@@ -113,7 +113,7 @@ void warp(int id, D x, D y, D w, D h, const PO& o = PO()) {
     set(x + dx + dxOf(o, (int)dy), y + dy, v);
   }
 }
-// The same, but the outline stays whole however flat it's squashed (shapeScale): Puddle spends its meal squashed
+// The same, but the outline stays whole however flat it's squashed (shapeScale): Puddles spends its meal squashed
 // down to 4 rows of its 9, and warp's skipped rows broke its outline up.
 void warpShape(int id, D x, D y, D w, D h, const PO& o = PO()) {
   const int W = (int)mn(SHAPE_MAX, mx(1, jr(w))), H = (int)mn(SHAPE_MAX, mx(1, jr(h)));

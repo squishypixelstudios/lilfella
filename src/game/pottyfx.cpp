@@ -646,7 +646,7 @@ void loaf(D t) {
 // all of it is in the box (the box's shape, bulging over the walls). Goes, then reverses out the same way, back over
 // the wall, and backs off home, leaving it behind.
 // ---------------------------------------------------------------------------------------------------------
-// Puddle at w x h, left column x, bottom row on the floor. outline: the outline's shade (into the silhouette: 1);
+// Puddles at w x h, left column x, bottom row on the floor. outline: the outline's shade (into the silhouette: 1);
 // face: the eyes and mouth too (eyes left out when shut). Scaled by its shape, so the outline never breaks.
 void puddleShape(D x, D w, D h, int outline, bool face, bool shut) {
   const int W = (int)mn(SHAPE_MAX, mx(1, jr(w))), H = (int)mn(SHAPE_MAX, mx(1, jr(h)));

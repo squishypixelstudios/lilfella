@@ -393,7 +393,7 @@ X........M.......XX.
 X..................X
 .X..XXX.......XX..X.
 ..XX...XXXXXXX..XX..
-`, 'new: Puddle: melted flat');
+`, 'new: Puddles: melted flat');
 spr('AD_JELLY', `
 .....XXXX.....
 ...XX....XX...
@@ -685,7 +685,7 @@ X..E...E....X
 X.....M.....X
 .X..XX...XX.X
 ..XX..XXX..X.
-`, 'game-only: Puddle for JUMP (20 dots is too wide to clear things with one jump)');
+`, 'game-only: Puddles for JUMP (20 dots is too wide to clear things with one jump)');
 // dodge: more things to fall
 spr('PEBBLE', `
 XX

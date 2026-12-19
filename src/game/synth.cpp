@@ -128,7 +128,7 @@ T(B_PET_DAPPER) {{DROP, 220, 330, 90, 0.22f, 0}, {REST, 0, 0, 380, 0, 0}, {DROP,
 // Loaf: a warm, doughy "mmmrrp" that slowly swells up like rising bread, then settles with a cosy sigh
 T(A_PET_LOAF) {{COO, 230, 400, 380, 0.52f, 0.02f}, {COO, 400, 300, 280, 0.48f, 0.04f}, {PUFF, 0.25f, 0.08f, 220, 0.30f, 0}};
 T(B_PET_LOAF) {{SQSH, 240, 380, 300, 0.30f, 1}};
-// Puddle: a happy sloshy glug-glug-glug, three wet bloops running downhill into a gurgle and a bubbly coo
+// Puddles: a happy sloshy glug-glug-glug, three wet bloops running downhill into a gurgle and a bubbly coo
 T(A_PET_PUDDLE) {{DROP, 560, 360, 90, 0.42f, 0}, {DROP, 500, 320, 90, 0.42f, 0}, {DROP, 440, 280, 110, 0.42f, 0}, {COO, 300, 460, 300, 0.45f, 0.04f}};
 T(B_PET_PUDDLE) {{SQSH, 700, 300, 160, 0.30f, 2}, {REST, 0, 0, 120, 0, 0}, {BUB, 260, 520, 310, 0.22f, 22}};
 // Jelly: a wibbly-wobbly "wib-bleee": a coo that shakes like jelly on a plate, then a tiny bubble burp

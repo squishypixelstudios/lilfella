@@ -1,7 +1,7 @@
 # Status effects
 
 Everything that can be "up" with a Lil Fella: what it looks like, what causes it, what it does to them, and how to
-clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.1.9. Every picture is the real
+clear it. All numbers are from the game's rules (`src/game/pet.cpp`, `game.cpp`) as of v1.2.0. Every picture is the real
 game, set up in that state and photographed by the simulator (`./sim wikishots`).
 
 **Quick finder**
@@ -219,7 +219,7 @@ hour.
   Asleep, they hold it until morning.
 - **Three poops in the box:** they call you (MESSY) and trust starts to drain. **Four or more:** health drains too.
   A **full box** (12) drains trust fastest, and can give them a bug.
-- **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddle pours itself over the wall and back...). A protest on the floor is a grumpy squat where they stand.
+- **Every look has its own trip to the box** (Dapper sits on it like a toilet, flushes, and washes his hands after: he cleans up after himself, so his box never needs cleaning, SpikyBoi sticks his cactus in the ceiling, Puddles pours itself over the wall and back...). A protest on the floor is a grumpy squat where they stand.
 - **Floor mess older than 20 minutes:** health and trust drain, faster with more of it.
 - A content fella always uses the box. One that's upset (trust lost past 75 with two or more already in the box, or
   past 85 whatever the box) goes on the floor in protest, with a grumble.
@@ -237,12 +237,14 @@ It's lost all at once by [waking them up in the night](#waking-them-up).
 
 | Neglect | Trust lost an hour |
 | --- | --- |
-| Hunger at 0 | 6.25 (a quarter heart) |
-| Hunger below 20 | 2.5 |
-| Fun below 10 | 6.25 |
-| A floor mess left more than 20 minutes | 2.5 for 1 pile, up to 10 for 4 |
-| Poops in the litter box | 2.5 for 3, 5 for 4 or more, 12.5 when full (12) |
-| Health below 10 | 12.5 (half a heart) |
+| Hunger at 0 | 3.25 |
+| Hunger below 20 | 1.25 |
+| Fun below 10 | 3.25 |
+| A floor mess left more than 20 minutes | 1.25 for 1 pile, up to 5.25 for 4 |
+| Poops in the litter box | 1.25 for 3, 2.5 for 4 or more, 6.5 when full (12) |
+| Health below 10 | 6.75 |
+
+With everything wrong at once (starving, bored, four piles on the floor, a full box and frail) that adds up to a heart (25) an hour.
 
 Each new sickness also takes a whole heart at once (not the starter bug).
 

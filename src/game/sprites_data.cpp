@@ -364,7 +364,7 @@ static const uint8_t px_AD_LOAF[] = {
   1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,  // X..................X
   0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,  // .XXXXXXXXXXXXXXXXXX.
 };
-// new: Puddle: melted flat
+// new: Puddles: melted flat
 static const uint8_t px_AD_PUDDLE[] = {
   0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,  // .....XXXXXXXX.......
   0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,  // ...XX........XX.....
@@ -916,7 +916,7 @@ static const uint8_t px_MINI_LOAF[] = {
   1,0,0,0,0,0,0,0,0,0,0,0,1,  // X...........X
   0,1,1,1,1,1,1,1,1,1,1,1,0,  // .XXXXXXXXXXX.
 };
-// game-only: Puddle for JUMP (20 dots is too wide to clear things with one jump)
+// game-only: Puddles for JUMP (20 dots is too wide to clear things with one jump)
 static const uint8_t px_MINI_PUDDLE[] = {
   0,0,0,1,1,1,1,1,1,0,0,0,0,  // ...XXXXXX....
   0,1,1,0,0,0,0,0,0,1,1,0,0,  // .XX......XX..

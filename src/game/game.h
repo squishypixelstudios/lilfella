@@ -19,7 +19,7 @@
 
 namespace lf {
 
-constexpr const char* LF_VERSION = "1.1.9";   // shown in Settings and the boot log
+constexpr const char* LF_VERSION = "1.2.0";   // shown in Settings and the boot log
 
 // ---- touch (defaults; tweak here when re-testing on the device) ----
 // Screen scale: ~12.7 physical px per mm, so 1 logical px = ~0.16 mm and one LCD dot (4 px) = ~0.63 mm. A fingertip
@@ -252,7 +252,7 @@ class Game {
   float stepT_ = 0.6f, blinkT_ = 3;
   float hurryT_ = 0;   // off their part of the floor: seconds to their next quick step back onto it (updateBlobWalk)
   int stepPhase_ = 0;
-  float slideV_ = 0;   // Puddle doesn't step: it slides (dots a second, + to the right)
+  float slideV_ = 0;   // Puddles doesn't step: it slides (dots a second, + to the right)
   int inch_ = 0;       // Loaf creeps like an inchworm: how many dots his front half is out ahead of his back (0: together)
   float breadT_ = -1;  // Loaf's rare idle: seconds into being a round loaf of bread (-1: he isn't one)
   void loafStep(int xmin, int xmax);
@@ -527,8 +527,8 @@ private:
   float ballHy_ = 0, ballHv_ = 0, ballSq_ = 0, ballPrevX_ = 0; int ballRun_ = 1; bool ballWasMoving_ = false;   // Big Ballboi's hamster
   void drawBallboi(int x, int y, bool still);
   void updateBall();
-  void slidePuddle(int xmin, int xmax);   // Puddle's way about the floor: a glide to one side, a rest, a glide back
-  void drawPuddle(float x, int floorY, bool flip, int mode, float v, bool streak);   // Puddle sliding at v (stretched, leaning)
+  void slidePuddle(int xmin, int xmax);   // Puddles' way about the floor: a glide to one side, a rest, a glide back
+  void drawPuddle(float x, int floorY, bool flip, int mode, float v, bool streak);   // Puddles sliding at v (stretched, leaning)
   void drawSquish(int x, int y, int id, int w, int h, bool flip, uint8_t sick = 0);   // a sprite stretched to w x h dots (the body engulfing food)
   void drawBelly(int x, int y, int id, int ew, int eh, bool flip);   // a sprite with columns let into its side and rows into its belly
   void drawAbsorb(float t);                         // the Lil Blob eats by absorbing its food
@@ -539,7 +539,7 @@ private:
 public:
   int orbitResultHearts() const;   // ORBIT CATCH: the hearts for the round so far (view.cpp)
 private:
-  int jumpSprite() const;     // JUMP's box: gameSprite(), but Puff, Loaf and Puddle (19-20 dots, too wide to clear things with one jump) get hand-drawn 13-dot ones
+  int jumpSprite() const;     // JUMP's box: gameSprite(), but Puff, Loaf and Puddles (19-20 dots, too wide to clear things with one jump) get hand-drawn 13-dot ones
   void drawGameBlob(int x, int y, bool flip, int mode, bool alt);
   void drawJumpFella(int x, int y, int mode, bool alt);   // JUMP: drawGameBlob, but a Big Blorbus moves its own way (jelly / rolling ball / hovering UFO; visual only)
   void drawRollBall(float cx, float cy, int d, float roll, int hamDy);   // Big Ballboi in the games: a d-dot ball whose shell turns by roll (radians), the hamster inside

@@ -6,16 +6,16 @@ namespace lf {
 
 // Trust lost per hour of each kind of neglect (they add up). Trust is 0-100, shown as four hearts of 25 (HEART).
 static constexpr float HEART = 25.0f;
-static constexpr float TRUST_STARVING = 0.25f * HEART;   // hunger at 0
-static constexpr float TRUST_HUNGRY = 0.10f * HEART;     // hunger below 20 (but above 0)
-static constexpr float TRUST_BORED = 0.25f * HEART;      // fun below 10
-static constexpr float TRUST_MESS_1 = 0.10f * HEART;     // a floor mess left more than 20 minutes: 1 pile...
-static constexpr float TRUST_MESS_4 = 0.40f * HEART;     // ...up to 4 piles (in even steps between)
-static constexpr float TRUST_BOX_3 = 0.10f * HEART;      // the litter box holding 3 (not cleaned since it had 2)
-static constexpr float TRUST_BOX_4 = 0.20f * HEART;      // ...4 or more
-static constexpr float TRUST_BOX_FULL = 0.50f * HEART;   // ...full (BOX_MAX)
+static constexpr float TRUST_STARVING = 0.13f * HEART;   // hunger at 0
+static constexpr float TRUST_HUNGRY = 0.05f * HEART;     // hunger below 20 (but above 0)
+static constexpr float TRUST_BORED = 0.13f * HEART;      // fun below 10
+static constexpr float TRUST_MESS_1 = 0.05f * HEART;     // a floor mess left more than 20 minutes: 1 pile...
+static constexpr float TRUST_MESS_4 = 0.21f * HEART;     // ...up to 4 piles (in even steps between)
+static constexpr float TRUST_BOX_3 = 0.05f * HEART;      // the litter box holding 3 (not cleaned since it had 2)
+static constexpr float TRUST_BOX_4 = 0.10f * HEART;      // ...4 or more
+static constexpr float TRUST_BOX_FULL = 0.26f * HEART;   // ...full (BOX_MAX)
 static constexpr float BOX_FULL_SICK = 0.10f;            // the chance of a bug each time they use a full box
-static constexpr float TRUST_FRAIL = 0.50f * HEART;      // health below 10
+static constexpr float TRUST_FRAIL = 0.27f * HEART;      // health below 10
 static constexpr float TRUST_GOOD = 0.20f * HEART;       // won back per hour of good care
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
@@ -344,7 +344,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
 
   // ---- resentment & health ----
   // Neglect costs trust by the hour (TRUST_* above), asleep or awake, and the causes add up: with everything wrong
-  // at once (starving, bored, 4 piles on the floor, a full box, frail) a heart of trust is gone in about 40 minutes.
+  // at once (starving, bored, 4 piles on the floor, a full box, frail) a heart of trust is gone in about 60 minutes.
   // Health only suffers while they're awake (a night's sleep is safe); at 0 they dissolve (END_SICK).
   const float hurt = sleeping ? 0.0f : hr;
   float loss = 0;   // health lost this tick

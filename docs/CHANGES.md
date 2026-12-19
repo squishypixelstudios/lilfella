@@ -1,5 +1,14 @@
 # Lil Fella: changes
 
+## v1.2.0 Trust drains more slowly, Big Blobbert shivers without changing size (2026-12-19)
+
+- **Trust is lost about half as fast.** Every kind of neglect costs roughly 0.53 of what it did, so with everything wrong at once (starving, bored, four piles on the floor, a full box, frail) a heart of trust is gone in an hour, not about 40 minutes. Sicknesses, night wake-ups, petting and the +5 an hour for good care are as before. See the table in the Status Effects wiki page.
+- **Fixed: a sick Big Blorbus Blobbert pressed against the wall.** His shiver changed how far he counted as squashed, so he was a different size from one frame to the next, and the medicine scene's last frame didn't match home. The shiver now moves him a dot and leaves the squash alone. This was the `seams` check that failed in v1.1.8 and v1.1.9.
+- **Puddle is now Puddles,** in the picker, the looks list, the wiki, the eating lab and the comments. (The old changelog entries keep the name they were written with.)
+- **The random starter name "Puddles" is now "Goober"** (the look is called Puddles).
+- **Simulator: `players`.** `sim/players.cpp` raises many fellas for five kinds of player (devoted, casual, busy, flaky, overfeeder) and counts how their lives end.
+- **Checked:** both firmware images build and the simulator suites pass, `seams` among them. `shots` still prints its one old `dodge left early` line.
+
 ## v1.1.9 A full fella stops eating, clouds help in YEET, ten old friends (2026-12-17)
 
 - **Overfeeding has a limit.** A fella with all four hunger hearts full eats two extra meals, and after the second the screen says FULL. A third makes them sick once it's eaten. After that they refuse food while they're full, and say FULL again. The count starts again at the first meal after they drop below three hearts. The sickness is a bug like any other: one dose of medicine, and a heart of trust (half a heart for a Lil Blob).

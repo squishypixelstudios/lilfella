@@ -1423,7 +1423,7 @@ function shapeScale(n, w, h) {
   }
   return out;
 }
-// warp, but by shape (the game's warpShape): Puddle spends its meal squashed to 4 rows of its 9
+// warp, but by shape (the game's warpShape): Puddles spends its meal squashed to 4 rows of its 9
 function warpShape(n, x, y, w, h, o) {
   o = o || {};
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -2661,7 +2661,7 @@ const ANIMS = [
     blurb: 'Stretches up like a slinky, arches over into an upside-down U, clamps the food with the top of his head. It travels the whole U and dissolves in his feet. Boing back.' },
   { id: 'jelly', name: 'Jelly', stage: 'Lil Fella', spr: 'AD_JELLY', dur: 7, fn: jelly, tag: 'Belly flop',
     blurb: 'Hops over, belly-flops on the food, springs up with it inside his see-through body. It floats up, fizzles out, and he burps a bubble.' },
-  { id: 'puddle', name: 'Puddle', stage: 'Lil Fella', spr: 'AD_PUDDLE', dur: 6.6, fn: puddle, tag: 'Flow & glug',
+  { id: 'puddle', name: 'Puddles', stage: 'Lil Fella', spr: 'AD_PUDDLE', dur: 6.6, fn: puddle, tag: 'Flow & glug',
     blurb: 'Flows flat across the food (you can see it inside him), three gulps with bubbles, bunches into a tall dome, burps, slumps back.' },
   { id: 'toasty', name: 'Toasty', stage: 'Lil Blunkus', spr: 'TN_TOASTY', dur: 6.6, fn: toasty, tag: 'Toaster sandwich', random: 'toasty',
     blurb: 'Pops his top crust up like a toaster (DING), eyes riding along on it. The fish hops off the floor and slides into the middle, the crust comes down: a fish sandwich. His mouth chews below. About 1 feed in 5 he seasons it first: a shake, and a puff of grey powder sprinkles onto the fish.' },
