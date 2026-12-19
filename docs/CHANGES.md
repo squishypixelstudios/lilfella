@@ -7,6 +7,8 @@
 - **Puddle is now Puddles,** in the picker, the looks list, the wiki, the eating lab and the comments. (The old changelog entries keep the name they were written with.)
 - **The random starter name "Puddles" is now "Goober"** (the look is called Puddles).
 - **Simulator: `players`.** `sim/players.cpp` raises many fellas for five kinds of player (devoted, casual, busy, flaky, overfeeder) and counts how their lives end.
+- **Battery care, on by default.** The charger stops at 4.1 V (about 80-85%) so a device left on its charger overnight is not held full. While it is on, the battery level counts that limit as 100%. Settings, page 3 has a Battery care row to turn it off (the charger goes back to 4.2 V and the real level shows). The 85% figure is an estimate (`LF_CARE_FULL_PCT` in board.cpp), still to be checked on a device.
+- **LOW BATTERY now scrolls at 9%, 4% and 1%** (it was 14%, 9% and 4%).
 - **Checked:** both firmware images build and the simulator suites pass, `seams` among them. `shots` still prints its one old `dodge left early` line.
 
 ## v1.1.9 A full fella stops eating, clouds help in YEET, ten old friends (2026-12-17)

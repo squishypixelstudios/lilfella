@@ -30,7 +30,7 @@ struct SaveData {
   uint8_t hasBlob;         // 0 until the dropper is filled (a name picked)
   uint8_t reserved3[2];
   HallEntry hall10;        // the 10th old friend (reserved before v1.1.9: whatever is in here means nothing until hallCount says 10)
-  uint8_t eq[4];           // [0] palette (1 = night), [1] touch debug, [2] auto off (see AUTO_OFF_MS)
+  uint8_t eq[4];           // [0] palette (1 = night), [1] touch debug, [2] auto off (see AUTO_OFF_MS), [3] battery care (0 on, 1 off)
   uint8_t reserved4[8];
 
   uint32_t lastSeen;       // epoch seconds (local) at last save

@@ -38,6 +38,8 @@ struct SimPlat : Platform {
   bool usbPower() override { return usb; }
   bool usb = false;
   bool batteryCharging() override { return charging; }
+  bool care = false; int careCalls = 0;   // Battery care, as last told
+  void setBatteryCare(bool on) override { care = on; careCalls++; }
   uint32_t seed = 0xC0FFEE;
   uint32_t randomSeed() override { return seed; }
   void setClock(int h, int m) { DateTime d = fromEpoch((uint32_t)(epochOffset + ms / 1000)); d.hour = h; d.minute = m; d.second = 0; rtcSet(d); }
@@ -440,8 +442,12 @@ static int cmdFlows() {
   tap(g, p, 92, SETTINGS_Y0 + 2 * SETTINGS_STEP + 12); expect(S_POWER, "battery row");
   tap(g, p, 92, 209); expect(S_SETTINGS, "battery back");
   if (g.settingsPage() != 2) { printf("FAIL battery back: Settings page %d\n", g.settingsPage() + 1); bad++; }
-  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_SETTINGS, "page 3: nothing under the three rows");
-  if (g.settingsPage() != 2) { printf("FAIL page 3: a tap on the empty part changed the page\n"); bad++; }
+  if (g.sv.eq[3] != 0 || !p.care) { printf("FAIL battery care: not on at the start\n"); bad++; }
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12); expect(S_SETTINGS, "battery care row");
+  if (g.settingsPage() != 2) { printf("FAIL battery care row changed the page\n"); bad++; }
+  if (g.sv.eq[3] != 1 || p.care) { printf("FAIL battery care: a tap didn't turn it off\n"); bad++; }
+  tap(g, p, 92, SETTINGS_Y0 + 3 * SETTINGS_STEP + 12);
+  if (g.sv.eq[3] != 0 || !p.care) { printf("FAIL battery care: a second tap didn't turn it back on\n"); bad++; }
   setBack(g, p); expect(S_SETTINGS, "page 3 back");
   setBack(g, p); expect(S_SETTINGS, "page 2 back");
   setBack(g, p); expect(S_MAIN, "back");
@@ -2108,8 +2114,9 @@ struct NewTests {
     d.resent = 0;
     auto scrolling = [&]() { return g.longMsg_ == kLowBatt; };
     auto quiet = [&]() { g.longMsg_ = nullptr; g.msgT_ = 0; g.clockShowT_ = 0; };
-    quiet(); p.batt = 15; run(g, p, 1); check(!scrolling(), "15%: nothing yet");
-    for (int pct : {14, 9, 4}) {
+    quiet(); p.batt = 14; run(g, p, 1); check(!scrolling(), "14%: nothing (the first warning is at 9%)");
+    p.batt = 10; run(g, p, 1); check(!scrolling(), "10%: nothing yet");
+    for (int pct : {9, 4, 1}) {
       p.batt = pct; run(g, p, 0.5f); check(scrolling(), "a step down: LOW BATTERY scrolls");
       run(g, p, 8); check(!scrolling(), "...once across");
       run(g, p, 8); check(!scrolling(), "...and not again");

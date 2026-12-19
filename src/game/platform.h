@@ -66,6 +66,10 @@ class Platform {
   virtual bool powerStats(PowerStats& s) { (void)s; return false; }   // false: nothing to show (the simulator, the web)
   virtual int batteryPercent() { return -1; }
   virtual bool batteryCharging() { return false; }
+  // Battery care (Settings; on unless the player turns it off): the charger stops at about 80-85% so a device left
+  // on its charger overnight isn't held at full voltage. While on, batteryPercent() counts that limit as 100%; off,
+  // it is the real level again. Called at start and whenever the setting changes. (Devices without a charger: nothing.)
+  virtual void setBatteryCare(bool on) { (void)on; }
   // Is power coming in over USB right now (charging or already full)? Read fresh: see the plug-in guard in Game::frame.
   virtual bool usbPower() { return false; }
   // Battery-backed clock. Returns false if the clock lost power / was never set.

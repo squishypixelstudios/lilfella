@@ -271,11 +271,11 @@ void Game::pageSettings(Frame& f) {
   // (The developer options, Speed, Stage select and LEVEL UP, are on a page of their own: see pageDev.)
   // three short pages of four tall rows, so each one is easy to hit with a finger; the two that wipe things are on
   // the last page, with Battery under them. Under the rows, on every page, the BACK and MORE buttons sit side by side.
-  enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_BATTERY, A_ABOUT };
+  enum Act { A_NONE, A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF, A_FRIENDS, A_JOURNAL, A_CLOCK, A_NEWBLOB, A_ERASE, A_BATTERY, A_CARE, A_ABOUT };
   static const Act pages[3][SETTINGS_ROWS] = {
     {A_SOUND, A_BRIGHT, A_SCREEN, A_AUTOOFF},
     {A_FRIENDS, A_JOURNAL, A_CLOCK, A_ABOUT},
-    {A_NEWBLOB, A_ERASE, A_BATTERY, A_NONE}};
+    {A_NEWBLOB, A_ERASE, A_BATTERY, A_CARE}};
   static const char* const vol[6] = {"0 OFF", "1", "2", "3", "4", "5 MAX"};
   if (setPage_ < 0 || setPage_ > 2) setPage_ = 0;
   const Act* acts = pages[setPage_];
@@ -305,6 +305,7 @@ void Game::pageSettings(Frame& f) {
         if (pc >= 0) snprintf(val, sizeof val, "%d%% >", pc > 100 ? 100 : pc); else snprintf(val, sizeof val, ">");
         break;
       }
+      case A_CARE: lab = "Battery care"; snprintf(val, sizeof val, "%s", sv.eq[3] == 0 ? "ON" : "OFF"); break;
       case A_ABOUT: lab = "About"; snprintf(val, sizeof val, ">"); break;
       case A_NONE: break;
     }
@@ -336,6 +337,7 @@ void Game::pageSettings(Frame& f) {
       case A_NEWBLOB: confirm_ = CF_NEWBLOB; setScreen(S_CONFIRM); return;
       case A_ERASE: confirm_ = CF_ERASE; setScreen(S_CONFIRM); return;
       case A_BATTERY: setScreen(S_POWER); return;
+      case A_CARE: sv.eq[3] = sv.eq[3] == 0 ? 1 : 0; plat->setBatteryCare(sv.eq[3] == 0); break;
       case A_ABOUT: setScreen(S_ABOUT); return;
       case A_NONE: break;
     }

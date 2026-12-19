@@ -11,6 +11,7 @@ namespace lf {
 //   sv.eq[0]          screen palette: 0 classic LCD, 1 night (inverted)
 //   sv.eq[1]          touch debug overlay on/off
 //   sv.eq[2]          auto off when untouched: 0 after 5 s, 2 after 15 s, 3 after 30 s (default), 4 after 1 min, 1 never
+//   sv.eq[3]          battery care: 0 on (default; the charger stops at about 80-85%), 1 off
 //   pet.d.pad0[0]     the looks the player picked: bits0-1 Lil Blub, bits2-4 Lil Blunkus, bits5-7 Lil Fella (0 = not picked, else
 //                     index+1 in the list the path so far allows, see the evolution tree below)
 //   pet.d.pad0[1]     LOCK (1 = locked)
@@ -147,6 +148,8 @@ void Game::begin() {
   if (sv.brightness < 1 || sv.brightness > 5) sv.brightness = 4;
   if (!sv.fallbackClock) sv.fallbackClock = toEpoch({2026, 1, 1, 12, 0, 0});
   showTouch = false; sv.eq[1] = 0;   // (the touch overlay's Settings row is gone: off, also in a save that had it on)
+  if (sv.eq[3] > 1) sv.eq[3] = 0;
+  plat->setBatteryCare(sv.eq[3] == 0);
   updateClock();
   nameSeed_ = (int)(pet.rnd() % kNameCount);
   pickName();   // every new blob starts with a random name (NEW NAME for another)
@@ -313,17 +316,17 @@ void Game::platformDefaults() {
   sv.fixes |= FIX_NIGHT;
 }
 
-// Low battery: a line scrolls across the home screen at 14%, again at 9% and again at 4%. One that was never seen
+// Low battery: a line scrolls across the home screen at 9%, again at 4% and again at 1%. One that was never seen
 // whole (something else was said over it, or the screen was left) is scrolled again. Charging starts them afresh.
 const char kLowBatt[] = "LOW BATTERY";
 constexpr float PLUG_GUARD = 4.0f, PLUG_LATE = 1.5f;
 void Game::battTick() {
   const int pct = plat->batteryPercent();
-  const bool low = pct >= 0 && pct <= 15 && !plat->batteryCharging();
+  const bool low = pct >= 0 && pct <= 9 && !plat->batteryCharging();
   const bool visible = screenOn_ && scr == S_MAIN && !lightOff();
   if (longMsg_ == kLowBatt && (!low || !visible)) longMsg_ = nullptr;
-  if (!low) { if (pct > 15 || plat->batteryCharging()) battSaid_ = 0; return; }
-  const int due = pct <= 4 ? 3 : pct <= 9 ? 2 : pct <= 14 ? 1 : 0;
+  if (!low) { if (pct > 9 || plat->batteryCharging()) battSaid_ = 0; return; }
+  const int due = pct <= 1 ? 3 : pct <= 4 ? 2 : 1;
   if (due <= battSaid_ || !visible || longMsg_ || msgT_ > 0 || clockShowT_ > 0) return;
   battDue_ = due;
   sayLong(kLowBatt);

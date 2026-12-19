@@ -684,15 +684,36 @@ bool EspPlatform::powerButton() {
 //   reg 0x00 bit 3: a battery is connected;  reg 0xA4: charge left, 0..100 %;  reg 0x01 bits 6-5: 01 = charging
 static int battPct = -1;
 static bool battChg = false;
+// Battery care: the charger's target voltage (reg 0x64 bits 2-0: 1 = 4.0 V, 2 = 4.1 V, 3 = 4.2 V, the chip's default)
+// is 4.1 V, which leaves a cell at roughly LF_CARE_FULL_PCT on the chip's gauge instead of held at 100% on a charger
+// all night. The percentage then reads that level as 100 (a "charge done" report from the chip counts as 100 too), so
+// a player sees a full battery. With care off the charger goes back to 4.2 V and the real level shows.
+#ifndef LF_CARE_FULL_PCT
+#define LF_CARE_FULL_PCT 85
+#endif
+static bool battCare = true;
+static uint32_t battLast = 0;
+static bool battFirst = true;
 static void battPoll() {
-  static uint32_t last = 0;
-  static bool first = true;
-  if (!haveAxp || (!first && ::millis() - last < 2000)) return;
-  first = false; last = ::millis();
+  if (!haveAxp || (!battFirst && ::millis() - battLast < 2000)) return;
+  battFirst = false; battLast = ::millis();
   uint8_t st = 0, pct = 0, chg = 0;
   if (!rd(ADDR_AXP2101, 0x00, &st, 1) || !(st & 0x08) || !rd(ADDR_AXP2101, 0xA4, &pct, 1)) { battPct = -1; battChg = false; return; }
-  battPct = pct > 100 ? 100 : pct;
-  battChg = rd(ADDR_AXP2101, 0x01, &chg, 1) && ((chg >> 5) & 3) == 1;
+  if (pct > 100) pct = 100;
+  const bool gotChg = rd(ADDR_AXP2101, 0x01, &chg, 1);
+  battChg = gotChg && ((chg >> 5) & 3) == 1;
+  if (battCare) {
+    const bool done = gotChg && (chg & 7) == 4 && (st & 0x20);   // charge done, with USB power still coming in
+    const int scaled = pct * 100 / LF_CARE_FULL_PCT;
+    battPct = done ? 100 : scaled > 100 ? 100 : scaled;
+  } else battPct = pct;
+}
+void EspPlatform::setBatteryCare(bool on) {
+  battCare = on;
+  uint8_t v = 0;
+  if (haveAxp && rd(ADDR_AXP2101, 0x64, &v, 1)) wr(ADDR_AXP2101, 0x64, (v & ~0x07) | (on ? 2 : 3));
+  battFirst = true;   // read the level again at once
+  Serial.printf("[hal] battery care %s\n", on ? "on (4.1 V)" : "off (4.2 V)");
 }
 // The Battery page's starting point: the level when the device started, taken again whenever USB power is unplugged,
 // so "% an hour" is always measured over time actually spent on the battery.

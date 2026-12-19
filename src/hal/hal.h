@@ -42,6 +42,7 @@ class EspPlatform : public lf::Platform {
   bool powerStats(lf::Platform::PowerStats& s) override;
   bool batteryCharging() override;
   bool usbPower() override;
+  void setBatteryCare(bool on) override;
 };
 
 }  // namespace hal
