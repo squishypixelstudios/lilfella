@@ -309,7 +309,7 @@ void Pet::tick(float dt, const SimCtx& cx) {
     d.exploring = 0;
     const float luck = d.health / 100.0f;
     uint8_t type = GIFT_NONE;
-    if (rndf() < 0.55f + 0.4f * luck) type = pickTreasure();
+    if (rndf() < 0.55f + 0.4f * luck && d.pad0[1] != 1) type = pickTreasure();   // (locked: they still go out, but find nothing)
     if (type) { d.giftOnFloor = type; d.giftAge = 0; }
     push(EV_GIFT_BACK, 0, type);
   };
@@ -333,10 +333,9 @@ void Pet::tick(float dt, const SimCtx& cx) {
       }
     }
   } else if (d.giftOnFloor == GIFT_NONE && !sleeping && stage() != STAGE_YOUNG) {
-    d.exploreTimer -= dt;   // while you are away they may leave a gift
+    d.exploreTimer -= dt;   // while you are away they may leave a gift (not while locked)
     if (d.exploreTimer <= 0) {
-      d.giftOnFloor = pickTreasure();
-      d.giftAge = 0;
+      if (d.pad0[1] != 1) { d.giftOnFloor = pickTreasure(); d.giftAge = 0; }
       d.exploreTimer = rndRange(2 * HOUR, 5 * HOUR);
     }
   }

@@ -2644,6 +2644,10 @@ struct NewTests {
     run(g, p, 4.5f);
     check(g.scr == S_MAIN, "back home after the padlock");
     { SimPlat q; q.store = p.store; Game h(&q); h.begin(); check(h.locked(), "the lock is saved"); }
+    // exploring carries on, but a locked fella brings back no gifts
+    { d.giftOnFloor = GIFT_NONE; d.health = 100; int gifts = 0;
+      for (int i = 0; i < 30; i++) { d.exploring = PLACE_HOOD; d.exploreLeft = 0.1f; g.simulate(1.0f, false); if (d.giftOnFloor) { gifts++; d.giftOnFloor = GIFT_NONE; } }
+      check(!d.exploring && gifts == 0, "locked: trips end and bring back nothing"); }
     // time stands still: no ageing, no growing
     const Form f0 = g.form(); const float age0 = d.age;
     for (int i = 0; i < 40; i++) { d.hunger = d.fun = 90; d.health = 100; g.simulate(3600, false); }

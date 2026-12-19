@@ -11,6 +11,7 @@ While locked:
 - your fella stays exactly as they are: they do not age,
 - they do not grow into the next stage,
 - they cannot die,
+- they still go exploring when they can, but they find and bring back no gifts until you unlock (one already waiting on the floor stays),
 - the padlock icon stays lit.
 
 Everything else carries on. They still get hungry, messy, sick and sleepy, and they still call for you.

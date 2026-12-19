@@ -18,6 +18,8 @@ Trips never start while the device is off.
 
 They never explore in their sleep hours. A trip takes 2 to 4 minutes, so one that starts 5 minutes before bedtime is home in time. If bedtime comes with them still out anyway (you changed the clock, or switched the device off while they were out), they come straight home and go to sleep. They may still have a treasure with them.
 
+A [locked](LOCK.md) fella still goes out on trips, but finds nothing and comes home empty-handed, and leaves no gifts while you are away. Gifts start again when you unlock.
+
 When those are true, a timer counts down. The first timer is random, between 3 and 6 hours of time. After each trip, the next one is random, between 1.5 and 4 hours. The timer only counts down while those conditions hold.
 
 ## During a trip
