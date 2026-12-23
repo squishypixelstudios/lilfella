@@ -238,9 +238,11 @@ void Game::screenScrub() {
 // ---------------------------------------------------------------------------------------------
 // YEET: the fella sits in a slingshot at the left. Press anywhere on the screen and drag back to stretch the band
 // (the dotted line shows the way they'll go), let go and they fly. Out past the edge of the screen there's stuff
-// you can't see coming: trampolines, springs, bumpers, gusts and clouds help; rocks, birds and mud don't. The
-// score is how far they end up (metres: 2 dots = 1 m). Physics is the same for every look in a life stage
-// (the Big Blorbus are heavy: they plough through birds and smash rocks); each look has its own way of flying.
+// you can't see coming: trampolines, springs, bumpers, gusts and clouds help, and so does a bird's back (come down on
+// one and they bounce off, losing nothing; hit any way, a bird bursts into feathers); rocks, mud and flying into a
+// bird don't. The score is how far they end up
+// (metres: 2 dots = 1 m). Physics is the same for every look in a life stage (the Big Blorbus are heavy: they plough
+// through birds they fly into, and smash rocks); each look has its own way of flying.
 // ---------------------------------------------------------------------------------------------
 namespace {
 // YEET has the whole (taller) screen: GAME_MH rows, the ground the bottom one, lots of sky for high lobs.
@@ -272,6 +274,9 @@ constexpr float DOTS_PER_M = 2.0f;
 constexpr float CLOUD_SINK = 3.0f;         // how fast they sink while it holds them (dots/s)
 constexpr float CLOUD_CATCH = 14.0f;       // how quickly it takes up their fall (a share of it per second)
 constexpr float CLOUD_DRIFT = 16.0f;       // it carries them on at least this fast (dots/s), so nobody hangs in one
+// A bird (3 rows tall) is bounced off when they come down on its back: their feet no further into it than this, the
+// step before. (1.5, half of it, as for a trampoline, was a little strict: a dot more of it counts now.)
+constexpr float BIRD_BACK = 2.5f;
 constexpr float YEET_DRAG = 0.4f;          // dots the band stretches per dot the finger moves
 struct YeetPhys { float k, g, drag, rest, fric; bool heavy; };
 // k: launch speed per dot of pull; g: gravity; drag: air drag; rest: bounce off the ground; fric: rolling
@@ -745,13 +750,19 @@ void Game::yeetStep(float dtReal) {
           else { Y.x = o.x + last + 1 + hx; Y.vx = fabsf(Y.vx) * 0.45f; }
           break;
         }
-        case OB_BIRD:
-          if (over && fresh) {
-            o.on = false;
+        case OB_BIRD:   // hit any way at all, it's gone in a burst of feathers
+          if (!over || !fresh) break;
+          o.on = false;
+          sound(SND_Y_BIRD);   // (pop! tweet-tweet)
+          for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) { Y.pt[k] = {o.x + 2, o.y + 1, pet.rndRange(-8, 8), pet.rndRange(-10, 2), 0.7f, TR_FEATHER}; }
+          if (Y.vy > 0 && py + hy <= o.y + BIRD_BACK) {   // come down on its back: they bounce off it, losing nothing
+            landing();   // (with the fall a cloud took up)
+            Y.y = o.y - hy; Y.vy = -Y.vy; Y.squash = 0.15f;
+            sound(yeetSound(form(), YS_BOUNCE));
+          } else {   // flown into, from under it or the side: it knocks them down and slows them
             if (P.heavy) Y.vx *= 0.9f;
             else { Y.vx *= 0.55f; Y.vy = (Y.vy > 0 ? Y.vy : 0) + 18.0f; }
             sound(SND_LOSE);
-            for (int k = 0; k < YEET_PARTS; k++) if (Y.pt[k].life <= 0) { Y.pt[k] = {o.x + 2, o.y + 1, pet.rndRange(-8, 8), pet.rndRange(-10, 2), 0.7f, TR_FEATHER}; }
           }
           break;
         case OB_CLOUD:

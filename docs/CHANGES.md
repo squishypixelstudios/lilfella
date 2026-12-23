@@ -1,5 +1,10 @@
 # Lil Fella: changes
 
+## v1.2.1 YEET: bounce off birds (2026-12-23)
+
+- **YEET: bounce off birds.** Come down on a bird's back and you bounce off it without losing any speed. Fly into one from below or the side and it knocks you down and slows you, as before. Either way, the bird bursts into feathers with a pop and a tweet.
+- **Checked:** both firmware images build and the simulator suites pass, `fuzz 8` among them.
+
 ## v1.2.0 Trust drains more slowly, Big Blobbert shivers without changing size (2026-12-19)
 
 - **Trust is lost about half as fast.** Every kind of neglect costs roughly 0.53 of what it did, so with everything wrong at once (starving, bored, four piles on the floor, a full box, frail) a heart of trust is gone in an hour, not about 40 minutes. Sicknesses, night wake-ups, petting and the +5 an hour for good care are as before. See the table in the Status Effects wiki page.

@@ -499,3 +499,6 @@ X1(Y_ALIEN_STRETCH, Ns(500, 760, 90, 0.34f, 0.10f))
 X2(Y_ALIEN_LAUNCH, (Ns(300, 1500, 450, 0.32f, 0.10f)), (Ns(450, 2250, 450, 0.14f, 0.10f)))
 X2(Y_ALIEN_BOUNCE, (Ns(820, 420, 130, 0.36f, 0.20f)), (Nd(300, 500, 70, 0.35f)))
 X2(Y_ALIEN_SPLAT, (Ns(700, 160, 420, 0.36f, 0.14f)), (Nd(240, 120, 150, 0.55f), Nb(900, 1800, 250, 0.14f, 14)))
+// The things out there sound the same whoever hits them. A bird, hit any way, bursting into feathers: a bright pop,
+// two quick falling tweets, the feathers puffing out under them (over the flier's bounce off its back, or the knock)
+X2(Y_BIRD, (Nd(450, 1300, 50, 0.55f), Nr(30), Nd(2500, 1900, 60, 0.40f), Nr(25), Nd(2300, 1700, 80, 0.36f)), (Np(0.7f, 0.2f, 240, 0.28f)))

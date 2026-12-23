@@ -3032,11 +3032,12 @@ struct NewTests {
     char b[90]; snprintf(b, sizeof b, "it varies: %.1fx to %.1fx the rubbing, %d poop shapes seen", minMul, maxMul, __builtin_popcount(shapesSeen));
     check(maxMul - minMul > 0.3f && __builtin_popcount(shapesSeen) == 4, b);
   }
-  void yeetThings() {   // one thing out there at a time: the clouds float them, the rock is solid where it's drawn
-    printf("yeet: clouds and the rock\n");
-    enum { ROCK = 1, CLOUD = 3 };   // (ObKind, yeet.cpp)
+  void yeetThings() {   // one thing out there at a time: the clouds float them, the rock is solid where it's drawn, a bird's back bounces them
+    printf("yeet: clouds, the rock and birds\n");
+    enum { ROCK = 1, BIRD = 2, CLOUD = 3 };   // (ObKind, yeet.cpp)
     const struct { float age; uint8_t looks; } st[5] = {{600, 0}, {BABY_END + 60, 1}, {CHILD_END + 60, Game::packLooks(1, 1, 0)}, {TEEN_END + 60, 37}, {AGE_BLORBUS + 60, 37}};
     bool slowed = false, hung = false, dropped = false, rose = false, low = false, floats = false, inside = false, never = false, cost = false;
+    bool birdTop = true, birdBurst = true, birdUnder = true, birdSide = true, birdCloud = true, birdEdge = true;
     for (int s = 0; s < 5; s++) {
       SimPlat p; Game g(&p); g.begin(); grown(g, p, st[s].age, st[s].looks);
       if (s == 4) g.evoSetChoice(4, 1);
@@ -3094,6 +3095,51 @@ struct NewTests {
       put(ROCK, 200, GYs - rk.h, 190 - hw, GYs - hh, 20, 0);   // rolling into it: stopped by its side
       float far = 0; for (int i = 0; i < 60; i++) { g.yeetStep(1 / 30.0f); if (g.yt_.x + hw > far) far = g.yt_.x + hw; }
       if (far > 200.9f) never = true;
+      // a bird: come down on its back from 20 dots up, going along at 30, and they bounce off it losing nothing: just as
+      // fast along as without it, back up to about where they fell from, the flier's bounce sound, and the bird is gone in
+      // feathers (as it is however it's hit)
+      {
+        auto feathers = [&] { int k = 0; for (const auto& q : g.yt_.pt) if (q.life > 0 && q.k == 10) k++; return k; };   // (TR_FEATHER)
+        const float by = GYs - 30, drop = 20;
+        const bool heavy = s == 4;
+        put(BIRD, 200, by, 200, by - hh - drop, 30, 0); g.yt_.ob[0].on = false;   // first without it: where they pass its height
+        float vxCtl[90] = {0}, xAt = 0; int n = -1;
+        for (int i = 0; i < 90; i++) { g.yeetStep(1 / 30.0f); vxCtl[i] = g.yt_.vx; if (n < 0 && g.yt_.y + hh >= by + 1) { n = i; xAt = g.yt_.x; } }
+        const float bx = xAt - 2.5f + 5.0f * (n + 1) / 30.0f;   // (it flies left at 5 dots/s: there by then)
+        put(BIRD, bx, by, 200, by - hh - drop, 30, 0);
+        const Sound bs = Game::yeetSound(g.form(), Game::YS_BOUNCE);
+        const int was = p.soundCount[bs], tw = p.soundCount[SND_Y_BIRD];
+        int at = -1, fe = 0; float vxOut = 0, apex = 1e9f;
+        for (int i = 0; i < 90; i++) {
+          const float vy0 = g.yt_.vy;
+          g.yeetStep(1 / 30.0f);
+          if (at < 0 && vy0 > 0 && g.yt_.vy < 0) { at = i; vxOut = g.yt_.vx; fe = feathers(); }
+          if (at >= 0) { if (g.yt_.y < apex) apex = g.yt_.y; if (g.yt_.vy > 0) break; }
+        }
+        const float back = by - (apex + hh);   // how high they went back up off its back
+        if (getenv("DBGB")) printf("    stage %d: bounced at step %d (passed it at %d), vx %.2f (%.2f without it), back up %.1f of %.0f, bird %s, %d sounds\n",
+                                   s, at, n, vxOut, at >= 0 ? vxCtl[at] : 0, back, drop, g.yt_.ob[0].on ? "on" : "gone", p.soundCount[bs] - was);
+        if (n < 0 || at < 0 || fabsf(vxOut - vxCtl[at]) > 0.05f || back < drop * 0.85f) birdTop = false;
+        if (g.yt_.ob[0].on || fe < 3 || p.soundCount[bs] - was < 1 || p.soundCount[SND_Y_BIRD] - tw != 1) birdBurst = false;
+        // flown into from under it: slowed and knocked down (a Big Blorbus ploughs through, a little slowed)
+        put(BIRD, 200, by, 202.5f, by + 3 + hh + 0.6f, 30, -30); int t0 = p.soundCount[SND_Y_BIRD];
+        for (int i = 0; i < 3 && g.yt_.ob[0].on; i++) g.yeetStep(1 / 30.0f);
+        if (g.yt_.ob[0].on || feathers() < 3 || p.soundCount[SND_Y_BIRD] - t0 != 1 || g.yt_.vx > 30 * (heavy ? 0.95f : 0.6f) || (!heavy && g.yt_.vy <= 0)) birdUnder = false;
+        // flown into from the side: the same
+        put(BIRD, 200, by, 200 - hw - 0.4f, by + 1.5f, 40, 0); t0 = p.soundCount[SND_Y_BIRD];
+        for (int i = 0; i < 3 && g.yt_.ob[0].on; i++) g.yeetStep(1 / 30.0f);
+        if (g.yt_.ob[0].on || feathers() < 3 || p.soundCount[SND_Y_BIRD] - t0 != 1 || g.yt_.vx > 40 * (heavy ? 0.95f : 0.6f) || (!heavy && g.yt_.vy <= 0)) birdSide = false;
+        // come down on its back after a cloud: the fall the cloud took up comes back in the bounce, as off anything else
+        put(BIRD, 200, by, 202.5f, by - hh + 0.45f, 0, 10); g.yt_.cloudE = 30 * 30;   // (just touching its back)
+        g.yeetStep(1 / 30.0f);
+        if (g.yt_.vy > -28) birdCloud = false;
+        // its back is a little forgiving: feet 2 dots into it (of its 3) still bounce them; 2.8 is under it, a knock
+        for (int k = 0; k < 2; k++) {
+          put(BIRD, 200, by, 202.5f, by + (k ? 2.8f : 2.0f) - hh, 0, 5);
+          g.yeetStep(1 / 30.0f);
+          if (g.yt_.ob[0].on || (k == 0) != (g.yt_.vy < 0)) birdEdge = false;
+        }
+      }
     }
     check(!slowed, "a cloud never slows them along");
     check(!cost, "a cloud never costs them distance, whatever its height and however they come into it");
@@ -3101,6 +3147,11 @@ struct NewTests {
     check(!rose && !low, "it leaves them be on their way up, and on the ground under it");
     check(!floats && !inside, "the rock: they stand on what's drawn, shoulders too");
     check(!never, "the rock: rolling into it, its side stops them");
+    check(birdTop, "a bird's back: they bounce off it, just as fast along and back up to where they fell from");
+    check(birdBurst, "a bird's back: the bounce sound, and the bird bursts into feathers (pop! tweet-tweet)");
+    check(birdEdge, "a bird's back: feet 2 dots into it still bounce, 2.8 is a knock");
+    check(birdUnder && birdSide, "a bird flown into from under it or the side: they're slowed and knocked down, and it bursts into feathers (pop! tweet-tweet)");
+    check(birdCloud, "a bird's back after a cloud: the fall the cloud took up comes back in the bounce");
   }
   void yeet() {
     printf("yeet\n");

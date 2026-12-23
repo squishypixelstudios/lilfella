@@ -1,4 +1,4 @@
-# Lil Fella (v1.2.0)
+# Lil Fella (v1.2.1)
 
 A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-1.8 (V2)** and
 **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
