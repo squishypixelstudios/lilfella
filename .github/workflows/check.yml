@@ -1,0 +1,37 @@
+# Checks every pull request: scripts, the game code compiles, every simulator suite, keys.
+# The same checks run on the PC with the b command.
+name: check
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Lint (every script parses)
+        run: git ls-files -z '*.js' '*.mjs' | xargs -0 -r -P 4 -n 1 node --check
+      - name: Type check (compile the game for the simulator)
+        working-directory: sim
+        run: |
+          mkdir -p /tmp/sim
+          { echo sim_main.cpp; tr -s ' \r\n' '\n' < sources.txt | grep . | sed 's#^#../src/game/#'; } |
+            xargs -P 4 -I{} sh -c 'g++ -std=c++17 -O2 -w -fno-access-control -c "{}" -o "/tmp/sim/$(basename "{}" .cpp).o"'
+          g++ -o /tmp/sim/sim /tmp/sim/*.o
+      - name: Tests
+        working-directory: /tmp/sim
+        run: |
+          printf '%s\n' flows endings lessons touch touchmap pop v010 blub journal new growth eat name newborn hello tree blorbus newgames seams slosh 'fuzz 8' |
+            xargs -P 4 -I{} sh -c './sim {} > "{}.txt" 2>&1 || { echo "FAILED: {}"; tail -n 40 "{}.txt"; exit 1; }'
+      - name: Security (no keys or passwords)
+        run: |
+          if git grep -lIP 'sk_(live|test)_\w{8}|rk_(live|test)_\w{8}|whsec_\w{8}|sk-ant-\w{4}|gh[pousr]_\w{20}|github_pat_\w{8}|(?<![\w+/=])AKIA[0-9A-Z]{16}(?![\w+/=])|BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.github'; then
+            echo "The files above look like they hold a key or password."; exit 1
+          fi
