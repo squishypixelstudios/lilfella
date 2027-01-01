@@ -4,9 +4,9 @@ A classic, 2-bit virtual pet for the **Waveshare ESP32-S3-Touch-AMOLED-1.8 (V2)*
 **ESP32-S3-Touch-LCD-1.83**: a 40x28 dot-matrix "LCD" in four shades of
 grey, eight icons around it, and a blob drawn from hand-made graph-paper sprites.
 
-![title screen](docs/title.png)
+![Lil Fella: all eleven Lil Fellas on three shelves](docs/title.png)
 
-The title screen (new in v0.09): shown once the clock is set on a brand new device. All ten Lil Fellas parade past to a
+All eleven Lil Fellas. The game's own title screen (new in v0.09) is shown once the clock is set on a brand new device: ten of them parade past to a
 looping tune; tap to start.
 
 ![screens](docs/screens.png)
